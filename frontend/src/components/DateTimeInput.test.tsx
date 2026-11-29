@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import i18n from "../i18n";
+import { containing } from "../test/containing";
 import { DateTimeInput } from "./DateTimeInput";
 import { refuseUnparsedDrafts } from "./unparsedDrafts";
 
@@ -146,7 +147,7 @@ it("given a saved date, when a draft cannot be parsed and the field is left, the
   // then
   expect(field).toHaveAttribute("aria-invalid", "true");
   expect(screen.getByTestId("ends-invalid")).toHaveTextContent("Bitte einen gültigen Wert eingeben, zum Beispiel 22.11.2006.");
-  expect(field).toHaveAccessibleDescription(expect.stringContaining("Bitte einen gültigen Wert eingeben"));
+  expect(field).toHaveAccessibleDescription(containing("Bitte einen gültigen Wert eingeben"));
 
   // when
   fireEvent.change(field, { target: { value: "1.1.2027" } });

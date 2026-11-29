@@ -4,7 +4,7 @@ Courtside is a court booking system for sports clubs. Each club runs a separate 
 book courts, trainers reserve training periods and groundskeepers close courts. Courtside stores all
 three as bookings and uses the booking type to apply the correct rules.
 
-Java 25, Spring Boot 4.1, Spring Modulith, PostgreSQL 18. Licensed under AGPL-3.0.
+Java 25, Spring Boot 4.2, Spring Modulith, PostgreSQL 18. Licensed under AGPL-3.0.
 
 **Status:** Courtside has no tagged release yet. The reference deployment in [`deploy/`](deploy/)
 expects a published image, so run Courtside from source until the first release.

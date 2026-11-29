@@ -217,6 +217,8 @@ class RequestEntryPointInventoryTest extends AbstractIntegrationTest {
                             + " dispatch reads back", List.of())));
 
     private static final Map<String, String> REVIEWED_FILTERS = Map.ofEntries(
+            Map.entry("ContentSecurityPolicyNonceGeneratingFilter",
+                    "stores a generated nonce as a request attribute and reads no request value"),
             Map.entry("DisableEncodeUrlFilter", "refuses a session id in a URL"),
             Map.entry("WebAsyncManagerIntegrationFilter", "carries the security context into async work"),
             Map.entry("SecurityContextHolderFilter", "reads the stored security context"),

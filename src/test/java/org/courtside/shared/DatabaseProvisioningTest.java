@@ -279,10 +279,12 @@ class DatabaseProvisioningTest {
     void givenARuntimeSequence_whenPrivilegesAreReconciled_thenItsPositionCannotBeRewritten()
             throws Exception {
         // given
+        asSuperuser("CREATE DATABASE sequenced");
         Map<String, String> environment = identityEnvironment("runtime-sequence");
+        environment.put("SPRING_DATASOURCE_URL", databaseUrl("sequenced"));
         DatabaseProvisioning.provision(environment);
         try (var connection = DriverManager.getConnection(
-                DATABASE.getJdbcUrl(), "courtside_migration", "migration-secret");
+                databaseUrl("sequenced"), "courtside_migration", "migration-secret");
                 var statement = connection.createStatement()) {
             statement.execute("CREATE SEQUENCE runtime_sequence_probe");
         }
@@ -292,7 +294,7 @@ class DatabaseProvisioningTest {
 
         // then
         try (var connection = DriverManager.getConnection(
-                DATABASE.getJdbcUrl(), "courtside_runtime", "runtime-sequence");
+                databaseUrl("sequenced"), "courtside_runtime", "runtime-sequence");
                 var statement = connection.createStatement()) {
             assertThat(statement.executeQuery("SELECT nextval('runtime_sequence_probe')"))
                     .satisfies(result -> {

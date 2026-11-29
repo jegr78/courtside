@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { ApiError, api, type MovePreview } from "../api/client";
 import i18n from "../i18n";
+import { containing } from "../test/containing";
 import { MyBookingsView } from "./MyBookingsView";
 
 const seriesId = "11111111-1111-1111-1111-111111111111";
@@ -1549,7 +1550,7 @@ it("given doors the trainer holds open, when the trainer extends the training, t
   // then
   expect(extend, "the end the server named is the end asked for").toHaveBeenCalledWith(upcomingId, "2026-08-11T17:30:00Z");
   expect(await screen.findByRole("status")).toHaveTextContent(i18n.t("myBookings.bookingExtendedSuccess"));
-  expect(screen.getByTestId("extend-held-booking")).toHaveAccessibleName(expect.stringContaining(screen.getByTestId("extend-held-booking").textContent ?? "missing"));
+  expect(screen.getByTestId("extend-held-booking")).toHaveAccessibleName(containing(screen.getByTestId("extend-held-booking").textContent ?? "missing"));
 });
 
 it("given a hold somebody else runs, when the trainer reads the booking, then it shows the running hold without offering to end it", async () => {
