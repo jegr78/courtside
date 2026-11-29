@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError, type MembershipPeriod, type MembershipType } from "../api/client";
 import i18n from "../i18n";
+import { containing } from "../test/containing";
 import { MembershipPeriodsSection } from "./MembershipPeriodsSection";
 
 const adults: MembershipType = { id: "type-1", name: "Adults", ruleSetId: null, active: true, grantsAccount: false };
@@ -134,7 +135,7 @@ describe("MembershipPeriodsSection", () => {
     const end = screen.getByTestId("period-ended-on");
 
     // then
-    expect(end).toHaveAccessibleDescription(expect.stringContaining(i18n.t("admin.person.endedOnHint")));
+    expect(end).toHaveAccessibleDescription(containing(i18n.t("admin.person.endedOnHint")));
   });
 
   it("given a period, when its removal is confirmed, then that period is removed and the list is read again", async () => {

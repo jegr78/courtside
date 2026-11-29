@@ -134,7 +134,7 @@ name. A club-defined name survives later language changes.
 
 ## Architecture
 
-Courtside is a modular monolith built with Java 25, Spring Boot 4.1 and Spring Modulith 2.1. It runs
+Courtside is a modular monolith built with Java 25, Spring Boot 4.2 and Spring Modulith 2.2. It runs
 as one application process and uses PostgreSQL 18.
 
 | Module | Responsibility |
