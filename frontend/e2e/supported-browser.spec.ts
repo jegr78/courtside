@@ -59,7 +59,8 @@ async function signIn(page: import("@playwright/test").Page, username: string) {
   const csrfResponse = page.waitForResponse(async (response) =>
     (await cookieFacts(response)).some((cookie) => cookie.name === csrfName && !cookie.isEmpty));
   try {
-    await page.getByTestId("login-submit").click();
+    // Firefox now and then drops a mouse click on the submit button, while keyboard input always arrives.
+    await page.getByTestId("password").press("Enter");
     const response = await sessionResponse;
     expect(response.status()).toBe(200);
     const sessionCookie = (await cookieFacts(response)).find((cookie) => cookie.name === sessionName);
