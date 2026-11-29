@@ -1,19 +1,6 @@
 # Changelog
 
-## [0.5.0](https://github.com/jegr78/courtside/compare/v0.5.0-rc.7...v0.5.0) (2026-11-29)
-
-
-### Bug fixes
-
-* bump the deployment images, frontend packages, Playwright, Maven and CI actions ([#2048](https://github.com/jegr78/courtside/issues/2048)) ([1ccfb3f](https://github.com/jegr78/courtside/commit/1ccfb3f1c7b426da83f5834b75327f5a4082e66b))
-* name the reason when the nightly image selection refuses a revision ([#2051](https://github.com/jegr78/courtside/issues/2051)) ([ad9491c](https://github.com/jegr78/courtside/commit/ad9491c32abebfd7949f94c67d298e3bcc04ec0b))
-
-
-### Build and dependencies
-
-* graduate the 0.5.0 candidate line from rc.7 ([#2063](https://github.com/jegr78/courtside/issues/2063)) ([088b7ed](https://github.com/jegr78/courtside/commit/088b7ede18673ffef21431a266cf09f86c42027f))
-
-## 0.5.0 (2026-11-09)
+## 0.5.0 (2026-11-29)
 
 ### Features
 
@@ -45,6 +32,8 @@
 
 ### Bug fixes
 
+* bump the deployment images, frontend packages, Playwright, Maven and CI actions ([#2048](https://github.com/jegr78/courtside/issues/2048)) ([1ccfb3f](https://github.com/jegr78/courtside/commit/1ccfb3f1c7b426da83f5834b75327f5a4082e66b))
+* name the reason when the nightly image selection refuses a revision ([#2051](https://github.com/jegr78/courtside/issues/2051)) ([ad9491c](https://github.com/jegr78/courtside/commit/ad9491c32abebfd7949f94c67d298e3bcc04ec0b))
 * offer sign-in once on the public plan ([#2025](https://github.com/jegr78/courtside/issues/2025)) ([40a5076](https://github.com/jegr78/courtside/commit/40a5076865fdeb7dc531b12c057ab9f995aa1407)), closes [#2022](https://github.com/jegr78/courtside/issues/2022)
 * charge no guest fee on an external booking ([#2016](https://github.com/jegr78/courtside/issues/2016)) ([5933c44](https://github.com/jegr78/courtside/commit/5933c443fd2053097f07a7029d2b91d4bb47219f))
 * end a door hold when a closure, a disabled account or a switched-off card takes away its right ([#2015](https://github.com/jegr78/courtside/issues/2015)) ([0a2a386](https://github.com/jegr78/courtside/commit/0a2a386f71a0477caef332227cdc07c91238a00d))
@@ -85,6 +74,10 @@
 * let a hold unlock the doorbell for door openers built for short pulses ([#2007](https://github.com/jegr78/courtside/issues/2007)) ([ffc562c](https://github.com/jegr78/courtside/commit/ffc562c95eeda69e7e65e15dfaf55aa828bb6116))
 * close a held door through the HTTP input's online status in the Loxone recipe ([#1993](https://github.com/jegr78/courtside/issues/1993)) ([0ca39b6](https://github.com/jegr78/courtside/commit/0ca39b658ce02afcaf11e1c24a43d16c6de4a030))
 * record that an external booker reads the members' door code from confirmation on ([#1923](https://github.com/jegr78/courtside/issues/1923)) ([e26b1d7](https://github.com/jegr78/courtside/commit/e26b1d7ae11cc433d51cc8c6eaea1c870c608c60))
+
+### Build and dependencies
+
+* graduate the 0.5.0 candidate line from rc.7 ([#2063](https://github.com/jegr78/courtside/issues/2063)) ([088b7ed](https://github.com/jegr78/courtside/commit/088b7ede18673ffef21431a266cf09f86c42027f))
 
 ### Chores
 
