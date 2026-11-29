@@ -14,11 +14,10 @@ export function schemathesisCredentials(client) {
   return JSON.stringify(credentials);
 }
 
-export function schemathesisScannerFiles(policy, client, { reasonProjection, credentialHook }) {
+export function schemathesisScannerFiles(policy, client, { credentialHook }) {
   return [
     { path: "/tmp/courtside-schemathesis.toml", input: schemathesisConfiguration(policy) },
     { path: "/tmp/courtside-credentials.json", input: schemathesisCredentials(client) },
-    { path: "/tmp/sitecustomize.py", input: reasonProjection },
     { path: "/tmp/schemathesis_credentials.py", input: credentialHook }];
 }
 

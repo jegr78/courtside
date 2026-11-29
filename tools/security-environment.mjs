@@ -28,7 +28,6 @@ import { schemathesisRunArgs, schemathesisScannerFiles } from "./security-schema
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const composeFile = join(root, "deploy", "compose.security.yaml");
-const schemathesisReasonProjection = readFileSync(join(root, "security", "schemathesis_reason.py"), "utf8");
 const schemathesisCredentialHook = readFileSync(join(root, "security", "schemathesis_credentials.py"), "utf8");
 const stateRoot = join(root, "build", "security");
 const reservationImage = deployedCaddyImage();
@@ -1142,7 +1141,7 @@ export async function runOpenApiFuzzer(plan, stopFile, limits) {
     }
     fixture = await limits.prepareFixtures();
     for (const { path, input } of schemathesisScannerFiles(limits.policy, fixture.client,
-      { reasonProjection: schemathesisReasonProjection, credentialHook: schemathesisCredentialHook })) {
+      { credentialHook: schemathesisCredentialHook })) {
       await command(["exec", "-i", scanner, "sh", "-c", `umask 077; cat > ${path}`], { input });
     }
     const events = {};

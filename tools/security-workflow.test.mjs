@@ -397,18 +397,18 @@ test("given candidate qualification fails before comparison, when artifacts are 
   assert.ok(!paths.includes("build/uat-smoke"), "only the sanitized diagnostic files may be uploaded");
 });
 
-test("given a scanner update, when the comparison runs, then both Schemathesis adapters are proven against the pinned image first", () => {
+test("given a scanner update, when the comparison runs, then the credential hook and the report format are proven against the pinned image first", () => {
   // given
   const comparison = jobIn(build, "tool-update-comparison");
 
   // when
-  const adapters = comparison.slice(comparison.indexOf("Verify the Schemathesis adapters"),
+  const adapters = comparison.slice(comparison.indexOf("Verify the Schemathesis credential hook"),
     comparison.indexOf("Run paired active assessments"));
 
   // then
   assert.match(adapters, /IMAGE=\$\(jq -r \.image security\/openapi-fuzz-policy\.json\)/);
-  assert.match(adapters, /schemathesis_reason_integration\.py:\/projection\/integration\.py:ro[\s\S]*\/projection\/integration\.py/,
-    "the reason projection decides whether a scanner failure is triaged or left unsupported");
+  assert.match(adapters, /schemathesis_report_probe\.py[\s\S]*SCHEMATHESIS_REPORT=/,
+    "the normalizer reads a report the pinned image has just written");
   assert.match(adapters, /schemathesis_credentials_integration\.py:\/projection\/credentials_integration\.py:ro[\s\S]*\/projection\/credentials_integration\.py/,
     "the credential hook decides whether a negated credential is really left out");
 });
