@@ -18,10 +18,10 @@ const specification = readFileSync(apiDocumentPath());
 const api = yaml.load(specification.toString("utf8"));
 const operationResponses = collectOperationResponses(api);
 const requestBodySchemas = collectRequestBodySchemas(api);
-const publicPropertyNames = collectPropertyNames(api.components?.schemas ?? {});
-const publicMediaTypes = collectMediaTypes(api);
 const evidenceSchema = JSON.parse(readFileSync(
   new URL("../security/openapi-fuzz-evidence.schema.json", import.meta.url), "utf8"));
+const statusChecks = new Set(["not-a-server-error", "status-code-conformance", "negative-data-rejection",
+  "positive-data-acceptance"]);
 const scenarioStatuses = new Set(evidenceSchema.$defs.failureReason.oneOf
   .find((branch) => branch.properties.kind.const === "scenario").properties.scenarioStatus.enum);
 const lifecycleSchema = JSON.parse(readFileSync(
@@ -152,7 +152,8 @@ export function normalizeSchemathesisEvents(events, inventory, mode, contractOpe
         const generatedCase = scenario.recorder.cases[caseId].value;
         const failures = (scenario.recorder?.checks?.[caseId] ?? [])
           .filter(({ status }) => status === "failure")
-          .map((check) => safeCounterexample(entry, mode, ++sequence, check, generatedCase));
+          .map((check) => safeCounterexample(entry, mode, ++sequence, check.name,
+            failureReasonProjection(check, scenario.recorder.interactions?.[caseId]), generatedCase));
         for (const counterexample of failures) {
           recordedFailure = true;
           const disposition = counterexampleDisposition(counterexample);
@@ -229,7 +230,7 @@ export async function runOpenApiFuzzAssessment(plan, context) {
     || scanner.importCases.some(({ outcome }) => outcome === "incomplete")
     || scanner.mutationCases.some(({ outcome }) => outcome === "incomplete");
   const evidence = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     testIds: ["CSA-API-001", "CSA-IMPORT-001"],
     targetFingerprint: plan.targetFingerprint,
     image: openApiFuzzPolicy.image,
@@ -491,7 +492,7 @@ export function validateOpenApiFuzzEvidence(evidence, inventory = buildOpenApiFu
   if (observations.some((observation) => observation.reproductionDigest !== reproductionDigestFor(observation))) {
     throw new Error("OpenAPI fuzz evidence contains an invalid reproduction digest");
   }
-  if (evidence.dispositions.some((disposition) => disposition.reason.kind !== "status"
+  if (evidence.dispositions.some((disposition) => disposition.reason.kind !== "check"
       || counterexampleDisposition(disposition) !== disposition.disposition)) {
     throw new Error("OpenAPI fuzz evidence contains an invalid disposition");
   }
@@ -570,7 +571,8 @@ function retainOpenApiFuzzEvidence(directory, evidence) {
 }
 
 function counterexampleCandidate(counterexample, plan, context, observedAt) {
-  const statusObservation = counterexample.reason.kind === "status";
+  const statusObservation = statusChecks.has(counterexample.check)
+    && Number.isInteger(counterexample.reason.observedStatus);
   const identity = statusObservation
     ? JSON.stringify({ mode: counterexample.mode, observedStatus: counterexample.reason.observedStatus,
       requestShape: counterexample.requestShape })
@@ -670,8 +672,8 @@ function relayedMethod(generatedCase, operation) {
 }
 
 function counterexampleDisposition(counterexample) {
-  if (counterexample.reason.kind !== "status") return null;
   const status = counterexample.reason.observedStatus;
+  if (!Number.isInteger(status)) return null;
   if (status >= 500) return null;
   const probesTheMethod = counterexample.requestMethod !== counterexample.method;
   if (counterexample.mode === "negative" && counterexample.check === "negative-data-rejection"
@@ -826,9 +828,8 @@ export function undocumentedRuntimeRoutes(observedRoutes, inventory) {
   return observedRoutes.filter(({ method, pathTemplate }) => !documented.has(`${method} ${pathTemplate}`));
 }
 
-function safeCounterexample(operation, mode, sequence, check, generatedCase) {
-  const normalizedCheck = String(check.name).replaceAll("_", "-").toLowerCase();
-  const reason = failureReasonProjection(normalizedCheck, check.failure_info?.reason);
+function safeCounterexample(operation, mode, sequence, checkName, reason, generatedCase) {
+  const normalizedCheck = String(checkName).replaceAll("_", "-").toLowerCase();
   const requestShape = requestShapeProjection(generatedCase);
   const counterexample = {
     operationId: operation.operationId,
@@ -851,124 +852,19 @@ function safeCounterexample(operation, mode, sequence, check, generatedCase) {
 
 function unfinishedScenarioCounterexample(operation, mode, sequence, scenario, caseIds) {
   const status = scenarioStatuses.has(scenario.status) ? scenario.status : "unknown";
-  return safeCounterexample(operation, mode, sequence,
-    { name: "scenario_completion", failure_info: { reason: { kind: "scenario", scenarioStatus: status } } },
-    scenario.recorder.cases[caseIds[0]].value);
+  return safeCounterexample(operation, mode, sequence, "scenario_completion",
+    { kind: "scenario", scenarioStatus: status }, scenario.recorder.cases[caseIds[0]].value);
 }
 
-function failureReasonProjection(check, reason) {
-  const allowedKinds = {
-    "scenario-completion": ["scenario"],
-    "not-a-server-error": ["status"],
-    "status-code-conformance": ["status"],
-    "negative-data-rejection": ["status"],
-    "positive-data-acceptance": ["status"],
-    "content-type-conformance": ["media-type"],
-    "response-schema-conformance": ["schema"],
-    "response-headers-conformance": ["schema", "protocol"],
-    "missing-required-header": ["protocol"],
-    "unsupported-method": ["status", "protocol"],
-    "allow-header-conformance": ["protocol"]
+// Reads only Schemathesis' report format: the failed check's code and the recorded response status.
+function failureReasonProjection(check, interaction) {
+  const code = check.failure_info?.failure?.code;
+  const status = interaction?.response?.status_code;
+  return {
+    kind: "check",
+    code: typeof code === "string" && /^ST\d{3}$/.test(code) ? code : "unknown",
+    observedStatus: Number.isInteger(status) && status >= 100 && status <= 599 ? status : null
   };
-  const keys = reason && typeof reason === "object" && !Array.isArray(reason)
-    ? Object.keys(reason).toSorted() : [];
-  const exactKeys = (expected) => JSON.stringify(keys) === JSON.stringify(expected.toSorted());
-  const statusSelector = (value) => Number.isInteger(value) && value >= 100 && value <= 599
-    || ["1xx", "2xx", "3xx", "4xx", "5xx", "non-5xx"].includes(value);
-  const pointerSegments = (value) => typeof value === "string" && value.length <= 300
-    && (value === "" || /^\/(?:[^~/]|~[01])+(?:\/(?:[^~/]|~[01])+)*$/.test(value))
-    ? value.slice(1).split("/").filter(Boolean).map((segment) => segment.replaceAll("~1", "/").replaceAll("~0", "~"))
-    : undefined;
-  const mediaType = (value) => typeof value === "string" && value.length <= 100
-    && publicMediaTypes.has(value);
-  const validationKeywords = new Set(["additionalProperties", "allOf", "anyOf", "const", "contains",
-    "dependentRequired", "enum", "exclusiveMaximum", "exclusiveMinimum", "format", "json-syntax",
-    "maxContains", "maximum", "maxItems", "maxLength", "maxProperties", "minContains", "minimum",
-    "minItems", "minLength", "minProperties", "multipleOf", "not", "oneOf", "pattern", "propertyNames",
-    "required", "schema", "type", "unevaluatedProperties", "uniqueItems"]);
-  let valid = allowedKinds[check]?.includes(reason?.kind) ?? false;
-  if (reason?.kind === "status") {
-    valid &&= exactKeys(["kind", "observedStatus", "expectedStatuses"])
-      && Number.isInteger(reason.observedStatus) && reason.observedStatus >= 100 && reason.observedStatus <= 599
-      && Array.isArray(reason.expectedStatuses)
-      && reason.expectedStatuses.length > 0 && reason.expectedStatuses.length <= 20
-      && reason.expectedStatuses.every(statusSelector)
-      && new Set(reason.expectedStatuses).size === reason.expectedStatuses.length;
-  } else if (reason?.kind === "media-type") {
-    valid &&= exactKeys(["kind", "observed", "expected"])
-      && ["missing", "malformed", "undocumented"].includes(reason.observed) && Array.isArray(reason.expected)
-      && reason.expected.length > 0 && reason.expected.length <= 20
-      && reason.expected.every(mediaType) && new Set(reason.expected).size === reason.expected.length;
-  } else if (reason?.kind === "schema") {
-    const instanceSegments = pointerSegments(reason.instancePointer);
-    valid &&= exactKeys(["kind", "instancePointer", "validationKeyword", "missingProperties"])
-      && instanceSegments !== undefined
-      && instanceSegments.every((segment) => segment === "*" || publicPropertyNames.has(segment))
-      && validationKeywords.has(reason.validationKeyword)
-      && Array.isArray(reason.missingProperties) && reason.missingProperties.length <= 20
-      && reason.missingProperties.every((value) => publicPropertyNames.has(value))
-      && new Set(reason.missingProperties).size === reason.missingProperties.length
-      && (reason.validationKeyword === "required" ? reason.missingProperties.length > 0
-        : reason.missingProperties.length === 0);
-  } else if (reason?.kind === "scenario") {
-    valid &&= exactKeys(["kind", "scenarioStatus"]) && scenarioStatuses.has(reason.scenarioStatus);
-  } else if (reason?.kind === "protocol") {
-    valid &&= exactKeys(["kind", "disagreement"])
-      && ["missing-required-header", "unsupported-method-status", "missing-allow-header",
-        "allow-header-mismatch"].includes(reason.disagreement);
-  }
-  if (!valid) {
-    const diagnostic = reason?.kind === "schema"
-      ? schemaReasonDiagnostic(reason, exactKeys, pointerSegments, validationKeywords)
-      : "closed-shape-mismatch";
-    throw new Error(`Unsupported Schemathesis failure reason for ${check} (${diagnostic})`);
-  }
-  return structuredClone(reason);
-}
-
-function schemaReasonDiagnostic(reason, exactKeys, pointerSegments, validationKeywords) {
-  if (!exactKeys(["kind", "instancePointer", "validationKeyword", "missingProperties"])) {
-    return "schema-fields";
-  }
-  const instanceSegments = pointerSegments(reason.instancePointer);
-  if (instanceSegments === undefined) return "instance-pointer-shape";
-  if (!instanceSegments.every((segment) => segment === "*" || publicPropertyNames.has(segment))) {
-    return "instance-pointer-not-public";
-  }
-  if (!validationKeywords.has(reason.validationKeyword)) return "validation-keyword";
-  if (!Array.isArray(reason.missingProperties)) return "missing-properties-shape";
-  if (!reason.missingProperties.every((value) => publicPropertyNames.has(value))) {
-    return "missing-properties-not-public";
-  }
-  return "missing-properties-relationship";
-}
-
-function collectPropertyNames(value, names = new Set()) {
-  if (Array.isArray(value)) {
-    value.forEach((entry) => collectPropertyNames(entry, names));
-  } else if (value && typeof value === "object") {
-    for (const [key, entry] of Object.entries(value)) {
-      if (key === "properties" && entry && typeof entry === "object" && !Array.isArray(entry)) {
-        Object.keys(entry).forEach((name) => names.add(name));
-      }
-      collectPropertyNames(entry, names);
-    }
-  }
-  return names;
-}
-
-function collectMediaTypes(value, mediaTypes = new Set()) {
-  if (Array.isArray(value)) {
-    value.forEach((entry) => collectMediaTypes(entry, mediaTypes));
-  } else if (value && typeof value === "object") {
-    for (const [key, entry] of Object.entries(value)) {
-      if (key === "content" && entry && typeof entry === "object" && !Array.isArray(entry)) {
-        Object.keys(entry).forEach((mediaType) => mediaTypes.add(mediaType.toLowerCase()));
-      }
-      collectMediaTypes(entry, mediaTypes);
-    }
-  }
-  return mediaTypes;
 }
 
 function collectOperationResponses(document) {

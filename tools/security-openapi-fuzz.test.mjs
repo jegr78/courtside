@@ -28,6 +28,10 @@ import {
 } from "./security-openapi-fuzz.mjs";
 import { contractOperationIds } from "./contract-operations.mjs";
 import { schemathesisRunArgs, schemathesisScannerFiles } from "./security-schemathesis-configuration.mjs";
+
+const failedCheck = (name, code = "ST100") => ({ name, status: "failure",
+  failure_info: { failure: { type: "Failure", code, title: "Failure", message: "scanner text" } } });
+const answered = (status_code) => ({ response: { status_code } });
 import { temporaryDirectory } from "./temporary-directory.mjs";
 
 const require = createRequire(new URL("../frontend/package.json", import.meta.url));
@@ -117,8 +121,8 @@ test("given generated status failures, when the deployment contract explains the
     { LoadingFinished: { statistic: { operations: { total: 1, selected: 1 } } } },
     { ScenarioFinished: { status: "failure", recorder: { label: `${operation.method} ${operation.path}`,
       cases: { one: { value: { method: operation.method, query: { cursor: "boundary" },
-        meta: { generation: { mode } } } } }, checks: { one: [{ name: check, status: "failure",
-        failure_info: { reason: { kind: "status", observedStatus, expectedStatuses: ["2xx"] } } }] } } } }
+        meta: { generation: { mode } } } } }, checks: { one: [failedCheck(check)] },
+      interactions: { one: answered(observedStatus) } } } }
   ];
 
   // when
@@ -138,10 +142,7 @@ test("given generated status failures, when the deployment contract explains the
   const unqualifiedProxyRejection = normalizeSchemathesisEvents(events(entry("getCourt"), "negative", 421,
     "positive_data_acceptance"), [entry("getCourt")], "negative", 1);
   const relatedProxyEvents = events(entry("getCourt"), "negative", 421, "negative_data_rejection");
-  relatedProxyEvents[1].ScenarioFinished.recorder.checks.one.push({ name: "status_code_conformance",
-    status: "failure", failure_info: {
-      reason: { kind: "status", observedStatus: 421, expectedStatuses: ["2xx"] }
-    } });
+  relatedProxyEvents[1].ScenarioFinished.recorder.checks.one.push(failedCheck("status_code_conformance"));
   const relatedProxyRejections = normalizeSchemathesisEvents(relatedProxyEvents,
     [entry("getCourt")], "negative", 1);
   const acceptedNegative = normalizeSchemathesisEvents(events(entry("searchRoster"), "negative", 200,
@@ -196,10 +197,10 @@ test("given minimized Schemathesis events, when normalizing them, then failures 
           headers: { "X-Api-Key": "request-secret", "X-Trace": "object-id" },
           meta: { generation: { mode: "negative" } } } } },
         checks: { "credential-shaped-case-id": [{ name: "not_a_server_error", status: "failure", failure_info: {
-          reason: { kind: "status", observedStatus: 503, expectedStatuses: ["non-5xx"] }
-        } }] },
-        interactions: { abc123: { request: { headers: { Cookie: "SESSION=secret" }, body: "secret" },
-          response: { content: { $base64: "c2VjcmV0" } } } }
+          failure: { type: "ServerError", code: "ST001", title: "Server error",
+            message: "Value: sensitive-response-value" } } }] },
+        interactions: { "credential-shaped-case-id": { request: { headers: { Cookie: "SESSION=secret" }, body: "secret" },
+          response: { status_code: 503, content: { $base64: "c2VjcmV0" } } } }
       }
     } }
   ];
@@ -213,29 +214,27 @@ test("given minimized Schemathesis events, when normalizing them, then failures 
   assert.equal(normalized.counterexamples[0].check, "not-a-server-error");
   assert.equal(normalized.counterexamples[0].caseId, "case-1");
   assert.equal(normalized.counterexamples[0].pathTemplate, "/api/admin/roster-search");
-  assert.deepEqual(normalized.counterexamples[0].reason,
-    { kind: "status", observedStatus: 503, expectedStatuses: ["non-5xx"] });
+  assert.deepEqual(normalized.counterexamples[0].reason, { kind: "check", code: "ST001", observedStatus: 503 });
   assert.deepEqual(normalized.counterexamples[0].requestShape, { locations: ["body", "path", "query"] });
   assert.match(normalized.counterexamples[0].reproductionDigest, /^sha256:[a-f0-9]{64}$/);
   assert.deepEqual(normalized.undocumentedRoutes, []);
   assert.doesNotMatch(JSON.stringify(normalized),
-    /SESSION|secret|object-id|c2VjcmV0|credential-shaped-case-id|sensitive-(?:object-id|cursor-value|body-value)/);
+    /SESSION|secret|object-id|c2VjcmV0|credential-shaped-case-id|sensitive-(?:object-id|cursor-value|body-value|response-value)/);
 });
 
-test("given distinct structural failures, when normalizing them, then candidates remain distinguishable", () => {
+test("given failures with distinct codes, when normalizing them, then candidates remain distinguishable", () => {
   // given
   const inventory = [buildOpenApiFuzzInventory(api)
     .find(({ operationId }) => operationId === "searchRoster")];
-  const check = (missingProperty) => ({ name: "response_schema_conformance", status: "failure",
-    failure_info: { reason: { kind: "schema", instancePointer: "/items/*",
-      validationKeyword: "required", missingProperties: [missingProperty] } } });
   const events = [
     { LoadingFinished: { statistic: { operations: { total: 1, selected: 1 } } } },
     { ScenarioFinished: { status: "failure", recorder: { label: "POST /api/admin/roster-search",
       cases: {
         one: { value: { method: "GET", meta: { generation: { mode: "negative" } } } },
         two: { value: { method: "GET", meta: { generation: { mode: "negative" } } } }
-      }, checks: { one: [check("email")], two: [check("status")] } } } }
+      }, checks: { one: [failedCheck("response_schema_conformance", "ST108")],
+        two: [failedCheck("response_schema_conformance", "ST109")] },
+      interactions: { one: answered(200), two: answered(200) } } } }
   ];
 
   // when
@@ -251,15 +250,14 @@ test("given exact statuses in one class, when normalizing them, then their disag
   // given
   const inventory = [buildOpenApiFuzzInventory(api)
     .find(({ operationId }) => operationId === "searchRoster")];
-  const check = (observedStatus) => ({ name: "status_code_conformance", status: "failure",
-    failure_info: { reason: { kind: "status", observedStatus, expectedStatuses: [400] } } });
   const events = [
     { LoadingFinished: { statistic: { operations: { total: 1, selected: 1 } } } },
     { ScenarioFinished: { status: "failure", recorder: { label: "POST /api/admin/roster-search",
       cases: {
         one: { value: { method: "GET", meta: { generation: { mode: "negative" } } } },
         two: { value: { method: "GET", meta: { generation: { mode: "negative" } } } }
-      }, checks: { one: [check(404)], two: [check(409)] } } } }
+      }, checks: { one: [failedCheck("status_code_conformance")], two: [failedCheck("status_code_conformance")] },
+      interactions: { one: answered(404), two: answered(409) } } } }
   ];
 
   // when
@@ -270,43 +268,44 @@ test("given exact statuses in one class, when normalizing them, then their disag
     normalized.counterexamples[1].reproductionDigest);
 });
 
-test("given unsafe or unsupported failure reasons, when normalizing them, then the adapter fails closed", () => {
+test("given a failure the report does not describe, when normalizing it, then it stays a finding and keeps no scanner text", () => {
   // given
   const inventory = [buildOpenApiFuzzInventory(api)
     .find(({ operationId }) => operationId === "searchRoster")];
-  const events = (reason, name = "response_schema_conformance") => [
+  const events = [
     { LoadingFinished: { statistic: { operations: { total: 1, selected: 1 } } } },
     { ScenarioFinished: { status: "failure", recorder: { label: "POST /api/admin/roster-search",
-      cases: { one: { value: { method: "GET", meta: { generation: { mode: "negative" } } } } },
-      checks: { one: [{ name, status: "failure",
-        failure_info: { reason } }] } } } }
+      cases: { one: { value: { method: "GET", meta: { generation: { mode: "positive" } } } } },
+      checks: { one: [{ name: "a_check_from_a_later_release", status: "failure",
+        failure_info: { failure: { code: "token=secret", message: "SESSION=secret" } } }] } } } }
   ];
 
-  // when / then
-  assert.throws(() => normalizeSchemathesisEvents(events({ kind: "schema", instancePointer: "/members/secret-id",
-    validationKeyword: "type", missingProperties: [], value: "SESSION=secret" }),
-  inventory, "negative"), /unsupported Schemathesis failure reason/i);
-  assert.throws(() => normalizeSchemathesisEvents(events({ kind: "scanner-message", message: "token=secret" }),
-    inventory, "negative"), /unsupported Schemathesis failure reason/i);
-  assert.throws(() => normalizeSchemathesisEvents(events({ kind: "status", observedStatus: 503,
-    expectedStatuses: ["credential-secret"] }, "status_code_conformance"), inventory, "negative"),
-  /unsupported Schemathesis failure reason/i);
-  assert.throws(() => normalizeSchemathesisEvents(events({ kind: "media-type", observed: "application/json",
-    expected: ["session/secret;token=value"] }, "content_type_conformance"), inventory, "negative"),
-  /unsupported Schemathesis failure reason/i);
-  assert.throws(() => normalizeSchemathesisEvents(events({ kind: "schema", instancePointer: "/members/0/id",
-    validationKeyword: "secretValue", missingProperties: [] }),
-  inventory, "negative"), /unsupported Schemathesis failure reason/i);
-  assert.throws(() => normalizeSchemathesisEvents(events({ kind: "schema",
-    instancePointer: "/items/object-id-from-response", validationKeyword: "type", missingProperties: [] }),
-  inventory, "negative"),
-  /unsupported Schemathesis failure reason/i);
-  assert.doesNotThrow(() => normalizeSchemathesisEvents(events({ kind: "schema",
-    instancePointer: "/items/*/id", validationKeyword: "format", missingProperties: [] }),
-  inventory, "negative"));
-  assert.throws(() => normalizeSchemathesisEvents(events({ kind: "media-type", observed: "undocumented",
-    expected: ["session/secret"] }, "content_type_conformance"), inventory, "negative"),
-  /unsupported Schemathesis failure reason/i);
+  // when
+  const normalized = normalizeSchemathesisEvents(events, inventory, "positive");
+
+  // then
+  assert.deepEqual(normalized.counterexamples.map(({ reason }) => reason),
+    [{ kind: "check", code: "unknown", observedStatus: null }], "an unknown failure is never explained away");
+  assert.equal(normalized.dispositions.length, 0);
+  assert.equal(normalized.operationResults[0].outcome, "incomplete");
+  assert.doesNotMatch(JSON.stringify(normalized), /secret/);
+});
+
+test("given the report the pinned Schemathesis image writes, when normalizing it, then its failure keeps code and status", () => {
+  // given
+  const report = readFileSync(process.env.SCHEMATHESIS_REPORT
+    ?? new URL("./security-openapi-fuzz.fixtures/schemathesis-report.ndjson", import.meta.url), "utf8");
+  const events = report.trim().split("\n").map((line) => JSON.parse(line));
+  const inventory = [buildOpenApiFuzzInventory(api).find(({ operationId }) => operationId === "getSourceOffer")];
+
+  // when
+  const normalized = normalizeSchemathesisEvents(events, inventory, "positive", 1);
+
+  // then
+  assert.ok(normalized.counterexamples.length > 0, "the probe answers against its schema, so a failure is reported");
+  assert.deepEqual([...new Set(normalized.counterexamples.map(({ check, reason }) => JSON.stringify({ check, reason })))],
+    [JSON.stringify({ check: "response-schema-conformance", reason: { kind: "check", code: "ST108", observedStatus: 200 } })]);
+  assert.doesNotMatch(JSON.stringify(normalized), /sourceUrl|not of type/, "the scanner's message and values stay out");
 });
 
 test("given missing or contradictory operation evidence, when normalizing it, then coverage fails closed", () => {
@@ -374,11 +373,9 @@ test("given repeated and distinct failures, when retaining lifecycle evidence, t
           meta: { generation: { mode } }
         } }])),
         checks: failing ? Object.fromEntries(cases.map((id, caseIndex) =>
-          [id, [{ name: caseIndex === 1 ? "positive_data_acceptance" : "status_code_conformance",
-            status: "failure", failure_info: {
-            reason: { kind: "status", observedStatus: caseIndex === 2 ? 404 : 503,
-              expectedStatuses: ["2xx"] }
-          } }]])) : {}
+          [id, [failedCheck(caseIndex === 1 ? "positive_data_acceptance" : "status_code_conformance")]])) : {},
+        interactions: failing ? Object.fromEntries(cases.map((id, caseIndex) =>
+          [id, answered(caseIndex === 2 ? 404 : 503)])) : {}
       } } };
     })
   ];
@@ -722,16 +719,14 @@ test("given a coverage case that differs from the operation only by its method, 
   // given
   const inventory = [buildOpenApiFuzzInventory(api)
     .find(({ operationId }) => operationId === "searchRoster")];
-  const rejection = { name: "negative_data_rejection", status: "failure",
-    failure_info: { reason: { kind: "status", observedStatus: 200,
-      expectedStatuses: [400, 415, "5xx"] } } };
+  const rejection = failedCheck("negative_data_rejection");
   const caseFor = (method, body) => ({ value: { method, body,
     meta: { generation: { mode: "negative" } } } });
   const events = [
     { LoadingFinished: { statistic: { operations: { total: 1, selected: 1 } } } },
     { ScenarioFinished: { status: "failure", recorder: { label: "POST /api/admin/roster-search",
       cases: { safe: caseFor("OPTIONS", { query: "00" }), own: caseFor("POST", { limit: 500 }) },
-      checks: { safe: [rejection], own: [rejection] } } } }
+      checks: { safe: [rejection], own: [rejection] }, interactions: { safe: answered(200), own: answered(200) } } } }
   ];
 
   // when
@@ -747,8 +742,7 @@ test("given a counterexample, when it is retained, then it names the shape of th
   // given
   const inventory = [buildOpenApiFuzzInventory(api)
     .find(({ operationId }) => operationId === "searchRoster")];
-  const rejection = { name: "negative_data_rejection", status: "failure",
-    failure_info: { reason: { kind: "status", observedStatus: 200, expectedStatuses: [400] } } };
+  const rejection = failedCheck("negative_data_rejection");
   const events = [
     { LoadingFinished: { statistic: { operations: { total: 1, selected: 1 } } } },
     { ScenarioFinished: { status: "failure", recorder: { label: "POST /api/admin/roster-search",
@@ -756,7 +750,7 @@ test("given a counterexample, when it is retained, then it names the shape of th
         body: { cursor: null, limit: 50, query: "Doe", membershipTypeId: ["x"] },
         headers: { "Content-Type": "application/json", "X-Trace": "secret" },
         meta: { generation: { mode: "negative" } } } } },
-      checks: { one: [rejection] } } } }
+      checks: { one: [rejection] }, interactions: { one: answered(200) } } } }
   ];
 
   // when
@@ -772,16 +766,15 @@ test("given a negative case whose body the contract still accepts, when it is an
   // given
   const inventory = [buildOpenApiFuzzInventory(api)
     .find(({ operationId }) => operationId === "searchRoster")];
-  const rejection = { name: "negative_data_rejection", status: "failure",
-    failure_info: { reason: { kind: "status", observedStatus: 200,
-      expectedStatuses: [400, 415, "5xx"] } } };
+  const rejection = failedCheck("negative_data_rejection");
   const caseFor = (body) => ({ value: { method: "POST", body,
     meta: { generation: { mode: "negative" } } } });
   const events = [
     { LoadingFinished: { statistic: { operations: { total: 1, selected: 1 } } } },
     { ScenarioFinished: { status: "failure", recorder: { label: "POST /api/admin/roster-search",
       cases: { valid: caseFor({ query: "Doe" }), refused: caseFor({ limit: 500 }) },
-      checks: { valid: [rejection], refused: [rejection] } } } }
+      checks: { valid: [rejection], refused: [rejection] },
+      interactions: { valid: answered(200), refused: answered(200) } } } }
   ];
 
   // when
@@ -803,8 +796,7 @@ test("given a refusal that survived Schemathesis' own retries, when normalizing 
     { LoadingFinished: { statistic: { operations: { total: 1, selected: 1 } } } },
     { ScenarioFinished: { status: "failure", recorder: { label: `${operation.method} ${operation.path}`,
       cases: { one: { value: { method: operation.method, meta: { generation: { mode } } } } },
-      checks: { one: [{ name: check, status: "failure", failure_info: {
-        reason: { kind: "status", observedStatus: 429, expectedStatuses: ["2xx"] } } }] } } } }
+      checks: { one: [failedCheck(check)] }, interactions: { one: answered(429) } } } }
   ];
 
   for (const [mode, check] of [["positive", "positive_data_acceptance"], ["negative", "negative_data_rejection"],
@@ -886,7 +878,7 @@ test("given a signed-in fuzz client, when the scanner is prepared, then Schemath
   const compose = readFileSync(new URL("../deploy/compose.security.yaml", import.meta.url), "utf8");
 
   // when
-  const files = schemathesisScannerFiles(openApiFuzzPolicy, client, { reasonProjection: "reason", credentialHook: "hook" });
+  const files = schemathesisScannerFiles(openApiFuzzPolicy, client, { credentialHook: "hook" });
   const args = schemathesisRunArgs("scanner", openApiFuzzPolicy, "negative", ["logIn", "logOut"]);
 
   // then
@@ -894,7 +886,7 @@ test("given a signed-in fuzz client, when the scanner is prepared, then Schemath
   assert.deepEqual(JSON.parse(written.get("/tmp/courtside-credentials.json")),
     { session: "one", csrfCookie: "to%2Bken", csrfToken: "to+ken" }, "the hook reads the credentials from this file");
   assert.equal(written.get("/tmp/schemathesis_credentials.py"), "hook", "the hook module is written into the scanner");
-  assert.equal(written.get("/tmp/sitecustomize.py"), "reason", "the reason projection is written into the scanner");
+  assert.equal(written.has("/tmp/sitecustomize.py"), false, "nothing patches Schemathesis from inside its interpreter");
   const environment = args.slice(0, args.indexOf("scanner")).filter((arg) => arg !== "exec" && arg !== "-e");
   assert.deepEqual(environment, ["PYTHONPATH=/tmp", "SCHEMATHESIS_HOOKS=schemathesis_credentials"],
     "Python finds both modules in /tmp and Schemathesis imports the hook by its module name");
