@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0](https://github.com/jegr78/courtside/compare/v0.5.0-rc.7...v0.5.0) (2026-11-29)
+
+
+### Bug fixes
+
+* bump the deployment images, frontend packages, Playwright, Maven and CI actions ([#2048](https://github.com/jegr78/courtside/issues/2048)) ([1ccfb3f](https://github.com/jegr78/courtside/commit/1ccfb3f1c7b426da83f5834b75327f5a4082e66b))
+* name the reason when the nightly image selection refuses a revision ([#2051](https://github.com/jegr78/courtside/issues/2051)) ([ad9491c](https://github.com/jegr78/courtside/commit/ad9491c32abebfd7949f94c67d298e3bcc04ec0b))
+
+
+### Build and dependencies
+
+* graduate the 0.5.0 candidate line from rc.7 ([#2063](https://github.com/jegr78/courtside/issues/2063)) ([088b7ed](https://github.com/jegr78/courtside/commit/088b7ede18673ffef21431a266cf09f86c42027f))
+
 ## 0.5.0 (2026-11-09)
 
 ### Features
