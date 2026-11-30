@@ -4,6 +4,9 @@ import org.courtside.AbstractIntegrationTest;
 import org.courtside.PostgresDiagnostics;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.courtside.identity.UserAccount;
 import org.courtside.identity.UserAccountRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +31,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 @Timeout(value = 90, unit = TimeUnit.SECONDS)
+@ExtendWith(OutputCaptureExtension.class)
 class PasswordResetRedemptionConcurrencyTest extends AbstractIntegrationTest {
 
     @Autowired
@@ -46,13 +50,13 @@ class PasswordResetRedemptionConcurrencyTest extends AbstractIntegrationTest {
     private JdbcClient jdbc;
 
     @Test
-    void givenTwoRedemptionsInsideOneAnothersWindow_whenTheyRun_thenOnlyTheFirstSetsAPassword()
+    void givenTwoRedemptionsInsideOneAnothersWindow_whenTheyRun_thenOnlyTheFirstSetsAPassword(CapturedOutput output)
             throws Exception {
         // given
         UUID account = account();
         String code = tokens.issueFor(account).code();
 
-        // when — the second reads the row and reaches the delete while the first still holds it
+        // when
         Future<Boolean> second;
         try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
             second = redeemWhileTheFirstIsStillOpen(code, executor);
@@ -66,12 +70,16 @@ class PasswordResetRedemptionConcurrencyTest extends AbstractIntegrationTest {
                 .isFalse();
         assertThat(codesFor(account)).isZero();
         assertThat(passwordHashFor(account)).isNotNull();
+        assertThat(output.getOut())
+                .as("the refused second redemption says that the code was already spent")
+                .contains("Password reset code refused for account " + account
+                        + ": the code was spent or replaced by a concurrent request");
     }
 
     @Test
     void givenACodeReplacedWhileItsRedemptionRuns_whenItCompletes_thenOnlyTheNewCodeIsLeft()
             throws Exception {
-        // given — the breach lookup is where the seconds between reading a code and spending it go
+        // given
         UUID account = account();
         String replaced = tokens.issueFor(account).code();
         CountDownLatch insideTheLookup = new CountDownLatch(1);
@@ -118,7 +126,7 @@ class PasswordResetRedemptionConcurrencyTest extends AbstractIntegrationTest {
         UUID account = account();
         String code = tokens.issueFor(account).code();
 
-        // when — the account is withdrawn after the code was read and before the password is set
+        // when
         Future<Boolean> redemption;
         try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
             redemption = deactivateWhileItIsRedeemed(account, code, executor);
