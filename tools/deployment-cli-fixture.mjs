@@ -12,6 +12,7 @@ const repository = fileURLToPath(new URL("..", import.meta.url));
 export const deploy = join(repository, "deploy");
 const bash = "/bin/bash";
 export const digest = "a".repeat(64);
+const clusterFixtures = join(repository, "tools", "deployment-cli.fixtures");
 const revision = "0123456789abcdef0123456789abcdef01234567";
 
 function manifestSigner(version) {
@@ -117,6 +118,18 @@ esac
 [ "\${POSTGRES_PASSWORD+x}" != x ] || printf '%s\\n' 'leaked POSTGRES_PASSWORD' >> "${dockerLog}"
 case "$*" in
   *"tar --exclude="*) tar -cf - -T /dev/null ;;
+  *' pg_dumpall --globals-only '*) [ ! -f "${join(root, "docker-fail-globals")}" ] || exit 5; cat "${join(clusterFixtures, "pg-globals.sql")}" ;;
+  *" pg_dump --create --schema-only --no-owner --exclude-schema=* "*)
+    [ ! -f "${join(root, "docker-fail-schema")}" ] || exit 5
+    if [ -f "${join(root, "docker-no-settings")}" ]; then cat "${join(clusterFixtures, "pg-create-schema-plain.sql")}"
+    elif [ -f "${join(root, "docker-unsafe-schema")}" ]; then cat "${join(clusterFixtures, "pg-create-schema-unsafe.sql")}"
+    else cat "${join(clusterFixtures, "pg-create-schema.sql")}"; fi ;;
+  *'pg_auth_members'*)
+    case "$*" in
+      *'-database-upgrade-'*) if [ -f "${join(root, "docker-missing-role")}" ]; then printf '%s\\n' 'courtside,reporting'; else printf '%s\\n' 'courtside,ops_monitor,ops_monitor>pg_monitor,reporting'; fi ;;
+      *) printf '%s\\n' 'courtside,ops_monitor,ops_monitor>pg_monitor,reporting' ;;
+    esac ;;
+  *'-database-upgrade-'*' psql -v ON_ERROR_STOP=1 '*) cat > "${join(root, "docker-target-globals.sql")}"; [ ! -f "${join(root, "docker-fail-apply-globals")}" ] || exit 6 ;;
   *' pg_dump '*) printf '%s\\n' 'PGDMP courtside fixture' ;;
   *' pg_restore --list'*) cat >/dev/null ;;
   *"select count(*) from pg_tables where schemaname = 'public'"*) printf '%s\\n' '0' ;;
