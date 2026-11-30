@@ -2249,6 +2249,8 @@ prepare_database_major_update() {
     || refuse "database major update is unavailable with a custom image"
   [ ! -f "$installation_directory/config/local.override.yaml" ] \
     || refuse "database major update is unavailable with a local override"
+  ! contains_word "${config_overlays//,/ }" database-identities \
+    || refuse "database major update is unavailable with the database-identities overlay"
   [ -f "$archive/compose.database-upgrade.yaml" ] \
     || refuse "database major update archive has no isolated restore definition"
   target_database_image=$(sed -n \
@@ -2264,6 +2266,65 @@ prepare_database_major_update() {
   [ "${#target_database_volume}" -le 255 ] \
     || refuse "database migration target volume name is too long"
   database_major_update=true
+}
+
+# A single-database dump leaves out roles, memberships, settings and database privileges.
+carry_cluster_globals() {
+  local globals schema settings inventory carried missing key q literal ident value property frame
+  if ! globals=$("${compose[@]}" exec -T db pg_dumpall --globals-only --no-tablespaces -U courtside); then
+    failure="the installed cluster's roles could not be read"
+    return 0
+  fi
+  if ! schema=$("${compose[@]}" exec -T db pg_dump --create --schema-only --no-owner \
+    --exclude-schema='*' -U courtside courtside); then
+    failure="the installed database's settings could not be read"
+    return 0
+  fi
+  # Every line must be a complete statement this update knows, so no quoted text can span lines.
+  q="'"
+  literal="$q([^$q]|$q$q)*$q"
+  ident='([a-z_][a-z0-9_$]*|"([^"]|"")*")'
+  value="($literal(, $literal)*|[A-Za-z0-9_.-]+)"
+  property="ALTER DATABASE courtside SET [a-z_.]+ TO $value;|ALTER DATABASE courtside CONNECTION LIMIT = -?[0-9]+;"
+  property+="|ALTER ROLE $ident IN DATABASE courtside SET [a-z_.]+ TO $value;|COMMENT ON DATABASE courtside IS $literal;"
+  property+="|(GRANT|REVOKE) [A-Z, ]+ ON DATABASE courtside (TO|FROM) (PUBLIC|$ident)( WITH GRANT OPTION)?( GRANTED BY $ident)?;"
+  frame="--.*|SET [a-z_]+ = (-?[0-9]+|[a-z_]+|$q[A-Za-z0-9_]*$q);|SELECT pg_catalog\.set_config\($q[a-z_]+$q, $q$q, false\);"
+  frame+="|\\\\(restrict|unrestrict) [A-Za-z0-9]+|\\\\connect courtside|CREATE DATABASE courtside WITH( [A-Z_]+ = ([A-Za-z0-9_]+|$literal))+;"
+  frame+="|CREATE EXTENSION IF NOT EXISTS [a-z0-9_]+ WITH SCHEMA [a-z0-9_]+;|COMMENT ON EXTENSION [a-z0-9_]+ IS $literal;"
+  if grep -Evxq -e "$property" -e "$frame" -e '' <<<"$schema"; then
+    failure="the installed database holds properties the update cannot carry safely"
+    return 0
+  fi
+  settings=$(grep -Ex "$property" <<<"$schema" || true)
+  key=$(random_secret)
+  # Nothing read from the installed cluster may reach a psql meta-command.
+  if ! {
+    printf '\\restrict %s\n' "$key"
+    printf '%s\n' "$globals" | sed -e '/^CREATE ROLE courtside;$/d' -e '/^\\\(un\)\{0,1\}restrict /d'
+    printf '%s\n' "$settings"
+    printf '\\unrestrict %s\n' "$key"
+  } | "${database_upgrade_compose[@]}" exec -T db psql -v ON_ERROR_STOP=1 --single-transaction -q \
+    -U courtside -d courtside >/dev/null; then
+    failure="the installed cluster's roles could not be carried over"
+    return 0
+  fi
+  if ! inventory=$(role_inventory "${compose[@]}") || ! carried=$(role_inventory "${database_upgrade_compose[@]}"); then
+    failure="the new cluster's roles could not be compared"
+    return 0
+  fi
+  missing=$(LC_ALL=C comm -23 <(tr ',' '\n' <<<"$inventory" | LC_ALL=C sort) <(tr ',' '\n' <<<"$carried" | LC_ALL=C sort) \
+    | paste -sd, -)
+  [ -z "$missing" ] || failure="the new cluster lacks roles or memberships: $missing"
+}
+
+role_inventory() {
+  "$@" exec -T db psql -U courtside -d courtside -tAc \
+    "select coalesce(string_agg(entry, ',' order by entry), '') from (
+      select rolname as entry from pg_roles where rolname !~ '^pg_'
+      union all select member.rolname || '>' || granted.rolname from pg_auth_members membership
+        join pg_roles granted on granted.oid = membership.roleid
+        join pg_roles member on member.oid = membership.member
+        where member.rolname !~ '^pg_') inventory"
 }
 
 restore_database_major_target() {
@@ -2298,6 +2359,7 @@ restore_database_major_target() {
     [ -n "$failure" ] || [ "$table_count" = 0 ] \
       || failure="the PostgreSQL $database_target_major migration target was not empty"
   fi
+  [ -n "$failure" ] || carry_cluster_globals
   if [ -z "$failure" ] && ! "${database_upgrade_compose[@]}" exec -T db \
     pg_restore --no-owner --single-transaction --exit-on-error -U courtside -d courtside \
     < "$created_recovery/database.dump"; then

@@ -1616,13 +1616,21 @@ startup failure leaves the new release selected because an older application may
 schema safely.
 
 A bundled PostgreSQL major update, from 17 or 18 to 19, is different. The launcher detects the
-installed and the target major before downtime, refuses a downgrade, external databases, custom
-images and local overrides, and restores the verified backup into a new explicitly named PostgreSQL
-19 volume. It does not change the old data directory. Only a complete isolated restore is selected.
-If the new release then fails its health check, the launcher atomically restores the prior
-configuration and release, starts the old PostgreSQL on its untouched volume and reports the
-rollback. The new target volume is removed only after that
-old installation is healthy again.
+installed and the target major before downtime and refuses a downgrade, external databases, custom
+images, local overrides and the `database-identities` overlay, whose roles the bootstrap role of
+the new cluster cannot stand in for. It restores the verified backup into a new explicitly named
+PostgreSQL 19 volume. Before the data it carries over what a single-database backup leaves out:
+the cluster's roles with their passwords, memberships and settings, and the database's settings,
+privileges, connection limit and comment. A monitoring or reporting role an operator created keeps
+working. The update stops before release selection when those cannot be read or created, when the
+new cluster afterwards lacks a role or membership of the old one, and when the database holds a
+setting, privilege or comment it cannot carry line by line: a value with a line break, or an
+object outside any schema other than an extension, such as a cast or a publication. Reset or
+remove it and run the update again. It does not
+change the old data directory. Only a complete isolated restore is selected. If the new release
+then fails its health check, the launcher atomically restores the prior configuration and release,
+starts the old PostgreSQL on its untouched volume and reports the rollback. The new target volume
+is removed only after that old installation is healthy again.
 
 A full-self-hosted installation using Stalwart 0.16.27 can explicitly initialize fresh mail stores
 when updating to 1.x. This requires `--mail-store-transition reinitialize`; `--yes` alone is

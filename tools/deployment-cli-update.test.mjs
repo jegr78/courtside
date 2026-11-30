@@ -85,6 +85,99 @@ test("given an installed PostgreSQL 18 release, when the candidate launcher upda
   });
 });
 
+test("given operator roles in the installed PostgreSQL 18 cluster, when the update moves to PostgreSQL 19, then their roles, memberships and settings reach the new cluster before the data", () => {
+  fixture((context) => {
+    // given
+    usePostgres18(context.archive);
+    const initialized = initialize(context);
+    assert.equal(initialized.status, 0, initialized.stderr);
+    const next = releaseArchive(context.root, "0.1.1");
+    rmSync(context.dockerLog, { force: true });
+
+    // when
+    const result = run(next, context.target, ["update", "--archive", next, "--yes"], context.environment);
+
+    // then
+    assert.equal(result.status, 0, result.stderr);
+    const carried = readFileSync(join(context.root, "docker-target-globals.sql"), "utf8");
+    assert.match(carried, /^CREATE ROLE ops_monitor;$/m, "an operator role is created in the new cluster");
+    assert.match(carried, /^GRANT pg_monitor TO ops_monitor /m, "its membership comes along");
+    assert.match(carried, /^ALTER ROLE ops_monitor SET statement_timeout TO '5s';$/m, "its own settings come along");
+    assert.match(carried, /^ALTER DATABASE courtside SET work_mem TO '8MB';$/m, "the database's settings come along");
+    assert.match(carried, /^ALTER DATABASE courtside CONNECTION LIMIT = 50;$/m, "the database's connection limit comes along");
+    assert.match(carried, /^COMMENT ON DATABASE courtside IS 'club database';$/m, "the database's comment comes along");
+    assert.match(carried, /^REVOKE CONNECT,TEMPORARY ON DATABASE courtside FROM PUBLIC;$/m, "a revoked default privilege stays revoked");
+    assert.match(carried, /^GRANT CONNECT ON DATABASE courtside TO ops_monitor;$/m, "a database privilege of an operator role comes along");
+    assert.doesNotMatch(carried, /^CREATE DATABASE /m, "the target database is not created a second time");
+    assert.match(carried, /^ALTER ROLE reporting IN DATABASE courtside SET search_path TO '\$user', 'public';$/m,
+      "a role's settings in the database come along with their list quoting");
+    assert.doesNotMatch(carried, /^CREATE ROLE courtside;$/m, "the bootstrap role the target image created is not created twice");
+    const guard = /^\\restrict ([A-Za-z0-9]{32,})\n[\s\S]*\n\\unrestrict \1\n$/.exec(carried);
+    assert.ok(guard, "the whole carried stream runs inside one restricted block under a fresh key");
+    assert.equal(carried.match(/^\\(un)?restrict /gm).length, 2, "no meta-command of the source dump reopens the block");
+    const invocations = readFileSync(context.dockerLog, "utf8");
+    assert.match(invocations, /--project-name example-club .*exec -T db pg_dumpall --globals-only/,
+      "the roles are read from the installed cluster");
+    assert.match(invocations, /exec -T db pg_dump --create --schema-only --no-owner --exclude-schema=\* /,
+      "the database's properties are read without any schema object whose text could look like one");
+    const carriedAt = invocations.search(/-database-upgrade-[^\n]* psql -v ON_ERROR_STOP=1/);
+    assert.ok(carriedAt >= 0 && carriedAt < invocations.indexOf("pg_restore --no-owner"),
+      "the roles exist in the target before the data and its grants are restored");
+  });
+});
+
+test("given a cluster without operator settings, when the update moves to PostgreSQL 19, then only the roles are carried and the update completes", () => {
+  fixture((context) => {
+    // given
+    usePostgres18(context.archive);
+    const initialized = initialize(context);
+    assert.equal(initialized.status, 0, initialized.stderr);
+    const next = releaseArchive(context.root, "0.1.1");
+    writeFileSync(join(context.root, "docker-no-settings"), "");
+
+    // when
+    const result = run(next, context.target, ["update", "--archive", next, "--yes"], context.environment);
+
+    // then
+    assert.equal(result.status, 0, result.stderr);
+    const carried = readFileSync(join(context.root, "docker-target-globals.sql"), "utf8");
+    assert.match(carried, /^CREATE ROLE ops_monitor;$/m, "the roles are still carried");
+    assert.doesNotMatch(carried, /DATABASE courtside/, "a database without settings, privileges or comment adds no statement");
+  });
+});
+
+for (const [marker, situation, reason] of [
+  ["docker-fail-globals", "cluster roles that cannot be read", "the installed cluster's roles could not be read"],
+  ["docker-fail-schema", "database settings that cannot be read", "the installed database's settings could not be read"],
+  ["docker-fail-apply-globals", "cluster roles that cannot be created", "the installed cluster's roles could not be carried over"],
+  ["docker-unsafe-schema", "a setting spanning lines and a cast outside any schema",
+    "the installed database holds properties the update cannot carry safely"],
+  ["docker-missing-role", "a role the new cluster lacks after carrying", "the new cluster lacks roles or memberships: ops_monitor,ops_monitor>pg_monitor"]]) {
+  test(`given ${situation}, when the update moves to PostgreSQL 19, then it refuses before release selection and keeps the old release`, () => {
+    fixture((context) => {
+      // given
+      usePostgres18(context.archive);
+      const initialized = initialize(context);
+      assert.equal(initialized.status, 0, initialized.stderr);
+      const next = releaseArchive(context.root, "0.1.1");
+      writeFileSync(join(context.root, marker), "");
+
+      // when
+      const result = run(next, context.target, ["update", "--archive", next, "--yes"], context.environment);
+
+      // then
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, new RegExp(`PostgreSQL 19 migration failed before release selection: ${reason}`));
+      assert.equal(realpathSync(join(context.target, "current")), realpathSync(join(context.target, "releases", "0.1.0")));
+      const invocations = readFileSync(context.dockerLog, "utf8");
+      assert.doesNotMatch(invocations, /pg_restore --no-owner/, "no data is restored without its roles");
+      assert.match(invocations, /-database-upgrade-\d+ [^\n]*down --volumes --remove-orphans/, "the isolated target is removed with its volume");
+      assert.deepEqual(readdirSync(context.target).filter((name) => name.startsWith(".database-upgrade.partial.")), [],
+        "no runtime directory of the attempt is left behind");
+    });
+  });
+}
+
 test("given an installed PostgreSQL 19 release, when an archive with PostgreSQL 18 is offered, then the update is refused before Docker runs", () => {
   fixture((context) => {
     // given
@@ -264,6 +357,11 @@ test("given external database or custom image ownership, when a PostgreSQL major
       },
       environment: {},
       expected: /custom image/,
+    },
+    {
+      changes: { overlays: "database-identities" },
+      environment: {},
+      expected: /database major update is unavailable with the database-identities overlay/,
     },
   ]) {
     fixture((context) => {

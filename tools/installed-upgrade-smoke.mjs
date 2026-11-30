@@ -149,6 +149,14 @@ database_username=
   return path;
 }
 
+const operatorRoleSql = "CREATE ROLE ops_monitor LOGIN PASSWORD 'monitor-placeholder'; GRANT pg_monitor TO ops_monitor; "
+  + "ALTER ROLE ops_monitor SET statement_timeout = '5s'; GRANT SELECT ON court TO ops_monitor; "
+  + "ALTER DATABASE courtside SET work_mem = '8MB'; GRANT CONNECT ON DATABASE courtside TO ops_monitor;";
+const operatorRoleCheck = "SELECT pg_has_role('ops_monitor', 'pg_monitor', 'member'), has_table_privilege('ops_monitor', 'court', 'select'), "
+  + "has_database_privilege('ops_monitor', 'courtside', 'connect'), "
+  + "(SELECT array_to_string(setconfig, '') FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole WHERE r.rolname = 'ops_monitor'), "
+  + "(SELECT array_to_string(setconfig, '') FROM pg_db_role_setting s JOIN pg_database d ON d.oid = s.setdatabase WHERE d.datname = 'courtside' AND s.setrole = 0);";
+
 export function originManifestSigner(version) {
   return /-nightly\.[1-9][0-9]*$/.test(version) ? nightlySigner
     : `https://github.com/jegr78/courtside/.github/workflows/release.yml@refs/tags/v${version}`;
@@ -202,6 +210,7 @@ function updateFrom(origin, suppliedCandidate) {
     assert.match(initialized.stdout, /Installed/);
     run(join(installation, "current", "courtside"), ["--directory", installation, "up"]);
     psql(oldRelease, installation, project, join(repository, "upgrade", "fixtures", "origin.sql"));
+    psqlInput(oldRelease, installation, project, operatorRoleSql);
     const snapshot = psql(oldRelease, installation, project, join(repository, "upgrade", "verify.sql"));
     const auditSql = "SELECT to_jsonb(e)::text FROM domain_event e WHERE id = "
       + "'7a000000-0000-0000-0000-000000000001';";
@@ -223,6 +232,12 @@ function updateFrom(origin, suppliedCandidate) {
     const passwordAfter = /^POSTGRES_PASSWORD="([^"]+)"$/m
       .exec(readFileSync(join(installation, "config", ".env"), "utf8"))?.[1];
     assert.equal(passwordAfter, passwordBefore, "installed update changed database credentials");
+    assert.equal(psqlInput(join(installation, "current"), installation, project, operatorRoleCheck), "t|t|t|statement_timeout=5s|work_mem=8MB",
+      "the operator's role, its membership, grants and settings survive the database major update");
+    assert.equal(run("docker", composeCommand(join(installation, "current"), installation, project,
+      ["exec", "-T", "-e", "PGPASSWORD=monitor-placeholder", "db", "psql", "-h", "127.0.0.1", "-U", "ops_monitor",
+        "-d", "courtside", "-Atc", "SELECT current_user"])).stdout.trim(), "ops_monitor",
+    "the operator's role still signs in with its password");
     assert.match(readFileSync(join(installation, "config", ".env"), "utf8"),
       new RegExp(`^COURTSIDE_DATABASE_VOLUME=".+_db-pg${targetMajor}-.+"$`, "m"),
       `the update from PostgreSQL ${origin.postgresMajor} must move into a PostgreSQL ${targetMajor} volume`);
