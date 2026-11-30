@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.6.0 (2026-11-30)
+
+### Features
+
+* run the bundled database on PostgreSQL 19 ([#2076](https://github.com/jegr78/courtside/issues/2076)) ([4a551b1](https://github.com/jegr78/courtside/commit/4a551b15143d1a61537313722a14db28ad84d5d0))
+
+### Bug fixes
+
+* bump Spring Boot 4.2, the deployment images, frontend packages and CI actions ([#2069](https://github.com/jegr78/courtside/issues/2069)) ([bb35c3d](https://github.com/jegr78/courtside/commit/bb35c3dce18112cabbb72134ae62e75efb7a7324))
+* bump Stalwart 1.2.1 and Schemathesis 4.34.3 ([#2078](https://github.com/jegr78/courtside/issues/2078)) ([23bc7e1](https://github.com/jegr78/courtside/commit/23bc7e198f44512ee2599045eb5778c9677b61c4))
+* bump the frontend minor and patch group ([#2073](https://github.com/jegr78/courtside/issues/2073)) ([918a891](https://github.com/jegr78/courtside/commit/918a891bd65251f352b2e8e753b523dd4aac9461))
+* keep the fuzzer within its request share under Schemathesis 4.34 ([#2075](https://github.com/jegr78/courtside/issues/2075)) ([dbf8120](https://github.com/jegr78/courtside/commit/dbf8120405bf8b171de3174bfdb1ac9307389ae0))
+* read Schemathesis findings from its report instead of patching it ([#2070](https://github.com/jegr78/courtside/issues/2070)) ([a478d1e](https://github.com/jegr78/courtside/commit/a478d1e328e7c320dd7bcc673ceabc4a0a65cc75))
+
+### Chores
+
+* open the 0.6.0 candidate line ([#2066](https://github.com/jegr78/courtside/issues/2066)) ([57c4f07](https://github.com/jegr78/courtside/commit/57c4f0728b399d8b7cb3b17f5d05e13a80406d97))
+
 ## 0.5.0 (2026-11-29)
 
 ### Features
