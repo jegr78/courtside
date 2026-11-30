@@ -1682,8 +1682,10 @@ its application creates fresh keys. A full-self-hosted backup stops Stalwart onc
 the unit.
 The launcher stages the directory with `mktemp`, checks the dump with `pg_restore --list`, and
 publishes it only with `mv "$temporary" "$backup"` after every artifact is durable. Restore uses
-`pg_restore --clean --if-exists --no-owner --single-transaction --exit-on-error` and starts the
-matching Courtside image for its behavioral probe.
+`pg_restore --clean --if-exists --no-owner --no-privileges --single-transaction --exit-on-error`
+and starts the matching Courtside image for its behavioral probe. A unit holds the database, not
+the cluster: PostgreSQL roles an operator created, their passwords and their grants are not part of
+it, so recreate them after rebuilding an installation from a unit.
 For `custom-image`, the recovery metadata records that repository and digest with an explicit
 custom trust mode rather than substituting the official release image.
 Retention reads and verifies only recovery units directly below the configured `backups/`
@@ -1707,9 +1709,10 @@ its verifier.
 `restore-check` refuses a changed checksum or a pre-existing database or MFA key volume. It
 reserves both volumes with a unique run owner, verifies ownership before key extraction and deletes
 only resources still owned by that run. It restores with
-`--single-transaction --exit-on-error`, starts the matching image, signs in and reads persisted
-court data. It executes the restore model only from the corresponding locally installed and
-manifest-verified immutable release; the release copy inside the recovery unit is evidence, not
+`--single-transaction --exit-on-error` and without privileges, because a recovery unit holds no
+roles to grant them to and the check signs in as the bootstrap role. It starts the matching
+image, signs in and reads persisted court data. It executes the restore model only from the
+corresponding locally installed and manifest-verified immutable release; the release copy inside the recovery unit is evidence, not
 executable input. Host curl configuration and proxy variables are excluded from the login probe.
 It then removes the isolated target, including after an interrupted or failed check. This command
 proves the unit; restoring a live installation remains an explicit replacement of the complete
