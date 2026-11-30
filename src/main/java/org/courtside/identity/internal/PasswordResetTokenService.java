@@ -1,6 +1,7 @@
 package org.courtside.identity.internal;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.courtside.config.PasswordResetTokenValidity;
 import org.courtside.identity.AccountSessions;
 import org.courtside.identity.UserAccount;
@@ -20,6 +21,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 class PasswordResetTokenService implements PasswordResetCodeIssuer {
@@ -62,28 +64,53 @@ class PasswordResetTokenService implements PasswordResetCodeIssuer {
 
     @Transactional
     void redeem(String code, String password) {
-        PasswordResetToken token = tokens.findByCodeHash(ResetCodes.fingerprint(code))
-                .orElseThrow(ResetCodeInvalidException::new);
+        PasswordResetToken token = tokens.findByCodeHash(ResetCodes.fingerprint(code)).orElseThrow(() -> {
+            log.info("Password reset code refused: no outstanding code matches");
+            return new ResetCodeInvalidException();
+        });
+        UUID accountId = token.getAccountId();
         if (token.hasExpiredBy(clock.instant())) {
+            log.info("Password reset code refused for account {}: the code expired at {}", accountId,
+                    token.getExpiresAt());
             throw new ResetCodeExpiredException();
         }
-        UserAccount account = accounts.findById(token.getAccountId())
-                .filter(UserAccount::isEnabled)
-                .filter(token::stillDescribes)
-                .orElseThrow(ResetCodeInvalidException::new);
-        requireAcceptable(password, account);
-        recoveryGuard.lockAndRequireAvailable(account.getId());
-        if (tokens.deleteByCodeHash(token.getCodeHash()) != 1) {
-            throw new ResetCodeInvalidException();
+        UserAccount account = accounts.findById(accountId)
+                .orElseThrow(() -> refused(accountId, "the account no longer exists"));
+        if (!account.isEnabled()) {
+            throw refused(accountId, "the account is disabled");
         }
-        if (accounts.replacePasswordAfterReset(account.getId(), token.getSecurityEpoch(),
+        if (token.getSecurityEpoch() != account.getSecurityEpoch()) {
+            throw refused(accountId, "the security epoch moved from " + token.getSecurityEpoch() + " to "
+                    + account.getSecurityEpoch() + " since the code was mailed");
+        }
+        if (!token.stillDescribes(account)) {
+            throw refused(accountId, "the address changed since the code was mailed");
+        }
+        requireAcceptable(password, account);
+        try {
+            recoveryGuard.lockAndRequireAvailable(accountId);
+        } catch (ResetCodeInvalidException pending) {
+            throw refused(accountId, "an MFA recovery is pending");
+        }
+        if (tokens.deleteByCodeHash(token.getCodeHash()) != 1) {
+            throw refused(accountId, "the code was spent or replaced by a concurrent request");
+        }
+        if (accounts.replacePasswordAfterReset(accountId, token.getSecurityEpoch(),
                 passwordEncoder.encode(password)) != 1) {
-            throw new ResetCodeInvalidException();
+            throw refused(accountId, "the account changed while its password was being replaced ("
+                    + jdbc.sql("SELECT 'enabled ' || enabled || ', security epoch ' || security_epoch"
+                            + " FROM user_account WHERE id = :id").param("id", accountId).query(String.class).single()
+                    + ", code epoch " + token.getSecurityEpoch() + ")");
         }
         sessions.endFor(account.getUsername());
         securityEvents.credentialChangedAfterCommit(account.getId(), null,
                 SecurityEventLog.CredentialChange.PERMANENT_PASSWORD_REPLACED);
         events.publishEvent(new PasswordResetRedeemed(account.getId()));
+    }
+
+    private static ResetCodeInvalidException refused(UUID accountId, String reason) {
+        log.info("Password reset code refused for account {}: {}", accountId, reason);
+        return new ResetCodeInvalidException();
     }
 
     private void requireAcceptable(String password, UserAccount account) {
