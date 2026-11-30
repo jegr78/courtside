@@ -43,6 +43,59 @@ class OperationalLogParserTest {
     }
 
     @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStoreType=PKCS12",
+            "NOTE: Picked up JDK_JAVA_OPTIONS: -Xss1m",
+            "Picked up _JAVA_OPTIONS: -Xss1m"
+    })
+    void givenTheJvmLaunchersOptionsNotice_whenParsing_thenItIsInformationNotAnError(String notice) {
+        // given
+        String datagram = "<11>1 2026-09-19T14:00:00Z host courtside-application 1 - - " + notice + "\n";
+
+        // when
+        OperationalLogRecord record = parse(datagram);
+
+        // then
+        assertThat(record.severity())
+                .as("the launcher reports which options it read, nothing failed")
+                .isEqualTo(OperationalLogSeverity.INFO);
+    }
+
+    @Test
+    void givenTheTrustStorePasswordInTheJvmNotice_whenParsing_thenItsValueIsRedacted() {
+        // when
+        OperationalLogRecord record = parse("<11>1 2026-09-19T14:00:00Z host courtside-application 1 - - "
+                + "Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStorePassword=private-store-value -Dother=1");
+
+        // then
+        assertThat(record.message())
+                .as("a secret named by a compound option keeps its name and loses its value")
+                .contains("trustStorePassword=[REDACTED]")
+                .doesNotContain("private-store-value");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "APPLICATION|Exception in thread \"main\" java.lang.IllegalStateException: no context",
+            "APPLICATION|Error: Picked up JAVA_TOOL_OPTIONS: -Xmx4g",
+            "APPLICATION|Picked up MAVEN_OPTS: -Xmx4g",
+            "APPLICATION|Picked up JAVA_TOOL_OPTIONS -Xmx4g",
+            "PROXY|Picked up JAVA_TOOL_OPTIONS: -Xmx4g"
+    })
+    void givenOtherStandardErrorOutput_whenParsing_thenTheEnvelopeSeverityStands(String source, String line) {
+        // given
+        String tag = source.equals("APPLICATION") ? "courtside-application" : "courtside-proxy";
+
+        // when
+        OperationalLogRecord record = parse("<11>1 2026-09-19T14:00:00Z host " + tag + " 1 - - " + line);
+
+        // then
+        assertThat(record.severity())
+                .as("only the launcher's own notice from the application is downgraded")
+                .isEqualTo(OperationalLogSeverity.ERROR);
+    }
+
+    @ParameterizedTest
     @CsvSource({
             "LOG,  checkpoint complete: wrote 3 buffers, INFO",
             "NOTICE, relation already exists - skipping, INFO",

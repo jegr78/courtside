@@ -16,6 +16,9 @@ final class OperationalLogParser {
 
     static final int MAX_DATAGRAM_BYTES = 16_384;
     private static final int MAX_MESSAGE_CHARACTERS = 8_192;
+    // The JVM launcher writes this notice to stderr whenever an options variable is set.
+    private static final Pattern JVM_OPTIONS_NOTICE =
+            Pattern.compile("(NOTE: )?Picked up (JAVA_TOOL_OPTIONS|JDK_JAVA_OPTIONS|_JAVA_OPTIONS): ");
     private static final Pattern PRIORITY_AND_VERSION = Pattern.compile("^<(\\d{1,3})>1$");
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private final Clock clock;
@@ -67,6 +70,9 @@ final class OperationalLogParser {
         String traceId = null;
         if (source == OperationalLogSource.DATABASE) {
             severity = databaseSeverity.of(rawMessage, envelopeSeverity);
+        }
+        if (source == OperationalLogSource.APPLICATION && JVM_OPTIONS_NOTICE.matcher(rawMessage).lookingAt()) {
+            severity = OperationalLogSeverity.INFO;
         }
         if (source == OperationalLogSource.APPLICATION && rawMessage.startsWith("{")) {
             try {

@@ -14,7 +14,7 @@ final class OperationalLogRedactor {
             "(?is)(\\b(?:request[_-]?body|body)\\s*[:=]\\s*).*$");
     private static final Pattern QUERY_KEY = Pattern.compile("(?i)([?&]key=)[^\\s&#\"']+");
     private static final Pattern NAMED_SECRET = Pattern.compile(
-            "(?i)(\\b(?:password|passwd|token|secret|csrf|session|credential|api[_-]?key)\\s*[:=]\\s*)[^\\s,;]+");
+            "(?i)((?:password|passwd|token|secret|csrf|session|credential|api[_-]?key)\\s*[:=]\\s*)[^\\s,;]+");
     private static final Pattern DIRECT_IDENTIFIER = Pattern.compile(
             "(?i)([\\\"'(]?(?:first[_-]?name|last[_-]?name|display[_-]?name|user(?:name)?|person|actor|subject|"
                     + "address|phone|mobile|member[_-]?(?:number|id)|birth[_-]?date)[\\\"')]*\\s*[:=]\\s*\\(?)"
