@@ -302,3 +302,29 @@ test("given upstream refusals, when the gateway relays them, then only a typed a
     await new Promise(resolve => upstream.close(resolve));
   }
 });
+
+test("given a spent request share, when the scanner keeps sending, then the gateway counts its own refusals apart from the application's", async () => {
+  // given
+  const upstream = createServer((req, response) => {
+    response.writeHead(200, { "Content-Type": "application/json", "Content-Length": "2" });
+    response.end("{}");
+  });
+  upstream.listen(0, "127.0.0.1");
+  await once(upstream, "listening");
+  const directory = temporaryDirectory("courtside-gateway-budget-");
+  const { gatewayProcess, port } = await startGateway(directory, upstream.address().port);
+  try {
+    // when
+    const statuses = [];
+    for (let index = 0; index < 52; index++) statuses.push(await send(port, "GET"));
+
+    // then
+    assert.deepEqual(statuses.slice(48), [200, 200, 429, 429], "the share of 50 requests is relayed, then refused");
+    const metrics = JSON.parse(readFileSync(join(directory, "metrics"), "utf8"));
+    assert.equal(metrics.budgetRefusals, 2, "a refusal of the gateway's own share is counted as such");
+    assert.equal(metrics.admissionRefusals, 0, "the gateway's own refusal is not the application's admission control");
+  } finally {
+    gatewayProcess.kill();
+    upstream.close();
+  }
+});
