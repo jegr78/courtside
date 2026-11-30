@@ -1165,6 +1165,7 @@ export async function runOpenApiFuzzer(plan, stopFile, limits) {
     const mutationResult = await limits.runMutationCases(fixture);
     const stateAfter = await limits.captureState();
     const metrics = await scannerGatewayMetrics(gateway, command);
+    assertScannerShareHeld("OpenAPI fuzzer", metrics);
     const scannerBytes = Number((await command(["exec", scanner, "sh", "-c",
       "du -sb /tmp /app/.schemathesis /app/.hypothesis | awk '{ total += $1 } END { print total }'"])).stdout.trim());
     if (!Number.isSafeInteger(scannerBytes) || scannerBytes < 0) {
@@ -1690,10 +1691,18 @@ async function zapRequestCount(gateway, command) {
   }
 }
 
+export function assertScannerShareHeld(scanner, metrics) {
+  if (metrics.budgetRefusals > 0) {
+    throw new Error(`The ${scanner} exhausted its request share: the gateway refused ${metrics.budgetRefusals}`
+      + ` requests after relaying ${metrics.requests}`);
+  }
+}
+
 async function scannerGatewayMetrics(gateway, command) {
   const raw = (await command(["exec", gateway, "cat", "/tmp/security-gateway-metrics"])).stdout.trim();
   const metrics = JSON.parse(raw);
-  const integers = [metrics.requests, metrics.requestBytes, metrics.upstreamErrors, metrics.admissionRefusals];
+  const integers = [metrics.requests, metrics.requestBytes, metrics.upstreamErrors, metrics.admissionRefusals,
+    metrics.budgetRefusals];
   if (!integers.every((value) => Number.isSafeInteger(value) && value >= 0)
       || ![metrics.requestP95Milliseconds, metrics.errorRate].every((value) => Number.isFinite(value) && value >= 0)
       || metrics.errorRate > 1) {

@@ -30,6 +30,6 @@ export function schemathesisRunArgs(scanner, policy, mode, operationIds) {
     "--seed", String(policy.seed), "--request-timeout", String(policy.requestTimeoutSeconds),
     "--request-retries", "0", "--max-redirects", "0", "--max-failures", String(policy.maxFailures),
     "--checks", policy.checks.join(","), "--report", "ndjson", "--report-dir", `/tmp/courtside-schemathesis-${mode}`,
-    "--output-sanitize", "true", "--output-truncate", "true", "--generation-database", ":memory:", "--no-color",
+    "--output-sanitize", "true", "--output-truncate", "true", "--generation-database", ":memory:", "--no-shrink", "--no-color",
     ...operationIds.flatMap((operationId) => ["--include-operation-id", operationId])];
 }

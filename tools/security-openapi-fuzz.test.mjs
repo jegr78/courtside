@@ -891,6 +891,8 @@ test("given a signed-in fuzz client, when the scanner is prepared, then Schemath
   assert.deepEqual(environment, ["PYTHONPATH=/tmp", "SCHEMATHESIS_HOOKS=schemathesis_credentials"],
     "Python finds both modules in /tmp and Schemathesis imports the hook by its module name");
   assert.match(compose, /SCHEMATHESIS_HOOKS: ""/, "the compose file clears the hooks, so only the run arguments load one");
+  assert.ok(args.includes("--no-shrink"),
+    "a shrunk failure costs requests the share does not hold, and the evidence keeps no case to shrink");
   assert.deepEqual(args.filter((arg, index) => args[index - 1] === "--include-operation-id"), ["logIn", "logOut"],
     "a run covers exactly the selected operations");
   assert.ok(args.includes("--config-file") && args[args.indexOf("--config-file") + 1] === "/tmp/courtside-schemathesis.toml"

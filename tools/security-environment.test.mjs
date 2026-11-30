@@ -35,7 +35,8 @@ import {
   assertFixtureImageDerivation, fixtureImageBase,
   securityFixturesImageTag,
   securitySeedImageTag, securitySeedPlan, seedSecurityEnvironment,
-  securityReservationArgs, securityStateFile
+  securityReservationArgs, securityStateFile,
+  assertScannerShareHeld
 } from "./security-environment.mjs";
 import { fixtureImagePlan } from "./fixture-artifact.mjs";
 import { containerIdentity } from "./mail-relay-certificate.mjs";
@@ -2344,4 +2345,11 @@ test("given every MFA fixture holder, when its outbox projection is built, then 
     assert.match(module.securityMfaOutboxProjectionSql(null, [holder]), new RegExp(`'${holder.replaceAll(".", "\\.")}'`),
       `${holder} must be projected`);
   }
+});
+
+test("given a gateway that refused part of the fuzzer's traffic, when the run is judged, then it stops naming the spent share instead of reporting findings", () => {
+  // when / then
+  assert.doesNotThrow(() => assertScannerShareHeld("OpenAPI fuzzer", { requests: 3024, budgetRefusals: 0 }));
+  assert.throws(() => assertScannerShareHeld("OpenAPI fuzzer", { requests: 3024, budgetRefusals: 373 }),
+    /OpenAPI fuzzer exhausted its request share: the gateway refused 373 requests after relaying 3024/);
 });

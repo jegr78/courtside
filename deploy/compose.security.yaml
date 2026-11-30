@@ -319,7 +319,7 @@ services:
 
   schemathesis:
     profiles: [assessment]
-    image: schemathesis/schemathesis:v4.33.4@sha256:708d934c8208a8f785bdf1b1610476e691f1efda0b7a3cb9ce7536d0f3280eec
+    image: schemathesis/schemathesis:v4.34.2@sha256:30deb47f14b2d0e0cccb181226bbff4d70965ff47ab703b369d2996b6773eb83
     pull_policy: never
     entrypoint: ["tail", "-f", "/dev/null"]
     read_only: true

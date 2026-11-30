@@ -33,6 +33,7 @@ request_count = 0
 request_bytes = 0
 upstream_errors = 0
 admission_refusals = 0
+budget_refusals = 0
 latencies = collections.deque(maxlen=2048)
 upstream_outcomes = collections.deque(maxlen=2048)
 body_limit_receipts = []
@@ -54,7 +55,7 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
         raise AttributeError(name)
 
     def forward(self):
-        global request_count, request_bytes
+        global request_count, request_bytes, budget_refusals
         parsed = urllib.parse.urlsplit(self.path)
         canonical_path = canonical_target_path(parsed.path)
         if canonical_path is None or not target_allowed(parsed, self.command, canonical_path):
@@ -70,6 +71,8 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
             return
         with counter_lock:
             if request_count >= MAX_REQUESTS or request_bytes + content_length > MAX_GENERATED_BYTES:
+                budget_refusals += 1
+                self.write_metrics()
                 self.reject(429)
                 return
             request_count += 1
@@ -82,6 +85,9 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
             self.discard_body(content_length)
             return
         if not concurrency.acquire(blocking=False):
+            with counter_lock:
+                budget_refusals += 1
+                self.write_metrics()
             self.reject(429)
             return
         try:
@@ -170,6 +176,7 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
         with open(temporary, "w", encoding="ascii") as output:
             json.dump({"requests": request_count, "requestBytes": request_bytes,
                        "upstreamErrors": upstream_errors, "admissionRefusals": admission_refusals,
+                       "budgetRefusals": budget_refusals,
                        "requestP95Milliseconds": p95,
                        "errorRate": error_rate, "bodyLimitReceipts": body_limit_receipts,
                        "bodyLimitReceiptsComplete": body_limit_receipts_complete}, output, separators=(",", ":"))
