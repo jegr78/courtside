@@ -377,7 +377,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Upgrade an installed PostgreSQL 17 nightly through the shipped launcher
+      - name: Upgrade installed PostgreSQL 17 and 18 releases through the shipped launcher
         if: matrix.architecture == 'amd64'
         run: |
           candidate=$(find "$RUNNER_TEMP/courtside-deployment" \

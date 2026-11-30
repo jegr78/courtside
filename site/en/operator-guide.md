@@ -10,7 +10,7 @@ and verify its attestation and SHA-256 checksum before extracting it.
 | --- | --- |
 | One Linux host, bundled PostgreSQL and an external SMTP relay | `standard` |
 | One Linux host with PostgreSQL and self-hosted Stalwart mail | `full-self-hosted` |
-| Existing HTTPS ingress, PostgreSQL 18 and SMTP service | `existing-infrastructure` |
+| Existing HTTPS ingress, PostgreSQL 19 and SMTP service | `existing-infrastructure` |
 | Public access through Tailscale Funnel | `funnel` |
 
 The [generated recipe commands](generated-operator-recipes.md) come from the same recipe files the
@@ -49,10 +49,10 @@ candidate=/srv/courtside/candidate/courtside-deployment-<version>
 ```
 
 An update creates a recovery unit first. It does not promise an automatic database downgrade after
-a newer application migration has run. For the bundled PostgreSQL 17 to 18 transition, the launcher
-instead restores the dump into a new volume and automatically reactivates the untouched PostgreSQL
-17 volume when target startup fails. Retain the previous release and regularly test recovery against
-an empty PostgreSQL 18 target.
+a newer application migration has run. For a bundled PostgreSQL major update, from 17 or 18 to 19,
+the launcher instead restores the dump into a new volume and automatically reactivates the untouched
+old volume when target startup fails. Retain the previous release and regularly test recovery against
+an empty PostgreSQL 19 target.
 
 `prune` removes old releases and recovery units. It keeps the newest recovery units, seven unless
 `--retain` says otherwise, and leaves a unit you copied or renamed alone. It keeps the current

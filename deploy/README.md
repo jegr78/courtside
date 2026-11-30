@@ -26,7 +26,7 @@ behind DS-Lite needs. Rootful Docker provides it as is; rootless Docker needs th
 | --- | --- | --- |
 | One host, bundled PostgreSQL and an external SMTP relay | `standard` | [Standard](guides/standard.md) |
 | One host, bundled PostgreSQL and self-hosted Stalwart mail | `full-self-hosted` | [Full self-hosted](guides/full-self-hosted.md) |
-| An existing HTTPS ingress, PostgreSQL 18 and SMTP service | `existing-infrastructure` | [Existing infrastructure](guides/existing-infrastructure.md) |
+| An existing HTTPS ingress, PostgreSQL 19 and SMTP service | `existing-infrastructure` | [Existing infrastructure](guides/existing-infrastructure.md) |
 | Tailscale Funnel, bundled PostgreSQL and an external SMTP relay | `funnel` | [Funnel](guides/funnel.md) |
 
 Every recipe routes browser traffic through the Courtside-managed Caddy policy. The application
@@ -50,7 +50,7 @@ unattended install, use the answer-file example in the selected recipe guide and
 through the process environment.
 
 For bundled PostgreSQL, the launcher writes `COURTSIDE_DATABASE_VOLUME` itself. The explicit name
-keeps a PostgreSQL 18 cluster bound to the volume the launcher created or migrated; operators do not
+keeps a PostgreSQL 19 cluster bound to the volume the launcher created or migrated; operators do not
 set or change it independently.
 
 For self-hosted mail, an incompatible 0.16.27 to 1.x update requires an explicit transition.
