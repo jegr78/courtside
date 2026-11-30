@@ -533,6 +533,8 @@ test("given a recovery unit, when restore-check runs, then it uses an empty Post
     assert.match(readFileSync(join(recovery, "release", "compose.recovery-check.yaml"), "utf8"),
       /postgres:19-alpine@sha256:/);
     assert.match(invocations, /pg_restore .*--exit-on-error/);
+    assert.match(invocations, /pg_restore --clean --if-exists --no-owner --no-privileges /,
+      "a grant to a role the empty target lacks cannot stop the restore");
     assert.match(invocations, / up -d --wait app/);
     const curlLog = readFileSync(join(context.root, "curl.log"), "utf8");
     assert.match(curlLog, /-q --noproxy \*.*api\/session[\s\S]*api\/public\/courts/);

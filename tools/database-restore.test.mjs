@@ -203,6 +203,7 @@ test("given operator documentation, when backup and restore are followed, then b
   assert.match(documentation, /pg_restore --list/);
   assert.match(documentation, /mktemp/);
   assert.match(documentation, /mv "\$temporary" "\$backup"/);
-  assert.match(documentation, /pg_restore --clean --if-exists --no-owner --single-transaction --exit-on-error/);
+  assert.match(documentation, /pg_restore --clean --if-exists --no-owner --no-privileges --single-transaction --exit-on-error/);
+  assert.match(documentation, /roles an operator created, their passwords and their grants are not part of\s+it/);
   assert.match(documentation, /matching Courtside image/);
 });

@@ -2081,7 +2081,7 @@ command_restore_check() {
     [ -n "$failure" ] || [ "$table_count" = 0 ] || failure="the PostgreSQL restore target was not empty"
   fi
   if [ -z "$failure" ] && ! "${restore_compose[@]}" exec -T db pg_restore --clean --if-exists --no-owner \
-    --single-transaction --exit-on-error -U courtside -d courtside < "$selected_recovery/database.dump"; then
+    --no-privileges --single-transaction --exit-on-error -U courtside -d courtside < "$selected_recovery/database.dump"; then
     failure="the PostgreSQL dump could not be restored transactionally"
   fi
   if [ -z "$failure" ] && [ -z "$mfa_keys_archive" ]; then

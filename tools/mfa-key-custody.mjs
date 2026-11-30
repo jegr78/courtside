@@ -179,7 +179,7 @@ function validateCapturedRecovery(database, keys, environment, execute) {
     execute({ command: "docker", args: [...compose, "up", "-d", "--wait", "db"], environment: checkEnvironment });
     const input = openSync(database, "r");
     try {
-      execute({ command: "docker", args: [...compose, "exec", "-T", "db", "pg_restore", "--no-owner", "--single-transaction", "--exit-on-error", "-U", "courtside", "-d", "courtside"], environment: checkEnvironment, stdin: input });
+      execute({ command: "docker", args: [...compose, "exec", "-T", "db", "pg_restore", "--no-owner", "--no-privileges", "--single-transaction", "--exit-on-error", "-U", "courtside", "-d", "courtside"], environment: checkEnvironment, stdin: input });
     } finally {
       closeSync(input);
     }
