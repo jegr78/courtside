@@ -1608,7 +1608,7 @@ test("given the security Compose file, when inspecting boundaries, then resource
   assert.deepEqual([...services, ...networks, ...volumes].filter(([, entry]) => !labelsOf(entry).includes("org.courtside.security.run-id")
     || !labelsOf(entry).includes("org.courtside.security.instance-fingerprint")).map(([name]) => name), [],
     "every service, network and volume carries the run and instance labels");
-  assert.match(compose, /\/var\/lib\/postgresql\/18\/docker:size=512m/);
+  assert.match(compose, /\/var\/lib\/postgresql\/19\/docker:size=512m/);
   assert.match(compose, /https:\/\/localhost\/api\/source/);
   assert.match(compose, /zaproxy\/zap-stable:[\w.]+@sha256:[a-f0-9]{64}/);
   assert.match(compose, /schemathesis\/schemathesis:v[\d.]+@sha256:[a-f0-9]{64}/);
@@ -2352,4 +2352,17 @@ test("given a gateway that refused part of the fuzzer's traffic, when the run is
   assert.doesNotThrow(() => assertScannerShareHeld("OpenAPI fuzzer", { requests: 3024, budgetRefusals: 0 }));
   assert.throws(() => assertScannerShareHeld("OpenAPI fuzzer", { requests: 3024, budgetRefusals: 373 }),
     /OpenAPI fuzzer exhausted its request share: the gateway refused 373 requests after relaying 3024/);
+});
+
+test("given the security database, when its image is pinned, then its memory-backed data directory belongs to that PostgreSQL major", () => {
+  // given
+  const compose = readFileSync(new URL("../deploy/compose.security.yaml", import.meta.url), "utf8");
+
+  // when
+  const major = /image: postgres:([0-9]+)-alpine@/.exec(compose)?.[1];
+  const dataDirectory = /- (\/var\/lib\/postgresql\/[^:]+):size=/.exec(compose)?.[1];
+
+  // then
+  assert.equal(dataDirectory, `/var/lib/postgresql/${major}/docker`,
+    "a tmpfs at another major's path leaves the database on the container's writable layer");
 });

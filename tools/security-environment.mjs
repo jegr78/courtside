@@ -1860,7 +1860,7 @@ export function createSecurityMfaOutboxProjector({ runId, identity, command }) {
   }
   const pinned = createRequire(new URL("../frontend/package.json", import.meta.url))("js-yaml")
     .load(readFileSync(composeFile, "utf8")).services.db.image;
-  if (!/^postgres:18-alpine@sha256:[a-f0-9]{64}$/.test(pinned)) throw new Error("mfa-mail-database-untrusted");
+  if (!/^postgres:19-alpine@sha256:[a-f0-9]{64}$/.test(pinned)) throw new Error("mfa-mail-database-untrusted");
   let retained;
   const labelsMatch = labels => labels?.["org.courtside.environment"] === "SECURITY"
     && labels["org.courtside.security.run-id"] === runId && labels["com.docker.compose.project"] === project

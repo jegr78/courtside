@@ -507,7 +507,7 @@ test("given a backup command owns the installation lock, when another lifecycle 
   });
 });
 
-test("given a recovery unit, when restore-check runs, then it uses an empty PostgreSQL 18 target and probes restored behavior", () => {
+test("given a recovery unit, when restore-check runs, then it uses an empty PostgreSQL 19 target and probes restored behavior", () => {
   fixture((context) => {
     // given
     assert.equal(initialize(context).status, 0);
@@ -531,7 +531,7 @@ test("given a recovery unit, when restore-check runs, then it uses an empty Post
     const invocations = readFileSync(context.dockerLog, "utf8");
     assert.match(invocations, /ps -a --format json/);
     assert.match(readFileSync(join(recovery, "release", "compose.recovery-check.yaml"), "utf8"),
-      /postgres:18-alpine@sha256:/);
+      /postgres:19-alpine@sha256:/);
     assert.match(invocations, /pg_restore .*--exit-on-error/);
     assert.match(invocations, / up -d --wait app/);
     const curlLog = readFileSync(join(context.root, "curl.log"), "utf8");

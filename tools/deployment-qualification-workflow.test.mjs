@@ -92,7 +92,7 @@ test("given release-relevant deployment qualification, when PostgreSQL changes m
     assert.match(qualification,
       /uses: actions\/checkout@[a-f0-9]{40}[\s\S]+?fetch-depth: 0/);
     assert.match(qualification,
-      /name: Upgrade an installed PostgreSQL 17 nightly through the shipped launcher/);
+      /name: Upgrade installed PostgreSQL 17 and 18 releases through the shipped launcher/);
     assert.match(qualification, /if: matrix\.architecture == 'amd64'/);
     assert.match(qualification,
       /node tools\/installed-upgrade-smoke\.mjs[\s\S]+--confirm installed-postgresql-upgrade/);

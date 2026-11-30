@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { executable } from "./deployment-archive.mjs";
 
-import { fixture, releaseArchive, usePostgres17, useLegacyPostgres18, run, initialize,
+import { fixture, releaseArchive, usePostgres17, usePostgres18, useLegacyVolume, run, initialize,
   makeInstalledManifestLegacy } from "./deployment-cli-fixture.mjs";
 
 test("given a newer exact release, when update becomes healthy, then it selects only that verified release", () => {
@@ -34,7 +34,7 @@ test("given a newer exact release, when update becomes healthy, then it selects 
   });
 });
 
-test("given an installed PostgreSQL 17 release, when the candidate launcher updates to PostgreSQL 18, then it restores into an isolated volume before switching", () => {
+test("given an installed PostgreSQL 17 release, when the candidate launcher updates to PostgreSQL 19, then it restores into an isolated volume before switching", () => {
   fixture((context) => {
     // given
     usePostgres17(context.archive);
@@ -52,7 +52,7 @@ test("given an installed PostgreSQL 17 release, when the candidate launcher upda
     assert.equal(realpathSync(join(context.target, "current")),
       realpathSync(join(context.target, "releases", "0.1.1")));
     assert.match(readFileSync(join(context.target, "config", ".env"), "utf8"),
-      /^COURTSIDE_DATABASE_VOLUME="example-club_db-pg18-0\.1\.1"$/m);
+      /^COURTSIDE_DATABASE_VOLUME="example-club_db-pg19-0\.1\.1"$/m);
     const invocations = readFileSync(context.dockerLog, "utf8");
     assert.match(invocations, /compose\.database-upgrade\.yaml.* up -d --wait db/);
     assert.match(invocations, /compose\.database-upgrade\.yaml.* pg_restore .*--single-transaction/);
@@ -60,10 +60,55 @@ test("given an installed PostgreSQL 17 release, when the candidate launcher upda
   });
 });
 
-test("given a legacy PostgreSQL 18 installation without an explicit volume, when it updates, then it adopts its existing volume", () => {
+test("given an installed PostgreSQL 18 release, when the candidate launcher updates to PostgreSQL 19, then it restores into an isolated volume and keeps the old one for rollback", () => {
   fixture((context) => {
     // given
-    useLegacyPostgres18(context.archive);
+    usePostgres18(context.archive);
+    const initialized = initialize(context);
+    assert.equal(initialized.status, 0, initialized.stderr);
+    assert.match(readFileSync(join(context.target, "config", ".env"), "utf8"),
+      /^COURTSIDE_DATABASE_VOLUME="example-club_db-pg18"$/m);
+    const next = releaseArchive(context.root, "0.1.1");
+    rmSync(context.dockerLog, { force: true });
+
+    // when
+    const result = run(next, context.target,
+      ["update", "--archive", next, "--yes"], context.environment);
+
+    // then
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(readFileSync(join(context.target, "config", ".env"), "utf8"),
+      /^COURTSIDE_DATABASE_VOLUME="example-club_db-pg19-0\.1\.1"$/m, "the PostgreSQL 19 cluster gets a volume of its own");
+    const invocations = readFileSync(context.dockerLog, "utf8");
+    assert.match(invocations, /compose\.database-upgrade\.yaml.* pg_restore .*--single-transaction/);
+    assert.doesNotMatch(invocations, /volume rm example-club_db-pg18/, "the PostgreSQL 18 volume stays for a rollback");
+  });
+});
+
+test("given an installed PostgreSQL 19 release, when an archive with PostgreSQL 18 is offered, then the update is refused before Docker runs", () => {
+  fixture((context) => {
+    // given
+    const initialized = initialize(context);
+    assert.equal(initialized.status, 0, initialized.stderr);
+    const older = releaseArchive(context.root, "0.1.1");
+    usePostgres18(older);
+    rmSync(context.dockerLog, { force: true });
+
+    // when
+    const result = run(older, context.target,
+      ["update", "--archive", older, "--yes"], context.environment);
+
+    // then
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /unsupported bundled PostgreSQL major update 19 to 18/);
+    assert.doesNotMatch(readFileSync(context.dockerLog, { encoding: "utf8", flag: "a+" }), /pg_restore|compose.* up /);
+  });
+});
+
+test("given an installation without an explicit volume, when it updates within its major, then it adopts its existing volume", () => {
+  fixture((context) => {
+    // given
+    useLegacyVolume(context.archive);
     const initialized = initialize(context);
     assert.equal(initialized.status, 0, initialized.stderr);
     const environmentFile = join(context.target, "config", ".env");
@@ -98,7 +143,7 @@ test("given a PostgreSQL 17 restore failure, when update runs, then the old rele
 
     // then
     assert.equal(result.status, 2);
-    assert.match(result.stderr, /PostgreSQL 18 migration failed before release selection/);
+    assert.match(result.stderr, /PostgreSQL 19 migration failed before release selection/);
     assert.match(readFileSync(join(context.target, "config", "installation.conf"), "utf8"),
       /^release=0\.1\.0$/m);
     assert.match(readFileSync(context.dockerLog, "utf8"), /compose\.database-upgrade\.yaml.* down --volumes/);
@@ -124,7 +169,7 @@ test("given the old application cannot stop after restore, when the major update
     assert.match(readFileSync(join(context.target, "config", "installation.conf"), "utf8"),
       /^release=0\.1\.0$/m);
     assert.match(readFileSync(context.dockerLog, "utf8"),
-      /volume rm example-club_db-pg18-0\.1\.1/);
+      /volume rm example-club_db-pg19-0\.1\.1/);
   });
 });
 
@@ -148,11 +193,11 @@ test("given the stopped application cannot be removed, when the major update exi
     assert.match(readFileSync(join(context.target, "config", "installation.conf"), "utf8"),
       /^release=0\.1\.0$/m);
     assert.match(readFileSync(context.dockerLog, "utf8"),
-      /volume rm example-club_db-pg18-0\.1\.1/);
+      /volume rm example-club_db-pg19-0\.1\.1/);
   });
 });
 
-test("given PostgreSQL 18 health fails after selection, when update runs, then it restores the PostgreSQL 17 release automatically", () => {
+test("given PostgreSQL 19 health fails after selection, when update runs, then it restores the PostgreSQL 17 release automatically", () => {
   fixture((context) => {
     // given
     usePostgres17(context.archive);
@@ -837,7 +882,7 @@ test("given simultaneous PostgreSQL and mail transitions, when the database rest
       ["update", "--archive", next, "--mail-store-transition", "reinitialize", "--yes"], context.environment);
     // then
     assert.equal(result.status, 2, result.stderr);
-    assert.match(result.stderr, /PostgreSQL 18 migration failed before release selection/);
+    assert.match(result.stderr, /PostgreSQL 19 migration failed before release selection/);
     assert.equal(readFileSync(join(context.target, "config", ".env"), "utf8"), before);
     assert.match(readFileSync(join(context.target, "config", "installation.conf"), "utf8"), /^release=0\.1\.0$/m);
     assert.doesNotMatch(readFileSync(context.dockerLog, "utf8"), /volume rm example-club_mail-/);
@@ -857,12 +902,12 @@ test("given successful PostgreSQL and mail preparation, when activation fails, t
     // then
     assert.equal(result.status, 2, result.stderr);
     const selected = readFileSync(join(context.target, "config", ".env"), "utf8");
-    assert.match(selected, /^COURTSIDE_DATABASE_VOLUME="example-club_db-pg18-0\.1\.1"$/m);
+    assert.match(selected, /^COURTSIDE_DATABASE_VOLUME="example-club_db-pg19-0\.1\.1"$/m);
     assert.match(selected, /^COURTSIDE_MAIL_CONFIG_VOLUME="example-club_mail-config-stalwart1-[a-f0-9]+"$/m);
     assert.match(readFileSync(join(context.target, ".courtside-mail-transition", "target.env"), "utf8"),
-      /^COURTSIDE_DATABASE_VOLUME="example-club_db-pg18-0\.1\.1"$/m, "the mail candidate must render the target database volume");
+      /^COURTSIDE_DATABASE_VOLUME="example-club_db-pg19-0\.1\.1"$/m, "the mail candidate must render the target database volume");
     assert.match(readFileSync(join(context.target, "config", "installation.conf"), "utf8"), /^release=0\.1\.1$/m);
-    assert.doesNotMatch(readFileSync(context.dockerLog, "utf8"), /volume rm example-club_(db-pg18|mail-)/);
+    assert.doesNotMatch(readFileSync(context.dockerLog, "utf8"), /volume rm example-club_(db-pg19|mail-)/);
   });
 });
 

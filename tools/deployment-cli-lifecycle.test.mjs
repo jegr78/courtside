@@ -366,7 +366,7 @@ test("given destructive removal, when the exact installation phrase is confirmed
     assert.equal(initialize(context).status, 0);
     const phrase = `delete example-club at ${realpathSync(context.target)}`;
     writeFileSync(join(context.root, "docker-volumes"),
-      "example-club_db\nexample-club_db-pg18-0.1.1\n");
+      "example-club_db\nexample-club_db-pg19-0.1.1\n");
 
     // when
     const refused = run(context.archive, context.target,
@@ -380,7 +380,7 @@ test("given destructive removal, when the exact installation phrase is confirmed
     assert.equal(removed.status, 0, removed.stderr);
     assert.ok(!existsSync(context.target));
     assert.match(readFileSync(context.dockerLog, "utf8"), / down --volumes --remove-orphans/);
-    assert.match(readFileSync(context.dockerLog, "utf8"), /volume rm example-club_db-pg18-0\.1\.1/);
+    assert.match(readFileSync(context.dockerLog, "utf8"), /volume rm example-club_db-pg19-0\.1\.1/);
     assert.doesNotMatch(readFileSync(context.dockerLog, "utf8"), /system prune|volume prune/);
   });
 });

@@ -10,7 +10,7 @@ von der Release-Seite herunter und prüfe Attestierung und SHA-256-Prüfsumme, b
 | --- | --- |
 | Ein Linux-Host, mitgeliefertes PostgreSQL, externer SMTP-Relay | `standard` |
 | Ein Linux-Host mit PostgreSQL und eigenem Stalwart-Mailserver | `full-self-hosted` |
-| Vorhandener HTTPS-Eingang, PostgreSQL 18 und SMTP-Dienst | `existing-infrastructure` |
+| Vorhandener HTTPS-Eingang, PostgreSQL 19 und SMTP-Dienst | `existing-infrastructure` |
 | Öffentlicher Zugang über Tailscale Funnel | `funnel` |
 
 Die [generierten Rezeptbefehle](generated-operator-recipes.md) stammen aus denselben Rezeptdateien,
@@ -51,9 +51,9 @@ candidate=/srv/courtside/candidate/courtside-deployment-<Version>
 
 Ein Update erstellt zuerst eine Recovery Unit. Es verspricht kein automatisches Datenbank-Downgrade,
 falls eine neue Anwendungsmigration bereits gelaufen ist. Beim gebündelten Wechsel von PostgreSQL 17
-auf 18 stellt der Launcher den Dump dagegen in einem neuen Volume wieder her und aktiviert bei einem
-fehlgeschlagenen Zielstart automatisch das unangetastete PostgreSQL-17-Volume. Bewahre die vorherige
-Release-Version auf und prüfe die Wiederherstellung regelmäßig auf einem leeren PostgreSQL-18-Ziel.
+oder 18 auf 19 stellt der Launcher den Dump dagegen in einem neuen Volume wieder her und aktiviert bei
+einem fehlgeschlagenen Zielstart automatisch das unangetastete alte Volume. Bewahre die vorherige
+Release-Version auf und prüfe die Wiederherstellung regelmäßig auf einem leeren PostgreSQL-19-Ziel.
 
 Alte Releases und Recovery Units räumt `prune` auf. Es behält die neuesten Recovery Units, sieben,
 wenn `--retain` nichts anderes sagt. Eine Recovery Unit, die du selbst kopiert oder umbenannt hast,

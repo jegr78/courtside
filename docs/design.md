@@ -71,10 +71,10 @@ configuration, secrets and backups beneath a path-bound installation marker. It 
 its versioned configuration as data and resolves every Compose invocation from the selected
 recipe. Its recovery units bind a validated
 PostgreSQL dump to that release, image, configuration, local material and checksum inventory;
-restore checks use the locally trusted immutable release model, an empty PostgreSQL 18 target and
+restore checks use the locally trusted immutable release model, an empty target of its PostgreSQL major and
 the matching application image, with cleanup recorded before the target starts. Exact-release
-updates create a recovery unit before pulling or migrating. A bundled PostgreSQL 17 to 18 update
-restores into an isolated named volume and can reactivate the old application and untouched old
+updates create a recovery unit before pulling or migrating. A bundled PostgreSQL major update, from
+17 or 18 to 19, restores into an isolated named volume and can reactivate the old application and untouched old
 volume if target startup fails. Ordinary application schema migrations never start an older
 application afterward and never claim an automatic database rollback. The manifest carries
 a checksum per file and the release page carries one for the archive. Installing from it needs no
@@ -135,7 +135,7 @@ name. A club-defined name survives later language changes.
 ## Architecture
 
 Courtside is a modular monolith built with Java 25, Spring Boot 4.2 and Spring Modulith 2.2. It runs
-as one application process and uses PostgreSQL 18.
+as one application process and uses PostgreSQL 19.
 
 | Module | Responsibility |
 | --- | --- |

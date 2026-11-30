@@ -8,11 +8,20 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const repository = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const origin = {
-  version: "0.1.0-nightly.35357563487",
-  revision: "1bad4df6e777c2e1bd4c4e2b521bad55f3f4ae31",
-  publishedImage: "ghcr.io/jegr78/courtside@sha256:19bb8da8b6d7f49b6469f9496fecd0374dd1c8477d1c757aef5a78ad6edff856",
-};
+export const origins = [
+  {
+    version: "0.1.0-nightly.35357563487",
+    revision: "1bad4df6e777c2e1bd4c4e2b521bad55f3f4ae31",
+    publishedImage: "ghcr.io/jegr78/courtside@sha256:19bb8da8b6d7f49b6469f9496fecd0374dd1c8477d1c757aef5a78ad6edff856",
+    postgresMajor: 17,
+  },
+  {
+    version: "0.1.0",
+    revision: "318092c34f5f683e1c7ef77abc621fcf6cfcd851",
+    publishedImage: "ghcr.io/jegr78/courtside@sha256:1732a21738684c4f3d5f9f9ac836428c49c96f554d76a668191f9ee768a260ee",
+    postgresMajor: 18,
+  },
+];
 const nightlySigner =
   "https://github.com/jegr78/courtside/.github/workflows/nightly-image.yml@refs/heads/main";
 const nightlyBranchSignerPrefix =
@@ -40,7 +49,7 @@ function filesBelow(root, current = root) {
   });
 }
 
-function materializeOrigin(destination, runtimeImage) {
+function materializeOrigin(origin, destination, runtimeImage) {
   const archived = run("git", ["archive", "--format=tar", "--prefix=origin/", origin.revision, "deploy"],
     { binary: true });
   run("tar", ["-xf", "-", "-C", destination], { input: archived.stdout, binary: true });
@@ -54,7 +63,7 @@ function materializeOrigin(destination, runtimeImage) {
     version: origin.version,
     revision: origin.revision,
     image: runtimeImage,
-    signer: "https://github.com/jegr78/courtside/.github/workflows/nightly-image.yml@refs/heads/main",
+    signer: originManifestSigner(origin.version),
     recipes: ["existing-infrastructure", "full-self-hosted", "funnel", "standard"],
     files,
   }, null, 2)}\n`);
@@ -140,7 +149,18 @@ database_username=
   return path;
 }
 
-function writeEvidence(build, before, after, candidate) {
+export function originManifestSigner(version) {
+  return /-nightly\.[1-9][0-9]*$/.test(version) ? nightlySigner
+    : `https://github.com/jegr78/courtside/.github/workflows/release.yml@refs/tags/v${version}`;
+}
+
+export function bundledPostgresMajor(compose) {
+  const major = /^\s+image: postgres:([0-9]+)-alpine@sha256:[a-f0-9]{64}$/m.exec(compose)?.[1];
+  if (!major) throw new Error("the release pins no bundled PostgreSQL image");
+  return Number(major);
+}
+
+function writeEvidence(origin, build, before, after, candidate) {
   mkdirSync(build, { recursive: true });
   writeFileSync(join(build, "before.json"), `${before}\n`);
   writeFileSync(join(build, "after.json"), `${after}\n`);
@@ -160,6 +180,10 @@ function execute() {
     throw new Error("Pass --candidate <archive directory> --confirm installed-postgresql-upgrade");
   }
   const suppliedCandidate = candidateRoot(args[1]);
+  for (const origin of origins) updateFrom(origin, suppliedCandidate);
+}
+
+function updateFrom(origin, suppliedCandidate) {
   const candidateManifest = JSON.parse(readFileSync(join(suppliedCandidate, "manifest.json")));
   const scratch = mkdtempSync(join(tmpdir(), "courtside-installed-upgrade-"));
   const installation = join(scratch, "installation");
@@ -169,7 +193,10 @@ function execute() {
   let candidate = suppliedCandidate;
   try {
     candidate = qualificationCandidate(suppliedCandidate, scratch);
-    oldRelease = materializeOrigin(scratch, candidateManifest.image);
+    oldRelease = materializeOrigin(origin, scratch, candidateManifest.image);
+    assert.equal(bundledPostgresMajor(readFileSync(join(oldRelease, "compose.yaml"), "utf8")), origin.postgresMajor,
+      `origin ${origin.version} does not pin PostgreSQL ${origin.postgresMajor}`);
+    const targetMajor = bundledPostgresMajor(readFileSync(join(candidate, "compose.yaml"), "utf8"));
     const initialized = run(join(oldRelease, "courtside"), ["--directory", installation, "init",
       "--answers", answerFile(scratch, project), "--yes"]);
     assert.match(initialized.stdout, /Installed/);
@@ -197,8 +224,9 @@ function execute() {
       .exec(readFileSync(join(installation, "config", ".env"), "utf8"))?.[1];
     assert.equal(passwordAfter, passwordBefore, "installed update changed database credentials");
     assert.match(readFileSync(join(installation, "config", ".env"), "utf8"),
-      /^COURTSIDE_DATABASE_VOLUME=".+_db-pg18-.+"$/m);
-    writeEvidence(build, snapshot, after, candidate);
+      new RegExp(`^COURTSIDE_DATABASE_VOLUME=".+_db-pg${targetMajor}-.+"$`, "m"),
+      `the update from PostgreSQL ${origin.postgresMajor} must move into a PostgreSQL ${targetMajor} volume`);
+    writeEvidence(origin, build, snapshot, after, candidate);
   } catch (error) {
     mkdirSync(build, { recursive: true });
     writeFileSync(join(build, "failure.txt"), `${error.stack ?? error}\n`);
@@ -209,7 +237,7 @@ function execute() {
         ["down", "--volumes", "--remove-orphans"]), { allowFailure: true });
       run("docker", composeCommand(oldRelease, installation, project,
         ["down", "--volumes", "--remove-orphans"]), { allowFailure: true });
-      run("docker", ["volume", "rm", `${project}_db`], { allowFailure: true });
+      run("docker", ["volume", "rm", `${project}_db`, `${project}_db-pg${origin.postgresMajor}`], { allowFailure: true });
     }
     run("chmod", ["-R", "u+w", scratch], { allowFailure: true });
     rmSync(scratch, { recursive: true, force: true });

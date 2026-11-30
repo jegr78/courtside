@@ -146,7 +146,7 @@ case "$*" in
   *'volume inspect '*) [ -f "${join(root, "docker-volume-exists")}" ] && exit 0 || exit 1 ;;
   *'network ls --filter label=com.docker.compose.project='*) printf '%s\n' 'example-club_default' ;;
   *'network inspect '*'--format'*) printf '%s\n' 'example-club|default' ;;
-  *'ps -a --filter label=com.docker.compose.project='*'{{.Label "com.docker.compose.service"}}|{{.Image}}'*) if [ -f "${join(root, "docker-adoption-containers")}" ]; then cat "${join(root, "docker-adoption-containers")}"; else printf '%s\n' 'app|ghcr.io/jegr78/courtside@sha256:${digest}' 'db|postgres:18-alpine' 'proxy|caddy:2'; fi ;;
+  *'ps -a --filter label=com.docker.compose.project='*'{{.Label "com.docker.compose.service"}}|{{.Image}}'*) if [ -f "${join(root, "docker-adoption-containers")}" ]; then cat "${join(root, "docker-adoption-containers")}"; else printf '%s\n' 'app|ghcr.io/jegr78/courtside@sha256:${digest}' 'db|postgres:19-alpine' 'proxy|caddy:2'; fi ;;
   *'ps -a --filter label=com.docker.compose.project='*'com.docker.compose.config-hash'*) printf '%s\n' 'app hash-app' 'db hash-db' 'proxy hash-proxy' ;;
   *'ps -a --filter label=com.docker.compose.project='*'{{.Label "com.docker.compose.service"}}'*) if [ -f "${join(root, "docker-adoption-services")}" ]; then cat "${join(root, "docker-adoption-services")}"; else printf '%s\n' 'app' 'db' 'proxy'; fi ;;
   *' config --services') if [ -f "${join(root, "docker-expected-services")}" ]; then cat "${join(root, "docker-expected-services")}"; else printf '%s\n' 'app' 'db' 'proxy'; fi ;;
@@ -211,10 +211,18 @@ export function releaseArchive(root, version, imageDigest = "b".repeat(64)) {
 }
 
 export function usePostgres17(archive) {
+  usePostgresMajor(archive, 17);
+}
+
+export function usePostgres18(archive) {
+  usePostgresMajor(archive, 18);
+}
+
+function usePostgresMajor(archive, major) {
   const compose = join(archive, "compose.yaml");
-  writeFileSync(compose, readFileSync(compose, "utf8")
-    .replace(/postgres:18-alpine@sha256:[a-f0-9]{64}/,
-      `postgres:17-alpine@sha256:${"1".repeat(64)}`)
+  const pinned = readFileSync(compose, "utf8")
+    .replace(/postgres:[0-9]+-alpine@sha256:[a-f0-9]{64}/, `postgres:${major}-alpine@sha256:${String(major % 10).repeat(64)}`);
+  writeFileSync(compose, major !== 17 ? pinned : pinned
     .replace("db:/var/lib/postgresql", "db:/var/lib/postgresql/data")
     .replace(/^\s+name: \$\{COURTSIDE_DATABASE_VOLUME[^\n]*\}\n/m, ""));
   const manifest = join(archive, "manifest.json");
@@ -224,7 +232,7 @@ export function usePostgres17(archive) {
   writeFileSync(manifest, `${JSON.stringify(body, null, 2)}\n`);
 }
 
-export function useLegacyPostgres18(archive) {
+export function useLegacyVolume(archive) {
   const compose = join(archive, "compose.yaml");
   writeFileSync(compose, readFileSync(compose, "utf8")
     .replace(/^\s+name: \$\{COURTSIDE_DATABASE_VOLUME[^\n]*\}\n/m, ""));

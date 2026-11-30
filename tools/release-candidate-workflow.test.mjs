@@ -225,9 +225,9 @@ test("given a candidate image, when it is qualified, then the same digest passes
   assert.match(qualify, /node tools\/courtside\.uat-smoke\.mjs --confirm courtside-uat/);
   assert.match(qualify, /deployment-qualification\.mjs --inspect-archive/);
   assert.match(qualify, /--recipes standard,full-self-hosted,existing-infrastructure,funnel/);
-  assert.match(qualify, /name: Upgrade an installed PostgreSQL 17 nightly through the shipped launcher/);
+  assert.match(qualify, /name: Upgrade installed PostgreSQL 17 and 18 releases through the shipped launcher/);
   assert.match(qualify, /node tools\/installed-upgrade-smoke\.mjs[\s\S]+--confirm installed-postgresql-upgrade/);
-  assert.equal(step("qualify", "Upgrade an installed PostgreSQL 17 nightly through the shipped launcher").if,
+  assert.equal(step("qualify", "Upgrade installed PostgreSQL 17 and 18 releases through the shipped launcher").if,
     "matrix.architecture == 'amd64'");
   assert.match(qualify, /docker compose[\s\S]+config --quiet/);
   assert.match(qualify, /aquasecurity\/trivy-action@[a-f0-9]{40}/);
