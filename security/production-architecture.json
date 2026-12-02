@@ -185,6 +185,7 @@
       "compose:app:COURTSIDE_LOGIN_GLOBAL_WINDOW",
       "compose:app:COURTSIDE_LOGIN_VERIFICATION_CONCURRENCY",
       "compose:app:COURTSIDE_MAIL_FROM",
+      "compose:app:COURTSIDE_MAIL_MAX_PER_HOUR",
       "compose:app:COURTSIDE_MAIL_PASSWORD",
       "compose:app:COURTSIDE_MAIL_REPLY_TO",
       "compose:app:COURTSIDE_MAIL_TRUST_RELAY_CERTIFICATE",

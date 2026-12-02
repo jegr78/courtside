@@ -29,7 +29,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 @Slf4j
 @Component
@@ -44,15 +43,8 @@ class MailOutbox {
     // mid-delivery lets another one take its row.
     static final Duration LEASE = Duration.ofMinutes(5);
 
-    // Somebody waits at a sign-in page for these, or an offer runs out within minutes, so a busy
-    // evening of bookings goes after them.
-    private static final List<String> URGENT = Stream.of(MessageKind.ACCOUNT_WELCOME,
-                    MessageKind.CREDENTIALS_NEW_ACCOUNT,
-                    MessageKind.CREDENTIALS_PASSWORD_RESET, MessageKind.ACCOUNT_USERNAME_REMINDER,
-                    MessageKind.ACCOUNT_PASSWORD_RESET_CODE, MessageKind.ACCOUNT_MFA_RECOVERY_CODE, MessageKind.WAITLIST_OFFER,
-                    MessageKind.REGISTRATION_VERIFICATION, MessageKind.REGISTRATION_NAME_TAKEN)
-            .map(Enum::name)
-            .toList();
+    private static final List<String> WAITED_FOR = kindsOf(Precedence.WAITED_FOR);
+    private static final List<String> ONBOARDING = kindsOf(Precedence.ONBOARDING);
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final TypeReference<Map<String, String>> PARAMETERS = new TypeReference<>() {
@@ -66,12 +58,13 @@ class MailOutbox {
     private final MailDispatch dispatch;
     private final MailHandover handover;
     private final MessageLog messages;
+    private final MailPace pace;
     private final Clock clock;
 
     MailOutbox(@Qualifier("mailOutboxExecutor") TaskExecutor executor,
                PlatformTransactionManager transactionManager, JdbcClient jdbc, MessageRecordRepository records,
                ObjectProvider<MessageComposer> composers, MailDispatch dispatch, MailHandover handover,
-               MessageLog messages, Clock clock) {
+               MessageLog messages, MailPace pace, Clock clock) {
         this.executor = executor;
         this.transactions = new TransactionTemplate(transactionManager);
         this.transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -81,6 +74,7 @@ class MailOutbox {
         this.dispatch = dispatch;
         this.handover = handover;
         this.messages = messages;
+        this.pace = pace;
         this.clock = clock;
     }
 
@@ -113,7 +107,37 @@ class MailOutbox {
     // every later pass off it until a pass that died with it has certainly stopped.
     private Optional<Claimed> claimNext() {
         Instant now = clock.instant();
-        return transactions.execute(status -> jdbc.sql("""
+        Optional<Duration> interval = pace.interval();
+        return transactions.execute(status -> {
+            if (interval.isPresent() && slotAhead(now)) {
+                return Optional.<Claimed>empty();
+            }
+            Optional<Claimed> claimed = claim(now);
+            if (interval.isPresent() && claimed.isPresent()) {
+                spendSlot(now.plus(interval.get()));
+            }
+            return claimed;
+        });
+    }
+
+    // The row lock queues every claim behind the one before it, across both workers and every instance.
+    private boolean slotAhead(Instant now) {
+        return jdbc.sql("SELECT COALESCE(next_slot_at > :now, false) FROM mail_relay_pace WHERE id = 1 FOR UPDATE")
+                .param("now", Timestamp.from(now))
+                .query(Boolean.class).optional().orElse(false);
+    }
+
+    private void spendSlot(Instant next) {
+        jdbc.sql("""
+                        INSERT INTO mail_relay_pace (id, next_slot_at) VALUES (1, :next)
+                        ON CONFLICT (id) DO UPDATE SET next_slot_at = EXCLUDED.next_slot_at
+                        """)
+                .param("next", Timestamp.from(next))
+                .update();
+    }
+
+    private Optional<Claimed> claim(Instant now) {
+        return jdbc.sql("""
                         UPDATE message_record SET attempts = attempts + 1, next_attempt_at = :leaseEnd
                         WHERE id = (
                             SELECT id FROM message_record candidate
@@ -124,19 +148,21 @@ class MailOutbox {
                                   WHERE welcome.account_id = candidate.account_id
                                     AND welcome.kind = 'ACCOUNT_WELCOME' AND welcome.state = 'QUEUED'
                                     AND welcome.queued_seq < candidate.queued_seq))
-                            ORDER BY CASE WHEN kind IN (:urgent) THEN 0 ELSE 1 END, queued_seq
+                            ORDER BY CASE WHEN kind IN (:waitedFor) THEN 0 WHEN kind IN (:onboarding) THEN 1 ELSE 2 END,
+                                     queued_seq
                             LIMIT 1
                             FOR UPDATE SKIP LOCKED)
                         RETURNING id, account_id, kind, message_id, parameters::text AS parameters, previous_address, attempts
                         """)
                 .param("now", Timestamp.from(now))
                 .param("leaseEnd", Timestamp.from(now.plus(LEASE)))
-                .param("urgent", URGENT)
+                .param("waitedFor", WAITED_FOR)
+                .param("onboarding", ONBOARDING)
                 .query((row, number) -> new Claimed(row.getObject("id", UUID.class),
                         row.getObject("account_id", UUID.class), row.getString("kind"),
                         parameters(row.getString("parameters")), row.getString("previous_address"),
                         row.getString("message_id"), row.getInt("attempts")))
-                .optional());
+                .optional();
     }
 
     void deliver(Claimed claimed) {
@@ -293,6 +319,32 @@ class MailOutbox {
             types.add(cause.getClass().getName());
         }
         return types.stream().collect(Collectors.joining(" <- "));
+    }
+
+    private enum Precedence { WAITED_FOR, ONBOARDING, ROUTINE }
+
+    // Somebody waits at a sign-in page or a door for the first group, so neither an import's
+    // onboarding nor a busy evening of bookings may hold it up.
+    private static Precedence precedenceOf(MessageKind kind) {
+        return switch (kind) {
+            case CREDENTIALS_PASSWORD_RESET, ACCOUNT_USERNAME_REMINDER, ACCOUNT_PASSWORD_RESET_CODE,
+                 ACCOUNT_MFA_RECOVERY_CODE, REGISTRATION_VERIFICATION, REGISTRATION_NAME_TAKEN, WAITLIST_OFFER,
+                 ACCESS_CODE_READY, ACCESS_CODE_CHANGED -> Precedence.WAITED_FOR;
+            case ACCOUNT_WELCOME, CREDENTIALS_NEW_ACCOUNT -> Precedence.ONBOARDING;
+            case ACCOUNT_SECURITY_CHANGED, ACCOUNT_ADDRESS_CHANGED, ACCOUNT_FACTOR_GUESSING_BLOCKED,
+                 BOOKING_CONFIRMED, BOOKING_PLAYER_RECORDED, BOOKING_PLAYER_WITHDREW, BOOKING_DISPLACED,
+                 BOOKING_DISPLACED_CANCELLED, BOOKING_REMINDER, BOOKING_CANCELLED, BOOKING_CANCELLED_BY_CLUB,
+                 BOOKING_RELEASED, BOOKING_SERIES_CREATED, BOOKING_SERIES_CANCELLED_BY_CLUB,
+                 BOOKING_SERIES_MOVED_BY_CLUB, BOOKING_PARTNER_FOUND, BOOKING_PLACE_TAKEN,
+                 MEMBERS_DOOR_CODE_CHANGED, PAYPAL_REFUNDED -> Precedence.ROUTINE;
+        };
+    }
+
+    private static List<String> kindsOf(Precedence precedence) {
+        return Arrays.stream(MessageKind.values())
+                .filter(kind -> precedenceOf(kind) == precedence)
+                .map(Enum::name)
+                .toList();
     }
 
     record Claimed(UUID id, UUID accountId, String kind, Map<String, String> parameters,

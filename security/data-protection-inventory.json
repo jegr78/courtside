@@ -2690,6 +2690,16 @@
         "level": "operational",
         "lifecycle": "payment-provider"
       }
+    },
+    "mail_relay_pace": {
+      "id": {
+        "level": "operational",
+        "lifecycle": "attempt-window"
+      },
+      "next_slot_at": {
+        "level": "operational",
+        "lifecycle": "attempt-window"
+      }
     }
   }
 }

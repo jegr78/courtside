@@ -21,7 +21,7 @@ class MailOutboxPollTest {
         TaskExecutor workers = mock(TaskExecutor.class);
         MailOutbox outbox = new MailOutbox(workers, mock(PlatformTransactionManager.class), mock(JdbcClient.class),
                 mock(MessageRecordRepository.class), mock(ObjectProvider.class), mock(MailDispatch.class),
-                new MailHandover(), mock(MessageLog.class), Clock.systemUTC());
+                new MailHandover(), mock(MessageLog.class), mock(MailPace.class), Clock.systemUTC());
 
         // when
         outbox.poll();

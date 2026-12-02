@@ -1669,12 +1669,20 @@ not that a mailbox delivered it.
 `message_record` is the mail outbox. A listener stores a `queued` row holding identifiers only, and
 two outbox workers hand rows over. No request thread hands a message over, so a slow relay never
 lengthens a response. A worker claims a due row with `FOR UPDATE SKIP LOCKED` under a five-minute
-lease. It then locks the row, checks that its claim is still the current attempt, composes the
-message from the current data, hands it over under the `Message-ID` chosen when it was queued and
-records the outcome, all in one transaction. A pass runs after every queued commit and every five
-seconds, which also resumes what a restart left queued. A worker that dies during a handover leaves
-its row to the next pass after the lease, which can send that message a second time under the same
-`Message-ID`; `security-risks.md` records that bound.
+lease. The next free claim goes to the most pressing due message, each group in queue order: first
+the mail somebody is waiting for right now, meaning credentials after a reset, reset and recovery
+codes, username reminders, registration mail, waitlist offers and access codes; then a new account's
+welcome and first password; then everything else. It then locks the row, checks that its claim is
+still the current attempt, composes the message from the current data, hands it over under the
+`Message-ID` chosen when it was queued and records the outcome, all in one transaction. A pass runs
+after every queued commit and every five seconds, which also resumes what a restart left queued.
+With `COURTSIDE_MAIL_MAX_PER_HOUR` set, claims are paced to fit a relay that caps submissions per
+hour: one claim at most every hour divided by that number, rounded up, so no 60-minute window holds
+more. The time of the next free claim is a single row that every claim locks, so both workers and a
+restarted instance keep one pace. A pass that finds it not yet due claims nothing, and waiting is
+not an attempt. Every claim spends its slot, whatever becomes of the handover. A worker that dies
+during a handover leaves its row to the next pass after the lease, which can send that message a
+second time under the same `Message-ID`; `security-risks.md` records that bound.
 
 A transport failure reschedules the row after 15 seconds and then after gaps three times as long,
 and fails it on the sixth attempt, about half an hour after the first. A definite recipient refusal
