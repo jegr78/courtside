@@ -358,6 +358,25 @@ class MailOutboxTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void givenADatabaseThatLostThePaceRow_whenPacedPassesRun_thenTheRowIsRestoredAndThePaceHolds() {
+        // given
+        doReturn(Optional.of(Duration.ofSeconds(24))).when(pace).interval();
+        jdbc.sql("DELETE FROM mail_relay_pace").update();
+        UUID first = member("lostfirst");
+        UUID second = member("lostsecond");
+        queuedRow(first, MessageKind.ACCOUNT_USERNAME_REMINDER, "<lost-first@example.org>", "{}");
+        queuedRow(second, MessageKind.ACCOUNT_USERNAME_REMINDER, "<lost-second@example.org>", "{}");
+
+        // when
+        outbox.deliverDue();
+        outbox.deliverDue();
+
+        // then
+        verify(sender, times(1)).send(any(MimeMessage.class));
+        assertThat(nextSlot()).as("a missing row must not switch the pace off").isEqualTo(NOW.plusSeconds(24));
+    }
+
+    @Test
     void givenAnImportFilledThePacedQueue_whenAMemberAsksForTheirUsername_thenTheReminderTakesTheNextSlot() {
         // given
         doReturn(Optional.of(Duration.ofSeconds(24))).when(pace).interval();
@@ -395,30 +414,40 @@ class MailOutboxTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void givenAPacedRelayAndPassesRunningAtOnce_whenSeveralMessagesAreDue_thenOnlyOneIsHandedOver() throws Exception {
+    void givenAPacedRelayAndTwoPassesClaimingAtOnce_whenBothReachThePace_thenOnlyOneIsHandedOver() throws Exception {
         // given
         doReturn(Optional.of(Duration.ofSeconds(24))).when(pace).interval();
-        doAnswer(invocation -> {
-            Thread.sleep(50);
-            return null;
-        }).when(sender).send(any(MimeMessage.class));
-        for (int member = 0; member < 6; member++) {
+        for (int member = 0; member < 2; member++) {
             queuedRow(member("pacedparallel" + member), MessageKind.ACCOUNT_USERNAME_REMINDER,
                     "<paced-parallel-" + member + "@example.org>", "{}");
         }
-        ExecutorService passes = Executors.newFixedThreadPool(3);
+        CountDownLatch holding = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ExecutorService threads = Executors.newFixedThreadPool(3);
+        Future<?> holder = threads.submit(() -> transactions.executeWithoutResult(status -> {
+            jdbc.sql("SELECT id FROM mail_relay_pace FOR UPDATE").query(Integer.class).list();
+            holding.countDown();
+            try {
+                release.await(30, TimeUnit.SECONDS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }));
+        assertThat(holding.await(30, TimeUnit.SECONDS)).isTrue();
 
         // when
         try {
-            List<Future<?>> running = new ArrayList<>();
-            for (int pass = 0; pass < 3; pass++) {
-                running.add(passes.submit(outbox::deliverDue));
-            }
-            for (Future<?> pass : running) {
+            List<Future<?>> passes = List.of(threads.submit(outbox::deliverDue), threads.submit(outbox::deliverDue));
+            await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(waitingOnALock())
+                    .as("both passes stand at the pace row before it is released").isGreaterThanOrEqualTo(2));
+            release.countDown();
+            holder.get(30, TimeUnit.SECONDS);
+            for (Future<?> pass : passes) {
                 pass.get(30, TimeUnit.SECONDS);
             }
         } finally {
-            passes.shutdownNow();
+            release.countDown();
+            threads.shutdownNow();
         }
 
         // then
@@ -526,6 +555,11 @@ class MailOutboxTest extends AbstractIntegrationTest {
                 .param("parameters", parameters)
                 .update();
         return id;
+    }
+
+    private int waitingOnALock() {
+        return jdbc.sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()")
+                .query(Integer.class).single();
     }
 
     private Instant nextSlot() {

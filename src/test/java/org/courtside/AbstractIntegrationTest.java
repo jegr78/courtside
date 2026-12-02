@@ -48,6 +48,7 @@ public abstract class AbstractIntegrationTest {
             "booking_card_allowed_role",
             "booking_card_managing_role",
             "club_config",
+            "mail_relay_pace",
             "membership_type",
             "opening_hours_version",
             "participant_card",

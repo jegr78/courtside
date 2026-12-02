@@ -120,18 +120,19 @@ class MailOutbox {
         });
     }
 
-    // The row lock queues every claim behind the one before it, across both workers and every instance.
+    // The upsert locks the row even where it went missing, so every claim queues behind the one before it.
     private boolean slotAhead(Instant now) {
-        return jdbc.sql("SELECT COALESCE(next_slot_at > :now, false) FROM mail_relay_pace WHERE id = 1 FOR UPDATE")
+        return jdbc.sql("""
+                        INSERT INTO mail_relay_pace (id) VALUES (1)
+                        ON CONFLICT (id) DO UPDATE SET id = EXCLUDED.id
+                        RETURNING COALESCE(next_slot_at > :now, false)
+                        """)
                 .param("now", Timestamp.from(now))
-                .query(Boolean.class).optional().orElse(false);
+                .query(Boolean.class).single();
     }
 
     private void spendSlot(Instant next) {
-        jdbc.sql("""
-                        INSERT INTO mail_relay_pace (id, next_slot_at) VALUES (1, :next)
-                        ON CONFLICT (id) DO UPDATE SET next_slot_at = EXCLUDED.next_slot_at
-                        """)
+        jdbc.sql("UPDATE mail_relay_pace SET next_slot_at = :next WHERE id = 1")
                 .param("next", Timestamp.from(next))
                 .update();
     }
