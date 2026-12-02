@@ -197,6 +197,7 @@
     { "path": "tools/security-baseline-pair.test.mjs", "profiles": ["tooling"], "test": true },
     { "path": "tools/security-environment.mjs", "profiles": ["security-tooling"], "test": false },
     { "path": "tools/security-environment.test.mjs", "profiles": ["tooling"], "test": true },
+    { "path": "tools/security-findings.fixtures/baseline-npm-audit-effect-ranges.json", "profiles": ["tooling"], "test": false },
     { "path": "tools/security-findings.fixtures/frontend-npm-audit.json", "profiles": ["tooling"], "test": false },
     { "path": "tools/security-findings.fixtures/frontend-package-lock.json", "profiles": ["tooling"], "test": false },
     { "path": "tools/security-findings.fixtures/rc7-security-record.json", "profiles": ["tooling"], "test": false },

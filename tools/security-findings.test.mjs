@@ -195,7 +195,33 @@ test("given structurally incomplete scanner reports, when parsing them, then the
   assert.throws(() => parseNpmReport({ auditReportVersion: 2, vulnerabilities: {
     example: { severity: "unknown", range: "<2", via: [] }
   } }), /severity/);
+  assert.throws(() => parseNpmReport({ auditReportVersion: 2, vulnerabilities: {
+    example: { severity: "high", via: ["other"] }
+  } }), /requires a range/);
+  assert.throws(() => parseNpmReport({ auditReportVersion: 2, vulnerabilities: {
+    example: { severity: "high", range: "", via: [{ source: 1, severity: "high" }] }
+  } }), /advisory of example requires a range/);
+  assert.throws(() => parseNpmReport({ auditReportVersion: 2, vulnerabilities: {
+    example: { severity: "high", range: "", via: [{ source: 1, severity: "high", range: {} }] }
+  } }), /advisory of example requires a range/);
   assert.throws(() => parseCodeqlReport({}), /runs/);
+});
+
+test("given npm's own audit of a lockfile with effect-only entries, when parsing it, then every finding names a range", () => {
+  // given
+  const input = JSON.parse(readFileSync(new URL("./security-findings.fixtures/baseline-npm-audit-effect-ranges.json", import.meta.url), "utf8"));
+  const effectOnly = Object.values(input.vulnerabilities).filter((finding) => finding.range === "");
+
+  // when
+  const report = parseNpmReport(input, { version: "11.6.0", subject: "commit:abcdef0" });
+
+  // then
+  assert.ok(effectOnly.length > 0, "npm reports an entry affected only through another package with an empty range");
+  assert.ok(report.findings.length > 0, "the advisories in the report still become findings");
+  assert.deepEqual(report.findings.filter((finding) => /@$/.test(finding.target)), [],
+    "every finding carries the range of its advisory");
+  assert.ok(!report.findings.some((finding) => finding.component === "archiver-utils"),
+    "an entry affected only through another package is read without becoming a finding");
 });
 
 test("given npm could not reach its audit service, when parsing the evidence, then it remains visibly skipped", () => {
