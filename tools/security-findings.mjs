@@ -415,9 +415,7 @@ export function validateNpmReport(input) {
       throw new Error("npm audit vulnerability requires a name and object");
     }
     if (!severities.has(finding.severity)) throw new Error(`npm audit vulnerability ${name} has an invalid severity`);
-    if (typeof finding.range !== "string" || finding.range.trim() === "") {
-      throw new Error(`npm audit vulnerability ${name} requires a range`);
-    }
+    if (typeof finding.range !== "string") throw new Error(`npm audit vulnerability ${name} requires a range`);
     if (!Array.isArray(finding.via) || finding.via.some((advisory) =>
       (typeof advisory !== "string" || advisory.trim() === "")
       && (advisory === null || typeof advisory !== "object" || Array.isArray(advisory)
@@ -429,6 +427,10 @@ export function validateNpmReport(input) {
       if (!severities.has(advisory.severity)) throw new Error(`npm audit advisory of ${name} has an invalid severity`);
       if (!["number", "string"].includes(typeof advisory.source) || String(advisory.source).trim() === "") {
         throw new Error(`npm audit advisory of ${name} has no source`);
+      }
+      const range = advisory.range ?? finding.range;
+      if (typeof range !== "string" || range.trim() === "") {
+        throw new Error(`npm audit advisory of ${name} requires a range`);
       }
     }
   }
