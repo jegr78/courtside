@@ -568,6 +568,9 @@ other. *Edit rules* opens exactly the rule set the type uses.
 
 Enable **Open an account on import** if imported members of this type should receive an account.
 Courtside sends a welcome message and then the one-time password to the recorded email address.
+If your instance limits outgoing mail per hour, a large import's messages go out over several hours,
+and the message statistics show how many are still waiting. A member who asks for a password reset
+meanwhile gets the code ahead of the waiting import messages.
 Existing accounts remain unchanged.
 
 Retiring a type preserves existing assignments and booking rules. The type can no longer be

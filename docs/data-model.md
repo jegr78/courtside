@@ -544,6 +544,7 @@ own rows with it. `domain_event` keeps its entries, which then name an identifie
 |---|---|---|
 | `domain_event` | The change log: event type, the entity it concerns, the account that caused it, when, and the payload | None |
 | `message_record` | The mail outbox: one row per message the instance is to deliver, and what became of it | `user_account` |
+| `mail_relay_pace` | One row: the earliest time the outbox may hand the next message to the relay while outgoing mail is paced | None |
 | `message_optout` | A message kind an account has declined, on every channel | `user_account` |
 | `message_channel_optout` | A channel an account receives no messages on besides the notification centre | `user_account` |
 | `notification` | The notification centre: one row per message addressed to an account, and when the account read it | `user_account` |

@@ -596,6 +596,9 @@ aller Arten untereinander vergleichst. *Regeln bearbeiten* öffnet genau das Reg
 Aktiviere **Zugang beim Import anlegen**, wenn importierte Mitglieder dieser Art automatisch
 ein Konto erhalten sollen. Courtside sendet eine Willkommensnachricht und danach das Einmalpasswort
 an die hinterlegte E-Mail-Adresse.
+Begrenzt deine Instanz die ausgehenden Mails pro Stunde, verteilen sich die Nachrichten eines großen
+Imports über mehrere Stunden, und die Nachrichtenstatistik zeigt, wie viele noch warten. Wer in der
+Zeit ein neues Passwort anfordert, bekommt den Code vor den wartenden Importnachrichten.
 Bestehende Konten bleiben unverändert.
 
 Beim Stilllegen bleiben bestehende Zuordnungen und deren Buchungsregeln erhalten. Die Mitgliedsart

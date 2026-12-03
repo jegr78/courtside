@@ -347,6 +347,8 @@ Set these values in `.env`:
   `COURTSIDE_MAIL_DOMAIN` for the sender address and `COURTSIDE_MAIL_REPLY_TO`. Add
   `COURTSIDE_MAIL_RELAY_USERNAME` and `COURTSIDE_MAIL_PASSWORD` when the relay requires a login;
   leave both empty for a relay that admits this host without one.
+  If the provider caps mail per hour, as shared hosting usually does, set
+  `COURTSIDE_MAIL_MAX_PER_HOUR` a little below that cap.
 
 The initial club time zone is `Europe/Berlin`. Change it to the club's IANA zone in the admin
 configuration before members create bookings.
@@ -1303,6 +1305,7 @@ default.
 | `COURTSIDE_MAIL_RELAY_USERNAME` | *unset* | The login an external relay issued for submission. Left empty, the instance hands messages in without signing in, which only a relay that admits this host by its address accepts. With the mail server, the instance signs in as `COURTSIDE_MAIL_SENDER_USERNAME` in `COURTSIDE_MAIL_DOMAIN` instead. |
 | `COURTSIDE_MAIL_RELAY_PORT` | `587` | Submission port on that host. |
 | `COURTSIDE_MAIL_TRUST_RELAY_CERTIFICATE` | `false` | Accept the certificate the relay presents without authenticating it, neither its issuer nor the name on it. Nothing here needs it: the mail server serves Caddy's certificate for `COURTSIDE_MAIL_HOSTNAME` and the instance dials exactly that name. Set it only for a relay whose certificate the instance cannot check, such as one issued by a private authority the container does not hold, and know that whoever can redirect the connection then reads the mail. |
+| `COURTSIDE_MAIL_MAX_PER_HOUR` | unset | Paces outgoing mail for a provider that caps SMTP submission per hour and refuses what goes over. The outbox starts at most this many handovers in any 60 minutes, one at most every hour divided by this number, and what waits stays queued without spending an attempt. A handover that the relay answers slowly can end up next to the following one, so set it a little below the provider's cap. Mail somebody is waiting for, such as a password reset code, and the club's everyday mail take the next free slot ahead of an import's welcome messages. Between 1 and 720, since the outbox passes every five seconds; outside that range, or not a number, the instance refuses to start. Unset, mail goes out as fast as the relay accepts it. |
 | `COURTSIDE_MAIL_ADMIN_PORT` | `8081` | Host port on the loopback interface for the mail server's admin interface. |
 | `COURTSIDE_MAIL_RECOVERY_ADMIN` | *unset* | Temporary credential for the mail server's administrator, as `admin:<password>`, where the password must not start with `_`, `$` or `{`. Needed for the initial setup, and a way back in afterwards. **The server serves no mail while it is set.** |
 | `COURTSIDE_MAIL_OUTBOUND_PROBE` | `gmail-smtp-in.l.google.com` | The host `mail-check` opens port 25 to when testing whether outbound mail leaves at all. A third party by default; point it at a server of your own if you would rather not tell one. |

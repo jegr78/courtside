@@ -324,6 +324,7 @@ they name a file on the host, in the container the path it is mounted at. The
 | `COURTSIDE_LOGIN_GLOBAL_WINDOW` | `1m` |
 | `COURTSIDE_LOGIN_VERIFICATION_CONCURRENCY` | `2` |
 | `COURTSIDE_MAIL_FROM` | unset |
+| `COURTSIDE_MAIL_MAX_PER_HOUR` | unset |
 | `COURTSIDE_MAIL_PASSWORD` | unset |
 | `COURTSIDE_MAIL_RELAY_HOST` | unset |
 | `COURTSIDE_MAIL_RELAY_PORT` | `587` |

@@ -14,7 +14,7 @@ import java.util.Properties;
 import java.util.concurrent.ThreadPoolExecutor;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(MailProperties.class)
+@EnableConfigurationProperties({MailProperties.class, MailPaceProperties.class})
 class NotificationConfiguration {
 
     // Only woken by publishers, never run by them: a pass already waiting in the queue will find

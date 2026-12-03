@@ -11,6 +11,7 @@ import org.courtside.shared.UsernameReminderRequested;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.QueryTimeoutException;
@@ -29,6 +30,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -41,8 +43,11 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -57,6 +62,9 @@ class MailOutboxTest extends AbstractIntegrationTest {
 
     @MockitoBean(name = "mailOutboxExecutor")
     private TaskExecutor executor;
+
+    @MockitoSpyBean
+    private MailPace pace;
 
     @Autowired
     private MailOutbox outbox;
@@ -310,20 +318,221 @@ class MailOutboxTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void givenAPacedRelay_whenSeveralMessagesAreDue_thenOneIsHandedOverAndTheRestWaitWithoutSpendingAnAttempt() {
+        // given
+        doReturn(Optional.of(Duration.ofSeconds(24))).when(pace).interval();
+        List<UUID> accountIds = new ArrayList<>();
+        for (int member = 0; member < 3; member++) {
+            UUID accountId = member("paced" + member);
+            accountIds.add(accountId);
+            queuedRow(accountId, MessageKind.ACCOUNT_USERNAME_REMINDER, "<paced-" + member + "@example.org>", "{}");
+        }
+
+        // when
+        outbox.deliverDue();
+        outbox.deliverDue();
+
+        // then
+        verify(sender, times(1)).send(any(MimeMessage.class));
+        assertThat(states(accountIds)).containsExactlyInAnyOrder("HANDED_OVER", "QUEUED", "QUEUED");
+        assertThat(jdbc.sql("SELECT attempts FROM message_record WHERE state = 'QUEUED'").query(Integer.class).list())
+                .as("waiting for the pace is not an attempt, so it can never use up a message's retries")
+                .containsOnly(0);
+        assertThat(nextSlot()).as("the next handover waits one interval").isEqualTo(NOW.plusSeconds(24));
+    }
+
+    @Test
+    void givenThePacedIntervalHasPassed_whenThePassRuns_thenTheNextMessageIsHandedOver() {
+        // given
+        doReturn(Optional.of(Duration.ofSeconds(24))).when(pace).interval();
+        UUID first = member("pacedfirst");
+        UUID second = member("pacedsecond");
+        queuedRow(first, MessageKind.ACCOUNT_USERNAME_REMINDER, "<paced-first@example.org>", "{}");
+        queuedRow(second, MessageKind.ACCOUNT_USERNAME_REMINDER, "<paced-second@example.org>", "{}");
+        outbox.deliverDue();
+
+        // when
+        jdbc.sql("UPDATE mail_relay_pace SET next_slot_at = :at").param("at", java.sql.Timestamp.from(NOW)).update();
+        outbox.deliverDue();
+
+        // then
+        verify(sender, times(2)).send(any(MimeMessage.class));
+        assertThat(states(List.of(first, second))).containsOnly("HANDED_OVER");
+    }
+
+    @Test
+    void givenADatabaseThatLostThePaceRow_whenPacedPassesRun_thenTheRowIsRestoredAndThePaceHolds() {
+        // given
+        doReturn(Optional.of(Duration.ofSeconds(24))).when(pace).interval();
+        jdbc.sql("DELETE FROM mail_relay_pace").update();
+        UUID first = member("lostfirst");
+        UUID second = member("lostsecond");
+        queuedRow(first, MessageKind.ACCOUNT_USERNAME_REMINDER, "<lost-first@example.org>", "{}");
+        queuedRow(second, MessageKind.ACCOUNT_USERNAME_REMINDER, "<lost-second@example.org>", "{}");
+
+        // when
+        outbox.deliverDue();
+        outbox.deliverDue();
+
+        // then
+        verify(sender, times(1)).send(any(MimeMessage.class));
+        assertThat(nextSlot()).as("a missing row must not switch the pace off").isEqualTo(NOW.plusSeconds(24));
+    }
+
+    @Test
+    void givenAnImportFilledThePacedQueue_whenAMemberAsksForTheirUsername_thenTheReminderTakesTheNextSlot() {
+        // given
+        doReturn(Optional.of(Duration.ofSeconds(24))).when(pace).interval();
+        List<UUID> welcomes = new ArrayList<>();
+        for (int member = 0; member < 3; member++) {
+            welcomes.add(queuedRow(member("imported" + member), MessageKind.ACCOUNT_WELCOME,
+                    "<imported-" + member + "@example.org>", "{}"));
+        }
+        UUID reminder = queuedRow(member("waiting"), MessageKind.ACCOUNT_USERNAME_REMINDER,
+                "<waiting@example.org>", "{}");
+
+        // when
+        outbox.deliverDue();
+
+        // then
+        verify(records).lockById(reminder);
+        welcomes.forEach(welcome -> verify(records, never()).lockById(welcome));
+    }
+
+    @Test
+    void givenAWelcomeQueuedBeforeABookingMessage_whenThePassRuns_thenTheBookingMessageGoesFirst() {
+        // given
+        UUID welcome = queuedRow(member("onboarding"), MessageKind.ACCOUNT_WELCOME, "<welcome-first@example.org>", "{}");
+        UUID booking = queuedRow(member("playing"), MessageKind.BOOKING_CONFIRMED, "<booking-later@example.org>",
+                "{\"bookingId\": \"" + UUID.randomUUID() + "\"}");
+        InOrder order = inOrder(records);
+
+        // when
+        outbox.deliverDue();
+
+        // then — an import's onboarding never holds up the club's everyday mail
+        order.verify(records, atLeastOnce()).lockById(booking);
+        order.verify(records, atLeastOnce()).lockById(welcome);
+    }
+
+    @Test
+    void givenAnImportQueued_whenAnAddressChangeWarningFollows_thenTheWarningGoesFirst() {
+        // given
+        UUID welcome = queuedRow(member("importedfirst"), MessageKind.ACCOUNT_WELCOME, "<imported-first@example.org>", "{}");
+        UUID booking = queuedRow(member("bookedfirst"), MessageKind.BOOKING_CONFIRMED, "<booked-first@example.org>",
+                "{\"bookingId\": \"" + UUID.randomUUID() + "\"}");
+        UUID warning = queuedRow(member("addresschanged"), MessageKind.ACCOUNT_ADDRESS_CHANGED,
+                "<address-changed@example.org>", "{}");
+        InOrder order = inOrder(records);
+
+        // when
+        outbox.deliverDue();
+
+        // then
+        order.verify(records, atLeastOnce()).lockById(warning);
+        order.verify(records, atLeastOnce()).lockById(booking);
+        order.verify(records, atLeastOnce()).lockById(welcome);
+    }
+
+    @Test
+    void givenAnAccountWhoseFirstPasswordStillWaits_whenItsOwnResetCodeIsQueued_thenTheFirstPasswordGoesFirst() {
+        // given
+        UUID otherWelcome = queuedRow(member("importedearlier"), MessageKind.ACCOUNT_WELCOME,
+                "<imported-earlier@example.org>", "{}");
+        UUID accountId = member("resetduringimport");
+        UUID welcome = queuedRow(accountId, MessageKind.ACCOUNT_WELCOME, "<own-welcome@example.org>", "{}");
+        UUID firstPassword = queuedRow(accountId, MessageKind.CREDENTIALS_NEW_ACCOUNT, "<own-password@example.org>", "{}");
+        UUID resetCode = queuedRow(accountId, MessageKind.ACCOUNT_PASSWORD_RESET_CODE, "<own-reset@example.org>", "{}");
+        InOrder order = inOrder(records);
+
+        // when
+        outbox.deliverDue();
+
+        // then — a first password sent after the member chose their own would overwrite it
+        order.verify(records, atLeastOnce()).lockById(welcome);
+        order.verify(records, atLeastOnce()).lockById(firstPassword);
+        order.verify(records, atLeastOnce()).lockById(resetCode);
+        order.verify(records, atLeastOnce()).lockById(otherWelcome);
+    }
+
+    @Test
+    void givenANextSlotFurtherAheadThanOneInterval_whenAPacedPassRuns_thenTheSlotIsStaleAndAMessageGoesOut() {
+        // given
+        doReturn(Optional.of(Duration.ofSeconds(24))).when(pace).interval();
+        jdbc.sql("UPDATE mail_relay_pace SET next_slot_at = :at").param("at", java.sql.Timestamp.from(NOW.plusSeconds(7200)))
+                .update();
+        UUID accountId = member("staleslot");
+        queuedRow(accountId, MessageKind.ACCOUNT_USERNAME_REMINDER, "<stale-slot@example.org>", "{}");
+
+        // when
+        outbox.deliverDue();
+
+        // then
+        assertThat(states(List.of(accountId)))
+                .as("a clock that once ran ahead or a slower former pace must not stop mail for hours")
+                .containsExactly("HANDED_OVER");
+        assertThat(nextSlot()).isEqualTo(NOW.plusSeconds(24));
+    }
+
+    @Test
+    void givenAPacedRelayAndTwoPassesClaimingAtOnce_whenBothReachThePace_thenOnlyOneIsHandedOver(CapturedOutput output)
+            throws Exception {
+        // given
+        doReturn(Optional.of(Duration.ofSeconds(24))).when(pace).interval();
+        for (int member = 0; member < 2; member++) {
+            queuedRow(member("pacedparallel" + member), MessageKind.ACCOUNT_USERNAME_REMINDER,
+                    "<paced-parallel-" + member + "@example.org>", "{}");
+        }
+        CountDownLatch holding = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ExecutorService threads = Executors.newFixedThreadPool(3);
+        Future<?> holder = threads.submit(() -> transactions.executeWithoutResult(status -> {
+            jdbc.sql("SELECT id FROM mail_relay_pace FOR UPDATE").query(Integer.class).list();
+            holding.countDown();
+            try {
+                release.await(30, TimeUnit.SECONDS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }));
+        assertThat(holding.await(30, TimeUnit.SECONDS)).isTrue();
+
+        // when
+        try {
+            List<Future<?>> passes = List.of(threads.submit(outbox::deliverDue), threads.submit(outbox::deliverDue));
+            await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(waitingOnALock())
+                    .as("both passes stand at the pace row before it is released").isGreaterThanOrEqualTo(2));
+            release.countDown();
+            holder.get(30, TimeUnit.SECONDS);
+            for (Future<?> pass : passes) {
+                pass.get(30, TimeUnit.SECONDS);
+            }
+        } finally {
+            release.countDown();
+            threads.shutdownNow();
+        }
+
+        // then
+        verify(sender, times(1)).send(any(MimeMessage.class));
+        assertThat(output).as("neither pass gave up on the lock, so both really met at the pace")
+                .doesNotContain("Delivering queued messages stopped");
+    }
+
+    @Test
     void givenABookingMessageQueuedBeforeACredential_whenThePassRuns_thenTheCredentialGoesFirst() {
         // given
         UUID accountId = member("urgent");
         UUID booking = queuedRow(accountId, MessageKind.BOOKING_CONFIRMED, "<earlier@example.org>",
                 "{\"bookingId\": \"" + UUID.randomUUID() + "\"}");
         UUID credential = queuedRow(accountId, MessageKind.ACCOUNT_USERNAME_REMINDER, "<later@example.org>", "{}");
-        org.mockito.InOrder order = org.mockito.Mockito.inOrder(records);
+        InOrder order = inOrder(records);
 
         // when
         outbox.deliverDue();
 
         // then — somebody waiting at the sign-in page is served before a busy evening
         order.verify(records).lockById(credential);
-        order.verify(records, org.mockito.Mockito.atLeastOnce()).lockById(booking);
+        order.verify(records, atLeastOnce()).lockById(booking);
     }
 
     @Test
@@ -410,6 +619,18 @@ class MailOutboxTest extends AbstractIntegrationTest {
                 .param("parameters", parameters)
                 .update();
         return id;
+    }
+
+    private int waitingOnALock() {
+        return jdbc.sql("""
+                        SELECT count(*) FROM pg_stat_activity
+                        WHERE wait_event_type = 'Lock' AND datname = current_database() AND query LIKE '%mail_relay_pace%'
+                        """)
+                .query(Integer.class).single();
+    }
+
+    private Instant nextSlot() {
+        return jdbc.sql("SELECT next_slot_at FROM mail_relay_pace").query(java.sql.Timestamp.class).single().toInstant();
     }
 
     private Instant nextAttempt(UUID recordId) {

@@ -48,7 +48,7 @@ class MailOutboxScheduleTest {
         MailOutbox mailOutbox() {
             return new MailOutbox(mock(TaskExecutor.class), mock(PlatformTransactionManager.class),
                     mock(JdbcClient.class), mock(MessageRecordRepository.class), mock(ObjectProvider.class),
-                    mock(MailDispatch.class), new MailHandover(), mock(MessageLog.class), Clock.systemUTC());
+                    mock(MailDispatch.class), new MailHandover(), mock(MessageLog.class), mock(MailPace.class), Clock.systemUTC());
         }
     }
 }

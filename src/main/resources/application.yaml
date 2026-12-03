@@ -107,6 +107,8 @@ courtside:
     username: ${COURTSIDE_MAIL_USERNAME:}
     password: ${COURTSIDE_MAIL_PASSWORD:}
     trust-relay-certificate: ${COURTSIDE_MAIL_TRUST_RELAY_CERTIFICATE:false}
+  mail-pace:
+    max-per-hour: ${COURTSIDE_MAIL_MAX_PER_HOUR:}
   bootstrap-admin:
     username: ${COURTSIDE_BOOTSTRAP_ADMIN_USERNAME:}
     password: ${COURTSIDE_BOOTSTRAP_ADMIN_PASSWORD:}
