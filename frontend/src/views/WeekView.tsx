@@ -28,6 +28,7 @@ import { closureOn, hoursOn, periodOn } from "../time/openingHours";
 import { leavesBookingHours } from "../time/bookingHours";
 import { dateTimeFormatter } from "../time/dateTimeFormatter";
 import { violationMessage } from "../api/problem-message";
+import { refreshWhileVisible } from "../components/visibleRefresh";
 
 interface WeekViewProps {
   today?: Date;
@@ -190,12 +191,10 @@ export function WeekView({ today, clock = systemClock, canBook = true,
       });
     };
     refresh();
-    const interval = window.setInterval(refresh, 60_000);
-    window.addEventListener("focus", refresh);
+    const stop = refreshWhileVisible(refresh, 60_000);
     return () => {
       active = false;
-      window.clearInterval(interval);
-      window.removeEventListener("focus", refresh);
+      stop();
     };
   }, [canBook, clearEligibility, memberFeatures, offline, reportEligibility]);
 
@@ -361,12 +360,7 @@ export function WeekView({ today, clock = systemClock, canBook = true,
       setCurrentInstant(clock());
       void refreshDate(selectedDate).catch((failure: unknown) => report(failure));
     };
-    const interval = window.setInterval(refresh, 60_000);
-    window.addEventListener("focus", refresh);
-    return () => {
-      window.clearInterval(interval);
-      window.removeEventListener("focus", refresh);
-    };
+    return refreshWhileVisible(refresh, 60_000);
   }, [clock, data, refreshDate, report, selectedDate]);
 
   useEffect(() => {
