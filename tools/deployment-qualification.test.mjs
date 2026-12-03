@@ -166,6 +166,7 @@ test("given the candidate archive, when qualification inspects it, then evidence
 });
 
 test("given an archive with a symlinked manifest, when qualification inspects it, then no member is read", () => {
+  // given
   const scratch = mkdtempSync(join(tmpdir(), "courtside-qualification-link-"));
   try {
     const root = join(scratch, "courtside-deployment-hostile");
@@ -176,30 +177,38 @@ test("given an archive with a symlinked manifest, when qualification inspects it
       { cwd: scratch, encoding: "utf8" });
     assert.equal(zipped.status, 0, zipped.stderr);
 
+    // when / then
     assert.throws(() => inspectDeploymentArchive({ archive, destination: join(scratch, "extracted"),
-      expectedImage: manifest.image, selectedRecipes: ["standard"] }), /symbolic link/);
+      expectedImage: manifest.image, selectedRecipes: ["standard"] }), /archive contains a symbolic link/,
+      "the listing refuses the link before unzip writes anything");
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
 });
 
 test("given an inspected candidate, when its selected recipes are rendered, then Compose reads only files from that candidate", () => {
+  // given
   const calls = [];
+  const resolve = (name) => `/opt/tools/${name}`;
   const execute = (command, args, options) => {
     calls.push({ command, args, options });
-    if (command.endsWith("bash")) return { status: 0, stdout: "compose.yaml\ncompose.smtp-relay.yaml\n", stderr: "" };
+    if (command === "/opt/tools/bash") return { status: 0, stdout: "compose.yaml\ncompose.smtp-relay.yaml\n", stderr: "" };
     return { status: 0, stdout: "", stderr: "" };
   };
 
+  // when
   const rendered = renderDeploymentRecipes({
     root: "/tmp/courtside-deployment-0.1.0",
     selectedRecipes: ["standard"],
     image: manifest.image,
     execute,
+    resolve,
   });
 
+  // then
   assert.deepEqual(rendered, ["standard"]);
-  assert.equal(calls.length, 2);
+  assert.deepEqual(calls.map((call) => call.command), ["/opt/tools/bash", "/opt/tools/docker"],
+    "the recipe runs through the resolved binaries, so the test needs no Docker on its host");
   assert.deepEqual(calls[0].args, ["/tmp/courtside-deployment-0.1.0/recipe.sh", "files", "standard"]);
   assert.ok(calls[1].args.includes("/tmp/courtside-deployment-0.1.0/compose.yaml"));
   assert.ok(calls[1].args.includes("/tmp/courtside-deployment-0.1.0/compose.smtp-relay.yaml"));

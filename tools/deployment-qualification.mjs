@@ -99,6 +99,12 @@ export function inspectDeploymentArchive({ archive, destination, expectedImage, 
       throw new Error("deployment archive contains an unsafe path");
     }
     if (new Set(entries).size !== entries.length) throw new Error("deployment archive contains duplicate paths");
+    const details = spawnSync(unzip, ["-Zs", snapshot], { encoding: "utf8" });
+    const members = details.status === 0 ? details.stdout.split("\n").slice(2, 2 + entries.length) : [];
+    if (members.length !== entries.length || members.some((line, index) => !line.endsWith(` ${entries[index]}`))) {
+      throw new Error("deployment archive could not be listed with its member types");
+    }
+    if (members.some((line) => line.startsWith("l"))) throw new Error("deployment archive contains a symbolic link");
     const extracted = spawnSync(unzip, ["-q", snapshot, "-d", destination], { encoding: "utf8" });
     if (extracted.status !== 0) throw new Error(`deployment archive could not be extracted: ${extracted.stderr.trim()}`);
     const root = join(destination, prefix);
@@ -175,12 +181,12 @@ const renderEnvironment = {
   COURTSIDE_DB_RUNTIME_PASSWORD_FILE: "/srv/courtside/database-runtime-password",
 };
 
-export function renderDeploymentRecipes({ root, selectedRecipes, image, execute = spawnSync }) {
+export function renderDeploymentRecipes({ root, selectedRecipes, image, execute = spawnSync, resolve = executable }) {
   safeAbsolute(root, "deployment archive root");
   const digest = image?.split("@sha256:", 2)[1];
   if (!/^[0-9a-f]{64}$/.test(digest ?? "")) throw new Error("recipe rendering needs a digest-pinned image");
-  const bash = executable("bash");
-  const docker = executable("docker");
+  const bash = resolve("bash");
+  const docker = resolve("docker");
   const env = { PATH: process.env.PATH, HOME: process.env.HOME, ...renderEnvironment,
     COURTSIDE_IMAGE_DIGEST: digest };
   for (const recipe of selectedRecipes) {
