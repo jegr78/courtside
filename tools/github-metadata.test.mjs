@@ -78,7 +78,8 @@ export function validateDependabot(candidate) {
 
 export function validatePullRequestTitleWorkflow(candidate) {
   assert.deepEqual(Object.keys(candidate).sort(), ["jobs", "name", "on", "permissions"]);
-  assert.deepEqual(candidate.on, { pull_request_target: { types: ["opened", "edited", "reopened", "synchronize"] } });
+  assert.deepEqual(candidate.on, { pull_request: { types: ["opened", "edited", "reopened", "synchronize"] } },
+    "GitHub refuses pull_request_target on public repositories by default, so the required check would never start");
   assert.deepEqual(candidate.permissions, { "pull-requests": "read" });
   assert.deepEqual(Object.keys(candidate.jobs), ["title"]);
   const title = candidate.jobs.title;
@@ -194,10 +195,13 @@ test("given the PR title workflow gains code execution or a floating action, whe
   executable.jobs.title.steps.push({ run: "echo unsafe" });
   const floating = structuredClone(source);
   floating.jobs.title.steps[0].uses = "amannn/action-semantic-pull-request@v6";
+  const baseAuthority = structuredClone(source);
+  baseAuthority.on = { pull_request_target: source.on.pull_request };
 
   // when / then
   assert.throws(() => validatePullRequestTitleWorkflow(executable));
   assert.throws(() => validatePullRequestTitleWorkflow(floating));
+  assert.throws(() => validatePullRequestTitleWorkflow(baseAuthority));
 });
 
 export function validateCodeOwners(source) {

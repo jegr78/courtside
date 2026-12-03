@@ -1,8 +1,7 @@
 name: PR Title Lint
-# pull_request_target, so a pull request from a fork is checked too: it runs in the base-repo
-# context and reads only the title, never the fork's code.
+# pull_request, because GitHub refuses pull_request_target on public repositories by default.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize]
 
 permissions:
