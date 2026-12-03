@@ -43,7 +43,7 @@ class MailOutbox {
     // mid-delivery lets another one take its row.
     static final Duration LEASE = Duration.ofMinutes(5);
 
-    private static final List<String> WAITED_FOR = kindsOf(Precedence.WAITED_FOR);
+    private static final List<String> TIME_CRITICAL = kindsOf(Precedence.TIME_CRITICAL);
     private static final List<String> ONBOARDING = kindsOf(Precedence.ONBOARDING);
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -109,7 +109,7 @@ class MailOutbox {
         Instant now = clock.instant();
         Optional<Duration> interval = pace.interval();
         return transactions.execute(status -> {
-            if (interval.isPresent() && slotAhead(now)) {
+            if (interval.isPresent() && slotAhead(now, interval.get())) {
                 return Optional.<Claimed>empty();
             }
             Optional<Claimed> claimed = claim(now);
@@ -121,13 +121,15 @@ class MailOutbox {
     }
 
     // The upsert locks the row even where it went missing, so every claim queues behind the one before it.
-    private boolean slotAhead(Instant now) {
+    // A slot further ahead than one interval came from a clock that ran ahead or a slower pace, and is stale.
+    private boolean slotAhead(Instant now, Duration interval) {
         return jdbc.sql("""
                         INSERT INTO mail_relay_pace (id) VALUES (1)
                         ON CONFLICT (id) DO UPDATE SET id = EXCLUDED.id
-                        RETURNING COALESCE(next_slot_at > :now, false)
+                        RETURNING COALESCE(next_slot_at > :now AND next_slot_at <= :latest, false)
                         """)
                 .param("now", Timestamp.from(now))
+                .param("latest", Timestamp.from(now.plus(interval)))
                 .query(Boolean.class).single();
     }
 
@@ -149,7 +151,16 @@ class MailOutbox {
                                   WHERE welcome.account_id = candidate.account_id
                                     AND welcome.kind = 'ACCOUNT_WELCOME' AND welcome.state = 'QUEUED'
                                     AND welcome.queued_seq < candidate.queued_seq))
-                            ORDER BY CASE WHEN kind IN (:waitedFor) THEN 0 WHEN kind IN (:onboarding) THEN 1 ELSE 2 END,
+                            ORDER BY CASE
+                                         WHEN kind IN (:timeCritical) THEN 0
+                                         -- an account's own first password never falls behind its later reset
+                                         WHEN kind IN (:onboarding) AND EXISTS (
+                                             SELECT 1 FROM message_record later
+                                             WHERE later.account_id = candidate.account_id
+                                               AND later.state = 'QUEUED' AND later.kind IN (:timeCritical)
+                                               AND later.queued_seq > candidate.queued_seq) THEN 0
+                                         WHEN kind IN (:onboarding) THEN 2
+                                         ELSE 1 END,
                                      queued_seq
                             LIMIT 1
                             FOR UPDATE SKIP LOCKED)
@@ -157,7 +168,7 @@ class MailOutbox {
                         """)
                 .param("now", Timestamp.from(now))
                 .param("leaseEnd", Timestamp.from(now.plus(LEASE)))
-                .param("waitedFor", WAITED_FOR)
+                .param("timeCritical", TIME_CRITICAL)
                 .param("onboarding", ONBOARDING)
                 .query((row, number) -> new Claimed(row.getObject("id", UUID.class),
                         row.getObject("account_id", UUID.class), row.getString("kind"),
@@ -322,22 +333,22 @@ class MailOutbox {
         return types.stream().collect(Collectors.joining(" <- "));
     }
 
-    private enum Precedence { WAITED_FOR, ONBOARDING, ROUTINE }
+    private enum Precedence { TIME_CRITICAL, ROUTINE, ONBOARDING }
 
-    // Somebody waits at a sign-in page or a door for the first group, so neither an import's
-    // onboarding nor a busy evening of bookings may hold it up.
+    // Somebody waits for the first group or must learn of a change to their account at once; an
+    // import's onboarding is the one bulk the club's everyday mail should not queue behind.
     private static Precedence precedenceOf(MessageKind kind) {
         return switch (kind) {
             case CREDENTIALS_PASSWORD_RESET, ACCOUNT_USERNAME_REMINDER, ACCOUNT_PASSWORD_RESET_CODE,
                  ACCOUNT_MFA_RECOVERY_CODE, REGISTRATION_VERIFICATION, REGISTRATION_NAME_TAKEN, WAITLIST_OFFER,
-                 ACCESS_CODE_READY, ACCESS_CODE_CHANGED -> Precedence.WAITED_FOR;
-            case ACCOUNT_WELCOME, CREDENTIALS_NEW_ACCOUNT -> Precedence.ONBOARDING;
-            case ACCOUNT_SECURITY_CHANGED, ACCOUNT_ADDRESS_CHANGED, ACCOUNT_FACTOR_GUESSING_BLOCKED,
-                 BOOKING_CONFIRMED, BOOKING_PLAYER_RECORDED, BOOKING_PLAYER_WITHDREW, BOOKING_DISPLACED,
+                 ACCOUNT_SECURITY_CHANGED, ACCOUNT_ADDRESS_CHANGED, ACCOUNT_FACTOR_GUESSING_BLOCKED ->
+                    Precedence.TIME_CRITICAL;
+            case BOOKING_CONFIRMED, BOOKING_PLAYER_RECORDED, BOOKING_PLAYER_WITHDREW, BOOKING_DISPLACED,
                  BOOKING_DISPLACED_CANCELLED, BOOKING_REMINDER, BOOKING_CANCELLED, BOOKING_CANCELLED_BY_CLUB,
                  BOOKING_RELEASED, BOOKING_SERIES_CREATED, BOOKING_SERIES_CANCELLED_BY_CLUB,
-                 BOOKING_SERIES_MOVED_BY_CLUB, BOOKING_PARTNER_FOUND, BOOKING_PLACE_TAKEN,
-                 MEMBERS_DOOR_CODE_CHANGED, PAYPAL_REFUNDED -> Precedence.ROUTINE;
+                 BOOKING_SERIES_MOVED_BY_CLUB, BOOKING_PARTNER_FOUND, BOOKING_PLACE_TAKEN, ACCESS_CODE_READY,
+                 ACCESS_CODE_CHANGED, MEMBERS_DOOR_CODE_CHANGED, PAYPAL_REFUNDED -> Precedence.ROUTINE;
+            case ACCOUNT_WELCOME, CREDENTIALS_NEW_ACCOUNT -> Precedence.ONBOARDING;
         };
     }
 

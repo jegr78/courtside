@@ -11,6 +11,7 @@ import org.courtside.shared.UsernameReminderRequested;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.QueryTimeoutException;
@@ -42,9 +43,11 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -397,24 +400,83 @@ class MailOutboxTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void givenAWelcomeQueuedBeforeABookingMessage_whenThePassRuns_thenTheWelcomeGoesFirst() {
+    void givenAWelcomeQueuedBeforeABookingMessage_whenThePassRuns_thenTheBookingMessageGoesFirst() {
         // given
-        UUID accountId = member("onboarding");
-        UUID booking = queuedRow(accountId, MessageKind.BOOKING_CONFIRMED, "<booking-first@example.org>",
+        UUID welcome = queuedRow(member("onboarding"), MessageKind.ACCOUNT_WELCOME, "<welcome-first@example.org>", "{}");
+        UUID booking = queuedRow(member("playing"), MessageKind.BOOKING_CONFIRMED, "<booking-later@example.org>",
                 "{\"bookingId\": \"" + UUID.randomUUID() + "\"}");
-        UUID welcome = queuedRow(accountId, MessageKind.ACCOUNT_WELCOME, "<welcome-later@example.org>", "{}");
-        org.mockito.InOrder order = org.mockito.Mockito.inOrder(records);
+        InOrder order = inOrder(records);
+
+        // when
+        outbox.deliverDue();
+
+        // then — an import's onboarding never holds up the club's everyday mail
+        order.verify(records, atLeastOnce()).lockById(booking);
+        order.verify(records, atLeastOnce()).lockById(welcome);
+    }
+
+    @Test
+    void givenAnImportQueued_whenAnAddressChangeWarningFollows_thenTheWarningGoesFirst() {
+        // given
+        UUID welcome = queuedRow(member("importedfirst"), MessageKind.ACCOUNT_WELCOME, "<imported-first@example.org>", "{}");
+        UUID booking = queuedRow(member("bookedfirst"), MessageKind.BOOKING_CONFIRMED, "<booked-first@example.org>",
+                "{\"bookingId\": \"" + UUID.randomUUID() + "\"}");
+        UUID warning = queuedRow(member("addresschanged"), MessageKind.ACCOUNT_ADDRESS_CHANGED,
+                "<address-changed@example.org>", "{}");
+        InOrder order = inOrder(records);
 
         // when
         outbox.deliverDue();
 
         // then
-        order.verify(records).lockById(welcome);
-        order.verify(records, org.mockito.Mockito.atLeastOnce()).lockById(booking);
+        order.verify(records, atLeastOnce()).lockById(warning);
+        order.verify(records, atLeastOnce()).lockById(booking);
+        order.verify(records, atLeastOnce()).lockById(welcome);
     }
 
     @Test
-    void givenAPacedRelayAndTwoPassesClaimingAtOnce_whenBothReachThePace_thenOnlyOneIsHandedOver() throws Exception {
+    void givenAnAccountWhoseFirstPasswordStillWaits_whenItsOwnResetCodeIsQueued_thenTheFirstPasswordGoesFirst() {
+        // given
+        UUID otherWelcome = queuedRow(member("importedearlier"), MessageKind.ACCOUNT_WELCOME,
+                "<imported-earlier@example.org>", "{}");
+        UUID accountId = member("resetduringimport");
+        UUID welcome = queuedRow(accountId, MessageKind.ACCOUNT_WELCOME, "<own-welcome@example.org>", "{}");
+        UUID firstPassword = queuedRow(accountId, MessageKind.CREDENTIALS_NEW_ACCOUNT, "<own-password@example.org>", "{}");
+        UUID resetCode = queuedRow(accountId, MessageKind.ACCOUNT_PASSWORD_RESET_CODE, "<own-reset@example.org>", "{}");
+        InOrder order = inOrder(records);
+
+        // when
+        outbox.deliverDue();
+
+        // then — a first password sent after the member chose their own would overwrite it
+        order.verify(records, atLeastOnce()).lockById(welcome);
+        order.verify(records, atLeastOnce()).lockById(firstPassword);
+        order.verify(records, atLeastOnce()).lockById(resetCode);
+        order.verify(records, atLeastOnce()).lockById(otherWelcome);
+    }
+
+    @Test
+    void givenANextSlotFurtherAheadThanOneInterval_whenAPacedPassRuns_thenTheSlotIsStaleAndAMessageGoesOut() {
+        // given
+        doReturn(Optional.of(Duration.ofSeconds(24))).when(pace).interval();
+        jdbc.sql("UPDATE mail_relay_pace SET next_slot_at = :at").param("at", java.sql.Timestamp.from(NOW.plusSeconds(7200)))
+                .update();
+        UUID accountId = member("staleslot");
+        queuedRow(accountId, MessageKind.ACCOUNT_USERNAME_REMINDER, "<stale-slot@example.org>", "{}");
+
+        // when
+        outbox.deliverDue();
+
+        // then
+        assertThat(states(List.of(accountId)))
+                .as("a clock that once ran ahead or a slower former pace must not stop mail for hours")
+                .containsExactly("HANDED_OVER");
+        assertThat(nextSlot()).isEqualTo(NOW.plusSeconds(24));
+    }
+
+    @Test
+    void givenAPacedRelayAndTwoPassesClaimingAtOnce_whenBothReachThePace_thenOnlyOneIsHandedOver(CapturedOutput output)
+            throws Exception {
         // given
         doReturn(Optional.of(Duration.ofSeconds(24))).when(pace).interval();
         for (int member = 0; member < 2; member++) {
@@ -452,6 +514,8 @@ class MailOutboxTest extends AbstractIntegrationTest {
 
         // then
         verify(sender, times(1)).send(any(MimeMessage.class));
+        assertThat(output).as("neither pass gave up on the lock, so both really met at the pace")
+                .doesNotContain("Delivering queued messages stopped");
     }
 
     @Test
@@ -461,14 +525,14 @@ class MailOutboxTest extends AbstractIntegrationTest {
         UUID booking = queuedRow(accountId, MessageKind.BOOKING_CONFIRMED, "<earlier@example.org>",
                 "{\"bookingId\": \"" + UUID.randomUUID() + "\"}");
         UUID credential = queuedRow(accountId, MessageKind.ACCOUNT_USERNAME_REMINDER, "<later@example.org>", "{}");
-        org.mockito.InOrder order = org.mockito.Mockito.inOrder(records);
+        InOrder order = inOrder(records);
 
         // when
         outbox.deliverDue();
 
         // then — somebody waiting at the sign-in page is served before a busy evening
         order.verify(records).lockById(credential);
-        order.verify(records, org.mockito.Mockito.atLeastOnce()).lockById(booking);
+        order.verify(records, atLeastOnce()).lockById(booking);
     }
 
     @Test
@@ -558,7 +622,10 @@ class MailOutboxTest extends AbstractIntegrationTest {
     }
 
     private int waitingOnALock() {
-        return jdbc.sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()")
+        return jdbc.sql("""
+                        SELECT count(*) FROM pg_stat_activity
+                        WHERE wait_event_type = 'Lock' AND datname = current_database() AND query LIKE '%mail_relay_pace%'
+                        """)
                 .query(Integer.class).single();
     }
 

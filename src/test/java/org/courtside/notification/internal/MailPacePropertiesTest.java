@@ -17,7 +17,7 @@ class MailPacePropertiesTest {
             .withUserConfiguration(Binding.class, MailPace.class);
 
     @Test
-    void givenNoSetting_whenTheInstanceStarts_thenMailIsNotPaced() {
+    void whenNoSettingIsGiven_thenMailIsNotPaced() {
         // when / then
         runner.run(context -> {
             assertThat(context).hasNotFailed();
@@ -27,8 +27,11 @@ class MailPacePropertiesTest {
 
     @Test
     void givenTheEmptyValueComposePassesForAnUnsetVariable_whenTheInstanceStarts_thenMailIsNotPaced() {
+        // given
+        ApplicationContextRunner configured = runner.withPropertyValues("courtside.mail-pace.max-per-hour=");
+
         // when / then
-        runner.withPropertyValues("courtside.mail-pace.max-per-hour=").run(context -> {
+        configured.run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context.getBean(MailPace.class).interval()).isEmpty();
         });
@@ -36,15 +39,21 @@ class MailPacePropertiesTest {
 
     @Test
     void givenAHourlyLimit_whenTheInstanceStarts_thenHandoversAreSpacedEvenlyAcrossTheHour() {
+        // given
+        ApplicationContextRunner configured = runner.withPropertyValues("courtside.mail-pace.max-per-hour=150");
+
         // when / then
-        runner.withPropertyValues("courtside.mail-pace.max-per-hour=150").run(context ->
+        configured.run(context ->
                 assertThat(context.getBean(MailPace.class).interval()).contains(Duration.ofSeconds(24)));
     }
 
     @Test
     void givenALimitThatDoesNotDivideTheHour_whenTheIntervalIsDerived_thenItRoundsUpSoTheHourHoldsNoMore() {
+        // given
+        ApplicationContextRunner configured = runner.withPropertyValues("courtside.mail-pace.max-per-hour=7");
+
         // when / then
-        runner.withPropertyValues("courtside.mail-pace.max-per-hour=7").run(context ->
+        configured.run(context ->
                 assertThat(context.getBean(MailPace.class).interval())
                         .as("seven handovers spaced this far apart never fit eight into an hour")
                         .contains(Duration.ofMillis(514_286)));
@@ -52,16 +61,22 @@ class MailPacePropertiesTest {
 
     @Test
     void givenTheFastestPaceThePassCanKeep_whenTheInstanceStarts_thenItIsAccepted() {
+        // given
+        ApplicationContextRunner configured = runner.withPropertyValues("courtside.mail-pace.max-per-hour=720");
+
         // when / then
-        runner.withPropertyValues("courtside.mail-pace.max-per-hour=720").run(context ->
+        configured.run(context ->
                 assertThat(context.getBean(MailPace.class).interval()).contains(Duration.ofSeconds(5)));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"0", "-1", "721", "many"})
     void givenALimitOutsideWhatCanBeKept_whenTheInstanceStarts_thenItRefusesToStart(String value) {
+        // given
+        ApplicationContextRunner configured = runner.withPropertyValues("courtside.mail-pace.max-per-hour=" + value);
+
         // when / then
-        runner.withPropertyValues("courtside.mail-pace.max-per-hour=" + value).run(context ->
+        configured.run(context ->
                 assertThat(context).as("max-per-hour=%s", value).hasFailed()
                         .getFailure().hasStackTraceContaining("courtside.mail-pace"));
     }

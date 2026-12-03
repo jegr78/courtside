@@ -1670,34 +1670,40 @@ not that a mailbox delivered it.
 two outbox workers hand rows over. No request thread hands a message over, so a slow relay never
 lengthens a response. A worker claims a due row with `FOR UPDATE SKIP LOCKED` under a five-minute
 lease. The next free claim goes to the most pressing due message, each group in queue order: first
-the mail somebody is waiting for right now, meaning credentials after a reset, reset and recovery
-codes, username reminders, registration mail, waitlist offers and access codes; then a new account's
-welcome and first password; then everything else. It then locks the row, checks that its claim is
-still the current attempt, composes the message from the current data, hands it over under the
-`Message-ID` chosen when it was queued and records the outcome, all in one transaction. A pass runs
-after every queued commit and every five seconds, which also resumes what a restart left queued.
-With `COURTSIDE_MAIL_MAX_PER_HOUR` set, claims are paced to fit a relay that caps submissions per
-hour: one claim at most every hour divided by that number, rounded up, so no 60-minute window holds
-more. The time of the next free claim is a single row that every claim locks, so both workers and a
-restarted instance keep one pace. A pass that finds it not yet due claims nothing, and waiting is
-not an attempt. Every claim spends its slot, whatever becomes of the handover. A worker that dies
-during a handover leaves its row to the next pass after the lease, which can send that message a
-second time under the same `Message-ID`; `security-risks.md` records that bound.
+mail somebody is waiting for or must see at once, meaning credentials after a reset, reset and
+recovery codes, username reminders, registration mail, waitlist offers and warnings about a changed
+account; then the club's everyday mail; then a new account's welcome and first password, so an
+import never holds up the rest. An account's own welcome and first password move up with a later
+message of the first group for that account, so a first password never overwrites a password the
+member already chose. It then locks the row, checks that its claim is still the current attempt,
+composes the message from the current data, hands it over under the `Message-ID` chosen when it was
+queued and records the outcome, all in one transaction. A pass runs after every queued commit and
+every five seconds, which also resumes what a restart left queued. With
+`COURTSIDE_MAIL_MAX_PER_HOUR` set, claims are paced to fit a relay that caps submissions per hour:
+one claim at most every hour divided by that number, rounded up, so no 60-minute window holds more
+claims. The time of the next free claim is a single row that every claim locks, and recreates if it
+went missing, so both workers and a restarted instance keep one pace. A pass that finds it not yet
+due claims nothing, and waiting is not an attempt. A next claim further ahead than one interval
+counts as stale, so a clock that once ran ahead or a former slower pace cannot hold mail back. Every
+claim spends its slot, whatever becomes of the handover. A worker that dies during a handover leaves
+its row to the next pass after the lease, which can send that message a second time under the same
+`Message-ID`; `security-risks.md` records that bound.
 
 A transport failure reschedules the row after 15 seconds and then after gaps three times as long,
-and fails it on the sixth attempt, about half an hour after the first. A definite recipient refusal
-is not retried. When its enhanced status is 5.1.x, which names the address itself, a waitlist offer
-that is still open is skipped and passed on; a relay refusing to relay at all lists every recipient
-as refused too, so any other refusal leaves the offer standing. A message fails at once when its booking or recipient is gone, its booking was
-cancelled and the message is not the one announcing that, a series message finds no occurrence
-left, or, for a reminder, its booking has already started by the time it is due. Every outcome
-stays on the row with its reason, and the message statistics count the messages that needed a
-retry. Credential creation and handover share a transaction, so a credential the relay never
-accepted does not replace the stored one, and no plaintext credential waits in the outbox. Credential
-issuance takes its account lock after relay handover and password encoding. It checks controlled
-recovery before handover and again under that lock, and replaces the credential only while the
-stored password hash still matches the one read before handover. A password change during handover
-fails that credential job permanently instead of retrying it against the new password.
+and fails it on the sixth attempt, about half an hour after the first, or later while mail is paced.
+A definite recipient refusal is not retried. When its enhanced status is 5.1.x, which names the
+address itself, a waitlist offer that is still open is skipped and passed on; a relay refusing to
+relay at all lists every recipient as refused too, so any other refusal leaves the offer standing. A
+message fails at once when its booking or recipient is gone, its booking was cancelled and the
+message is not the one announcing that, a series message finds no occurrence left, or, for a
+reminder, its booking has already started by the time it is due. Every outcome stays on the row with
+its reason, and the message statistics count the messages that needed a retry. Credential creation
+and handover share a transaction, so a credential the relay never accepted does not replace the
+stored one, and no plaintext credential waits in the outbox. Credential issuance takes its account
+lock after relay handover and password encoding. It checks controlled recovery before handover and
+again under that lock, and replaces the credential only while the stored password hash still matches
+the one read before handover. A password change during handover fails that credential job
+permanently instead of retrying it against the new password.
 
 Starting controlled recovery permanently supersedes that account's older credential and ordinary
 password-reset-code jobs. The rescue message's retained queue sequence binds this boundary after
