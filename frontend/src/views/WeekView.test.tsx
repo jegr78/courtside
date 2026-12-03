@@ -751,6 +751,48 @@ it("given the plan is open, when the refresh interval elapses and focus returns,
   expect(scrollOf(), "a refresh leaves the member's own scroll position alone").toBe(340);
 });
 
+it("given the plan is open in a hidden tab, when refresh intervals elapse, then nothing is requested", async () => {
+  // given
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let visibility: DocumentVisibilityState = "visible";
+  vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
+  render(<WeekView today={clubInstant("12:00")} />);
+  await screen.findByTestId("week-grid");
+  await act(async () => {});
+  vi.mocked(api.allocations).mockClear();
+  vi.mocked(api.bookingEligibility).mockClear();
+  visibility = "hidden";
+  document.dispatchEvent(new Event("visibilitychange"));
+
+  // when
+  await vi.advanceTimersByTimeAsync(5 * 60_000);
+
+  // then
+  expect(api.allocations, "a hidden plan does not reload the day").not.toHaveBeenCalled();
+  expect(api.bookingEligibility, "a hidden plan does not reload eligibility").not.toHaveBeenCalled();
+});
+
+it("given the plan was hidden, when the tab becomes visible again, then the day and eligibility refresh at once", async () => {
+  // given
+  let visibility: DocumentVisibilityState = "visible";
+  vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
+  render(<WeekView today={clubInstant("12:00")} />);
+  await screen.findByTestId("week-grid");
+  await act(async () => {});
+  visibility = "hidden";
+  document.dispatchEvent(new Event("visibilitychange"));
+  vi.mocked(api.allocations).mockClear();
+  vi.mocked(api.bookingEligibility).mockClear();
+
+  // when
+  visibility = "visible";
+  document.dispatchEvent(new Event("visibilitychange"));
+
+  // then
+  await waitFor(() => expect(api.allocations).toHaveBeenCalledWith("2026-08-10"));
+  await waitFor(() => expect(api.bookingEligibility).toHaveBeenCalledTimes(1));
+});
+
 it("given a refresh failed, when a later refresh succeeds, then its failure notice is gone", async () => {
   // given
   render(<WeekView today={clubInstant("12:00")} />);
