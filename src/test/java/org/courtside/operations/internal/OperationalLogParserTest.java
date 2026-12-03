@@ -185,6 +185,48 @@ class OperationalLogParserTest {
                 .contains("[REDACTED]", "https://club.example/<redacted>");
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "debug, DEBUG",
+            "info, INFO",
+            "warn, WARN",
+            "error, ERROR",
+            "dpanic, ERROR",
+            "panic, ERROR",
+            "fatal, ERROR"
+    })
+    void givenAProxyJsonLine_whenParsing_thenCaddysOwnLevelDecides(String level, OperationalLogSeverity expected) {
+        // given
+        String priority = expected == OperationalLogSeverity.ERROR ? "<14>" : "<11>";
+        String line = "{\"level\":\"" + level + "\",\"ts\":1764777180.1,\"logger\":\"http.log\","
+                + "\"msg\":\"server running\",\"name\":\"srv0\"}\n";
+
+        // when
+        OperationalLogRecord record = parse(priority + "1 2026-09-19T14:00:00Z host courtside-proxy 1 - - " + line);
+
+        // then
+        assertThat(record.severity()).as("Caddy level %s, whatever stream it was written to", level)
+                .isEqualTo(expected);
+        assertThat(record.message()).isEqualTo(line);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "{\"ts\":1764777180.1,\"msg\":\"no level\"}",
+            "{\"level\":3,\"msg\":\"numeric level\"}",
+            "{\"level\":\"custom\",\"msg\":\"unknown level\"}",
+            "{\"level\":\"info\",\"msg\":\"cut off",
+            "[\"level\",\"info\"]"
+    })
+    void givenAProxyLineWithoutAReadableLevel_whenParsing_thenTheEnvelopeSeverityStandsAndTheLineIsKept(String line) {
+        // when
+        OperationalLogRecord record = parse("<11>1 2026-09-19T14:00:00Z host courtside-proxy 1 - - " + line);
+
+        // then
+        assertThat(record.severity()).isEqualTo(OperationalLogSeverity.ERROR);
+        assertThat(record.message()).as("an unreadable proxy line is still evidence").isEqualTo(line);
+    }
+
     @Test
     void givenAProxyLineWithTheOccupancyKey_whenParsing_thenTheKeyIsRedactedAndTheRestOfTheQueryKept() {
         // given

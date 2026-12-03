@@ -22,7 +22,7 @@ public enum OperationalLogSeverity {
             return fallback;
         }
         return switch (value.toUpperCase(java.util.Locale.ROOT)) {
-            case "ERROR", "FATAL" -> ERROR;
+            case "ERROR", "FATAL", "PANIC", "DPANIC" -> ERROR;
             case "WARN", "WARNING" -> WARN;
             case "INFO", "NOTICE" -> INFO;
             case "DEBUG", "TRACE" -> DEBUG;

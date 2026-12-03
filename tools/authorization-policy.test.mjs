@@ -555,6 +555,98 @@ interface MultilineGuard {
   ]);
 });
 
+test("given a brace inside a literal or comment, when discovering decisions, then a method body ends at its own closing brace", () => {
+  // given
+  const constructs = {
+    "a line comment": "// opens {",
+    "a block comment": "/* opens { */",
+    "a string": 'String open = "{";',
+    "an escaped quote in a string": 'String open = "\\"{\\"";',
+    "a character": "char open = '{';",
+    "a text block": 'String block = """\n            "{"\n            """;'
+  };
+
+  for (const [construct, statement] of Object.entries(constructs)) {
+    const sources = [{
+      path: "src/main/java/org/courtside/example/LiteralBraces.java",
+      source: `final class LiteralBraces {
+    void plain() {
+        ${statement}
+    }
+
+    boolean guarded(Role role) {
+        return role == Role.ADMIN;
+    }
+}`
+    }];
+
+    // when / then
+    assert.deepEqual(discoverAuthorizationMethods(sources), [
+      "src/main/java/org/courtside/example/LiteralBraces.java#guarded"
+    ], `a brace in ${construct} must not stretch plain over the guarded method`);
+  }
+});
+
+test("given a closing brace inside a literal or comment, when discovering decisions, then the body still reaches its guard", () => {
+  // given
+  const constructs = {
+    "a line comment": "// closes }",
+    "a block comment": "/* closes } */",
+    "a string": 'String close = "}";',
+    "a string ending in an escaped backslash": 'String path = "a\\\\"; String close = "}";',
+    "a character": "char close = '}';",
+    "a text block": 'String block = """\n            "}"\n            """;'
+  };
+
+  for (const [construct, statement] of Object.entries(constructs)) {
+    const sources = [{
+      path: "src/main/java/org/courtside/example/LiteralBraces.java",
+      source: `final class LiteralBraces {
+    boolean guarded(Role role) {
+        ${statement}
+        return role == Role.ADMIN;
+    }
+}`
+    }];
+
+    // when / then
+    assert.deepEqual(discoverAuthorizationMethods(sources), [
+      "src/main/java/org/courtside/example/LiteralBraces.java#guarded"
+    ], `a brace in ${construct} must not end guarded before its role check`);
+  }
+});
+
+test("given literals and comments in a method declaration, when discovering decisions, then each method keeps its own body and arity", () => {
+  // given
+  const sources = [{
+    path: "src/main/java/org/courtside/example/LiteralDeclarations.java",
+    source: `final class LiteralDeclarations {
+    String plain(@Named("(") String name) {
+        return name;
+    }
+
+    boolean commented(Role role) /* ; */ {
+        return role == Role.ADMIN;
+    }
+
+    boolean guarded(Role role) {
+        return role == Role.ADMIN;
+    }
+
+    boolean guarded(@Named(")") Role role, int level) {
+        return role == Role.ADMIN;
+    }
+}`
+  }];
+
+  // when / then
+  assert.deepEqual(discoverAuthorizationMethods(sources), [
+    "src/main/java/org/courtside/example/LiteralDeclarations.java#commented",
+    "src/main/java/org/courtside/example/LiteralDeclarations.java#guarded/1",
+    "src/main/java/org/courtside/example/LiteralDeclarations.java#guarded/2"
+  ], "a parenthesis or semicolon in a literal or comment must not move a declaration's bounds");
+});
+
 test("given an unknown security annotation appears, when discovering production decisions, then review fails closed", () => {
   // given
   const sources = [{

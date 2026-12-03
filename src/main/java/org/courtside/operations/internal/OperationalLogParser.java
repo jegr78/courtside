@@ -1,5 +1,6 @@
 package org.courtside.operations.internal;
 
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -71,6 +72,9 @@ final class OperationalLogParser {
         if (source == OperationalLogSource.DATABASE) {
             severity = databaseSeverity.of(rawMessage, envelopeSeverity);
         }
+        if (source == OperationalLogSource.PROXY && rawMessage.startsWith("{")) {
+            severity = proxySeverity(rawMessage, envelopeSeverity);
+        }
         if (source == OperationalLogSource.APPLICATION && JVM_OPTIONS_NOTICE.matcher(rawMessage).lookingAt()) {
             severity = OperationalLogSeverity.INFO;
         }
@@ -98,6 +102,15 @@ final class OperationalLogParser {
         String safeTraceId = traceId == null ? null : OperationalLogRedactor.safeTraceId(traceId);
         return Optional.of(new OperationalLogRecord(
                 UUID.randomUUID(), clock.instant(), source, severity, safeMessage, safeTraceId));
+    }
+
+    // Caddy writes its JSON log to stderr, so the envelope says error for every line.
+    private static OperationalLogSeverity proxySeverity(String line, OperationalLogSeverity envelopeSeverity) {
+        try {
+            return OperationalLogSeverity.fromText(textual(JSON.readTree(line).get("level")), envelopeSeverity);
+        } catch (JacksonException exception) {
+            return envelopeSeverity;
+        }
     }
 
     private static String textual(JsonNode node) {
