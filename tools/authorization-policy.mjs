@@ -253,6 +253,14 @@ function javaSkippedEnd(source, position) {
   return null;
 }
 
+function javaCodeIndexOf(source, characters, from) {
+  for (let index = from; index < source.length; index += 1) {
+    index = javaCodeAt(source, index);
+    if (characters.includes(source[index])) return index;
+  }
+  return -1;
+}
+
 function javaLiteralEnd(source, from, delimiter) {
   for (let index = from; index < source.length; index += 1) {
     if (source[index] === "\\") index += 1;
@@ -274,12 +282,8 @@ function javaMethodAt(source, match, name) {
       break;
     }
   }
-  const openingBrace = source.indexOf("{", closingParenthesis);
-  const semicolon = source.indexOf(";", closingParenthesis);
-  if (semicolon >= 0 && (openingBrace < 0 || semicolon < openingBrace)) {
-    throw new Error(`production symbol ${name} has no body`);
-  }
-  if (openingBrace < 0) throw new Error(`production symbol ${name} has no body`);
+  const openingBrace = closingParenthesis < 0 ? -1 : javaCodeIndexOf(source, "{;", closingParenthesis + 1);
+  if (openingBrace < 0 || source[openingBrace] === ";") throw new Error(`production symbol ${name} has no body`);
   let depth = 0;
   for (let index = openingBrace; index < source.length; index += 1) {
     index = javaCodeAt(source, index);
@@ -297,6 +301,9 @@ function javaMethodArity(source, match) {
   let commas = 0;
   let content = false;
   for (let index = opening + 1; index < source.length; index += 1) {
+    const code = javaCodeAt(source, index);
+    if (code !== index) content = true;
+    index = code;
     const character = source[index];
     if (character === "(") parentheses += 1;
     if (character === ")" && parentheses > 0) parentheses -= 1;
