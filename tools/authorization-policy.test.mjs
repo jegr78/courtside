@@ -555,6 +555,38 @@ interface MultilineGuard {
   ]);
 });
 
+test("given a brace inside a literal or comment, when discovering decisions, then a method body ends at its own closing brace", () => {
+  // given
+  const constructs = {
+    "a line comment": "// opens {",
+    "a block comment": "/* opens { */",
+    "a string": 'String open = "{";',
+    "an escaped quote in a string": 'String open = "\\"{\\"";',
+    "a character": "char open = '{';",
+    "a text block": 'String block = """\n            "{"\n            """;'
+  };
+
+  for (const [construct, statement] of Object.entries(constructs)) {
+    const sources = [{
+      path: "src/main/java/org/courtside/example/LiteralBraces.java",
+      source: `final class LiteralBraces {
+    void plain() {
+        ${statement}
+    }
+
+    boolean guarded(Role role) {
+        return role == Role.ADMIN;
+    }
+}`
+    }];
+
+    // when / then
+    assert.deepEqual(discoverAuthorizationMethods(sources), [
+      "src/main/java/org/courtside/example/LiteralBraces.java#guarded"
+    ], `a brace in ${construct} must not stretch plain over the guarded method`);
+  }
+});
+
 test("given an unknown security annotation appears, when discovering production decisions, then review fails closed", () => {
   // given
   const sources = [{

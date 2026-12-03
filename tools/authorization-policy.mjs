@@ -232,11 +232,41 @@ function javaMethodMatches(source, name) {
   }));
 }
 
+function javaCodeAt(source, index) {
+  let position = index;
+  for (;;) {
+    const end = javaSkippedEnd(source, position);
+    if (end === null) return position;
+    if (end < position) return source.length;
+    position = end + 1;
+  }
+}
+
+function javaSkippedEnd(source, position) {
+  if (source.startsWith("//", position)) return source.indexOf("\n", position);
+  if (source.startsWith("/*", position)) {
+    const close = source.indexOf("*/", position + 2);
+    return close < 0 ? -1 : close + 1;
+  }
+  if (source.startsWith('"""', position)) return javaLiteralEnd(source, position + 3, '"""');
+  if (source[position] === '"' || source[position] === "'") return javaLiteralEnd(source, position + 1, source[position]);
+  return null;
+}
+
+function javaLiteralEnd(source, from, delimiter) {
+  for (let index = from; index < source.length; index += 1) {
+    if (source[index] === "\\") index += 1;
+    else if (source.startsWith(delimiter, index)) return index + delimiter.length - 1;
+  }
+  return source.length;
+}
+
 function javaMethodAt(source, match, name) {
   const start = source.lastIndexOf("\n", match.index) + 1;
   let parameterDepth = 0;
   let closingParenthesis = -1;
   for (let index = source.indexOf("(", match.index); index < source.length; index += 1) {
+    index = javaCodeAt(source, index);
     if (source[index] === "(") parameterDepth += 1;
     if (source[index] === ")") parameterDepth -= 1;
     if (parameterDepth === 0) {
@@ -252,6 +282,7 @@ function javaMethodAt(source, match, name) {
   if (openingBrace < 0) throw new Error(`production symbol ${name} has no body`);
   let depth = 0;
   for (let index = openingBrace; index < source.length; index += 1) {
+    index = javaCodeAt(source, index);
     if (source[index] === "{") depth += 1;
     if (source[index] === "}") depth -= 1;
     if (depth === 0) return source.slice(start, index + 1).trim();
