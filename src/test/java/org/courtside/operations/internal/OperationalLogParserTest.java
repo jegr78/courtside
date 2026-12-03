@@ -199,7 +199,7 @@ class OperationalLogParserTest {
         // given
         String priority = expected == OperationalLogSeverity.ERROR ? "<14>" : "<11>";
         String line = "{\"level\":\"" + level + "\",\"ts\":1764777180.1,\"logger\":\"http.log\","
-                + "\"msg\":\"server running\",\"name\":\"srv0\"}";
+                + "\"msg\":\"server running\",\"name\":\"srv0\"}\n";
 
         // when
         OperationalLogRecord record = parse(priority + "1 2026-09-19T14:00:00Z host courtside-proxy 1 - - " + line);
