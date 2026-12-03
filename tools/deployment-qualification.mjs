@@ -25,7 +25,7 @@ function safeNamespace(namespace) {
   return namespace;
 }
 
-function executable(name) {
+export function executable(name) {
   const candidate = (process.env.PATH ?? "").split(delimiter).filter(isAbsolute)
     .map((directory) => join(directory, name))
     .find((path) => existsSync(path) && (lstatSync(path).mode & 0o111));

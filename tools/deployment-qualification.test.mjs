@@ -10,6 +10,7 @@ import {
   changedRecipes,
   collectRuntimeIdentity,
   createQualificationEvidence,
+  executable,
   inspectDeploymentArchive,
   qualificationPlan,
   renderDeploymentRecipes,
@@ -173,7 +174,7 @@ test("given an archive with a symlinked manifest, when qualification inspects it
     mkdirSync(root);
     symlinkSync("/etc/passwd", join(root, "manifest.json"));
     const archive = join(scratch, "hostile.zip");
-    const zipped = spawnSync("zip", ["-q", "-y", "-r", archive, "courtside-deployment-hostile"],
+    const zipped = spawnSync(executable("zip"), ["-q", "-y", "-r", archive, "courtside-deployment-hostile"],
       { cwd: scratch, encoding: "utf8" });
     assert.equal(zipped.status, 0, zipped.stderr);
 
