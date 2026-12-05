@@ -44,6 +44,14 @@ unit, exercise it with `restore-check` and remove the bootstrap values with
 ```sh
 /srv/courtside/current/courtside backup --retain 7
 /srv/courtside/current/courtside restore-check --recovery <recovery directory>
+/srv/courtside/current/courtside --directory /srv/courtside update --release v<version> --yes
+```
+
+`update --release` downloads the release archive with `gh`, checks its checksum and attestation and
+hands the update to the launcher from the new archive. The host needs a signed-in `gh` and `unzip`
+for it. If either is missing, verify and unpack the archive yourself and run its launcher:
+
+```sh
 candidate=/srv/courtside/candidate/courtside-deployment-<version>
 "$candidate/courtside" --directory /srv/courtside update --archive "$candidate" --yes
 ```
