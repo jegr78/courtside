@@ -664,10 +664,14 @@ input[type="time"] {
     gap: 0.25rem;
   }
 
+  .day-plan,
+  .plan-confirmation {
+    scroll-margin-top: var(--week-navigation-height, 7rem);
+  }
+
   .day-plan {
     max-height: none;
     overflow: visible;
-    scroll-margin-top: var(--week-navigation-height, 7rem);
   }
 
   .day-plan-table.day-plan-many-courts {
