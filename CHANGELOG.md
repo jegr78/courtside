@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0-rc.3](https://github.com/jegr78/courtside/compare/v0.6.0-rc.2...v0.6.0-rc.3) (2026-12-05)
+
+
+### Features
+
+* update an installation from a published release tag ([#2110](https://github.com/jegr78/courtside/issues/2110)) ([565ec62](https://github.com/jegr78/courtside/commit/565ec62da601e3d661ecfe3067f856952787b68a)), closes [#2107](https://github.com/jegr78/courtside/issues/2107)
+
+
+### Bug fixes
+
+* keep the selected day in view on the narrowest phones under reduced motion ([#2113](https://github.com/jegr78/courtside/issues/2113)) ([87442c7](https://github.com/jegr78/courtside/commit/87442c7fb77413857c73ab3b0ff87a1363d668fa)), closes [#2108](https://github.com/jegr78/courtside/issues/2108)
+* show the booking confirmation above the sticky day strip on phones ([#2114](https://github.com/jegr78/courtside/issues/2114)) ([09598b7](https://github.com/jegr78/courtside/commit/09598b7e05de54ee299b86e9732dde07b74ac8a3)), closes [#2109](https://github.com/jegr78/courtside/issues/2109)
+
 ## 0.6.0 (2026-11-30)
 
 ### Features
