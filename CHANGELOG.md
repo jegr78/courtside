@@ -4,11 +4,14 @@
 
 ### Features
 
+* update an installation from a published release tag ([#2110](https://github.com/jegr78/courtside/issues/2110)) ([565ec62](https://github.com/jegr78/courtside/commit/565ec62da601e3d661ecfe3067f856952787b68a)), closes [#2107](https://github.com/jegr78/courtside/issues/2107)
 * let a club pace outgoing mail to fit its relay's hourly limit ([#2093](https://github.com/jegr78/courtside/issues/2093)) ([b657a64](https://github.com/jegr78/courtside/commit/b657a6472aebab60e3332854d2d682c13f93b29c))
 * run the bundled database on PostgreSQL 19 ([#2076](https://github.com/jegr78/courtside/issues/2076)) ([4a551b1](https://github.com/jegr78/courtside/commit/4a551b15143d1a61537313722a14db28ad84d5d0))
 
 ### Bug fixes
 
+* keep the selected day in view on the narrowest phones under reduced motion ([#2113](https://github.com/jegr78/courtside/issues/2113)) ([87442c7](https://github.com/jegr78/courtside/commit/87442c7fb77413857c73ab3b0ff87a1363d668fa)), closes [#2108](https://github.com/jegr78/courtside/issues/2108)
+* show the booking confirmation above the sticky day strip on phones ([#2114](https://github.com/jegr78/courtside/issues/2114)) ([09598b7](https://github.com/jegr78/courtside/commit/09598b7e05de54ee299b86e9732dde07b74ac8a3)), closes [#2109](https://github.com/jegr78/courtside/issues/2109)
 * bump the deployment images, Playwright, frontend packages and CI actions ([#2104](https://github.com/jegr78/courtside/issues/2104)) ([0b5fde5](https://github.com/jegr78/courtside/commit/0b5fde558d3f2f41bd681975a03770de413945c8))
 * bump Vite 8.4.1 and @vitejs/plugin-react 6.3.1 ([#2106](https://github.com/jegr78/courtside/issues/2106)) ([6dccf32](https://github.com/jegr78/courtside/commit/6dccf32fe696b9b14f7e12e9fd3c543e52e0f628))
 * carry the cluster's roles over a PostgreSQL major update ([#2082](https://github.com/jegr78/courtside/issues/2082)) ([357f3f0](https://github.com/jegr78/courtside/commit/357f3f06e5427636d3e923e38a59d1c04a04b868))
