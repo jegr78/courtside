@@ -188,15 +188,12 @@ profile runner is diagnostic tooling, not an agent finalisation requirement. Loc
 comes from the focused checks for the change; CI enforces the selected complete job set.
 
 
-A release demands a nightly that verified it, rather than the absence of a complaint about one. The
-tag is refused unless a scheduled `build` run succeeded on its first attempt over a commit the
-tagged one builds on, and unless that run's retained verification record says the run was complete.
-Open nightly failure issues are refused as well, but only as a complement: a tracker that threw, a
-schedule GitHub disabled after sixty quiet days and a label somebody removed all look identical
-from the release job, and every one of them would leave the absence check green. The nightly build
-also answers to `workflow_dispatch`, so the checks and their verification record can be summoned for
-diagnosis rather than waited for. A summoned run cannot create or reopen a nightly issue and does
-not count as release evidence; only a scheduled first attempt enters that bookkeeping.
+A release relies on the nightly for one thing: the active assessment its security record binds,
+taken from the newest first-attempt nightly whose retained verification record says the build, the
+nightly image and the release gates all succeeded on an ancestor of the release commit. Open nightly
+failure issues do not hold a release; they are work on the board. The nightly build also answers to
+`workflow_dispatch`, so its checks and their verification record can be summoned rather than waited
+for. A summoned run cannot create or reopen a nightly issue.
 
 Every workflow that runs on a schedule feeds that tracker, not the nightly build alone. The tracker
 names them, but the set is not maintained by hand: a test reads every workflow file, collects the

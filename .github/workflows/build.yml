@@ -58,12 +58,12 @@ jobs:
           CLASSIFIER_EXIT=0
           LABELS="$LABELS_JSON"
           VERIFIED_BASE=()
-          # A scheduled or dispatched build is always full, so it verifies a release commit's parent.
-          if [[ "$EVENT_NAME" = push ]] && [[ "$(gh api \
-            "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$BASE_REF&branch=main&status=success&per_page=100" \
-            --jq '[.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch")] | length > 0' \
-            2>/dev/null)" = true ]]; then
-            VERIFIED_BASE=(--verified-base)
+          if [[ "$EVENT_NAME" = push ]]; then
+            if ! verified=$(node tools/release-candidate-selection.mjs --verified-base "$BASE_REF"); then
+              echo "::notice::the parent's full build could not be read, so this push plans by its whole diff"
+            elif [[ "$verified" = true ]]; then
+              VERIFIED_BASE=(--verified-base)
+            fi
           fi
           if [[ "$FORCE_FULL" = "true" ]]; then
             LABELS='["ci:full"]'
@@ -225,7 +225,7 @@ jobs:
 
   clock-shift:
     needs: test-profile-plan
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.test-profile-plan.outputs.clock_shift == 'true')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || ((github.event_name == 'pull_request' || github.event_name == 'push') && needs.test-profile-plan.outputs.clock_shift == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -1145,7 +1145,7 @@ jobs:
                 selected_variable="${job^^}_SELECTED"
                 result="${!result_variable}"
                 selected="${!selected_variable}"
-                if [[ "$EVENT_NAME" = push && ( "$job" = gates || "$job" = clock_shift ) ]]; then
+                if [[ "$EVENT_NAME" = push && "$job" = gates ]]; then
                   test "$result" = skipped
                 elif [[ "$selected" = true ]]; then
                   test "$result" = success

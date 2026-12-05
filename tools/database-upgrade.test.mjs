@@ -320,7 +320,7 @@ test("given a release candidate, when release qualification runs, then every sup
   assert.match(gatesWorkflow, /COURTSIDE_UPGRADE_CANDIDATE_IMAGE: \$\{\{ steps\.image\.outputs\.reference \}\}/);
   assert.match(gatesWorkflow, /COURTSIDE_UPGRADE_ORIGIN_IMAGE: \$\{\{ matrix\.origin\.image \}\}/);
   assert.match(candidateWorkflow, /Supported database upgrade origins/);
-  assert.match(candidateWorkflow, /\n  evidence:\n    needs: \[select, preconditions, release-build, image, archive, qualify, gates\]/,
+  assert.match(candidateWorkflow, /\n  evidence:\n    needs: \[select, release-build, image, archive, qualify, gates, security-record\]/,
     "no candidate evidence exists without the upgrade gate");
 });
 

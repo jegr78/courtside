@@ -34,7 +34,7 @@ test("given a candidate, when it qualifies, then the archive names the release i
   assert.match(source, /archive-ref: refs\/tags\/\$\{\{ needs\.select\.outputs\.tag \}\}/);
 });
 
-test("given a candidate, when evidence is recorded, then it waits for every gate and the preconditions", () => {
+test("given a candidate, when evidence is recorded, then it waits for every gate and the security record", () => {
   // when / then
   assert.deepEqual(jobs.evidence.needs, ["select", ...candidateJobs]);
   assert.equal(jobs.evidence.if, "${{ always() && needs.select.outputs.release == 'true' }}",
@@ -49,7 +49,7 @@ test("given a candidate, when it builds, then it neither stamps a version nor re
   assert.match(step("release-build", "Package the selected commit").run, /^\.\/mvnw -B package -DskipTests$/);
 });
 
-const controlJobs = ["preconditions", "evidence", "anchor"];
+const controlJobs = ["security-record", "evidence", "anchor"];
 
 test("given a job that judges the candidate, when it runs, then its tools come from the dispatched workflow's commit", () => {
   // when
@@ -127,27 +127,37 @@ test("given a dispatch, when the candidate selects, then the selection tool deci
   assert.equal(jobs.select.steps[0].with["fetch-depth"], 0, "ancestry checks need the whole history");
   assert.deepEqual(jobs.select.permissions, { actions: "read", contents: "read", issues: "read", "pull-requests": "read" },
     "the selection lists labelled release pull requests through the issues endpoint");
-  for (const job of ["preconditions", "release-build"]) {
+  for (const job of ["release-build"]) {
     assert.equal(jobs[job].if, "${{ !cancelled() && needs.select.outputs.release == 'true' && needs.anchor.result != 'failure' }}",
       `${job} runs without a selected candidate`);
   }
 });
 
-test("given a candidate, when its preconditions run, then a nightly verified an ancestor and no nightly failure is open", () => {
+test("given a release commit, when its candidate runs, then neither a nightly on that commit nor an open nightly issue holds it", () => {
+  // when / then
+  assert.equal(jobs.preconditions, undefined, "the push build of the parent already verified the code");
+  assert.doesNotMatch(source, /labels=nightly/, "a nightly failure is work for the board, not a release lock");
+  assert.equal(jobs.gates.with["active-security"], false, "the published digest is not actively assessed again");
+});
+
+test("given a candidate, when its security record is assembled, then it binds the newest nightly assessment of an ancestor", () => {
   // given
-  const gate = jobText("preconditions");
+  const record = jobs["security-record"];
+  const nightly = step("security-record", "nightly");
+  const assemble = step("security-record", "Assemble the release security record");
 
   // when / then
-  const nightly = jobs.preconditions.steps.find((step) => step.name === "Demand a nightly that verified this release");
-  assert.equal(nightly.run.trim(),
-    'node tools/nightly-release-evidence.mjs --find --branch "$BRANCH" --commit "$COMMIT"');
-  assert.deepEqual(nightly.env, { BRANCH: "${{ needs.select.outputs.branch }}", GH_TOKEN: "${{ github.token }}" },
-    "a patch reads the nightly evidence of its own release branch, main's releases still read main");
-  assert.equal(jobs.select.outputs.branch, "${{ steps.selection.outputs.branch }}");
-  assert.match(gate, /issues\?state=open&labels=nightly&per_page=100/);
-  assert.match(gate, /courtside-nightly-fingerprint/);
-  assert.match(gate, /select\(\.body \| contains\("- Workflow: `npm audit`"\) \| not\)/);
-  assert.deepEqual(jobs.preconditions.permissions, { actions: "read", contents: "read", issues: "read" });
+  assert.deepEqual(record.needs, ["select", "release-build", "image", "qualify"]);
+  assert.deepEqual(record.permissions, { actions: "read", contents: "read" });
+  assert.match(nightly.run, /node tools\/nightly-release-evidence\.mjs --find --branch "\$BRANCH" --commit "\$COMMIT"/);
+  assert.equal(record.steps.find((entry) => entry.with?.name === "release-active-security").with["run-id"],
+    "${{ steps.nightly.outputs.run-id }}", "the assessment comes from the nightly run that rehearsed the gates");
+  assert.match(assemble.run, /--subject "\$IMAGE_DIGEST"/);
+  assert.match(assemble.run, /--source-subject "\$COMMIT"/);
+  assert.match(assemble.run, /--assessment-source "\$ASSESSMENT_SOURCE"/);
+  assert.equal(assemble.env.ASSESSMENT_SOURCE, "${{ steps.nightly.outputs.commit }}");
+  assert.equal(record.steps.find((entry) => String(entry.uses).startsWith("actions/upload-artifact")).with.name,
+    "release-security-record-input", "the promotion reads the record under this name");
 });
 
 test("given a candidate build, when security and dependency policy run, then they bind the selected commit", () => {
@@ -240,7 +250,7 @@ test("given a candidate image, when it is qualified, then the same digest passes
   assert.equal(jobs.qualify.steps[0].with["fetch-depth"], 0);
 });
 
-test("given a qualified candidate, when the gates run, then they bind its exact digests, archive and origins", () => {
+test("given a qualified candidate, when the gates run, then they bind its exact digests, archive and origins without a second active assessment", () => {
   // given
   const call = jobs.gates;
 
@@ -259,7 +269,8 @@ test("given a qualified candidate, when the gates run, then they bind its exact 
     "qualification-artifact-prefix": "image-qualification-",
     "fixtures-artifact": "assessment-fixtures",
     "security-base-artifact": "release-security-base",
-    "upgrade-origins": "${{ needs.release-build.outputs.upgrade-origins }}"
+    "upgrade-origins": "${{ needs.release-build.outputs.upgrade-origins }}",
+    "active-security": false
   });
   assert.deepEqual(call.permissions, { actions: "read", contents: "read", packages: "read" });
   const download = gates["active-security"].steps.find((entry) =>
@@ -352,11 +363,11 @@ test("given a green candidate, when its evidence job runs, then the record it wr
     env: { ...process.env, COMMIT: commit, VERSION: "0.1.0", REHEARSAL: "true",
       IMAGE_DIGEST: `sha256:${"e".repeat(64)}`, BOOKING_SEED_DIGEST: `sha256:${"f".repeat(64)}`,
       BUILD_RUN_ID: "37211926309", BUILD_RUN_ATTEMPT: "2",
-      RESULTS: JSON.stringify({ ...needs, gates: { result: "failure" } }), GITHUB_REPOSITORY: "jegr78/courtside",
+      RESULTS: JSON.stringify({ ...needs, "security-record": { result: "failure" } }), GITHUB_REPOSITORY: "jegr78/courtside",
       GITHUB_RUN_ID: "7", GITHUB_RUN_ATTEMPT: "1", GITHUB_REF: "refs/heads/main",
       GITHUB_WORKFLOW_REF: "jegr78/courtside/.github/workflows/release-candidate.yml@refs/heads/main" },
     stdio: "pipe"
-  }), /gates is failure/, "a red gate leaves no passed record");
+  }), /security-record is failure/, "a missing security record leaves no passed record");
 });
 
 test("given a pending release candidate, when any other run queues, then nothing can cancel it", () => {
@@ -449,5 +460,18 @@ test("given a candidate image, when it is labelled, then it carries every label 
   });
   for (const push of ["push", "booking-seed-push"]) {
     assert.equal(step("image", push).with.labels, "${{ steps.labels.outputs.labels }}", `${push} uses the shared labels`);
+  }
+});
+
+test("given a rehearsal whose anchor job is skipped, when the candidate runs, then every later job decides on its direct needs", () => {
+  // given
+  const carriers = { image: "release-build", archive: "image", qualify: "archive", gates: "qualify",
+    "security-record": "qualify", lighthouse: "image" };
+
+  // when / then
+  for (const [name, carrier] of Object.entries(carriers)) {
+    assert.ok(jobs[name].needs.includes(carrier), `${name} needs ${carrier}`);
+    assert.equal(jobs[name].if, `\${{ !cancelled() && needs.${carrier}.result == 'success' }}`,
+      `${name} would inherit the skipped anchor through its ancestors and never run in a rehearsal`);
   }
 });

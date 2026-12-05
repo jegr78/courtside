@@ -82,14 +82,13 @@ test("given the release jobs that read a branch or a dispatch input, when their 
     // given
     const candidate = workflow("release-candidate.yml").jobs;
     const scripts = [
-      ...candidate.select.steps, ...candidate.preconditions.steps
+      ...candidate.select.steps, ...candidate["security-record"].steps
     ].filter((step) => step.run).map((step) => [step.name ?? step.id, step.run]);
 
     // when / then
     for (const [name, run] of scripts) {
       assert.doesNotMatch(run, /\$\{\{/, `${name} interpolates an expression into its shell instead of reading env`);
     }
-    assert.deepEqual(candidate.preconditions.permissions, { actions: "read", contents: "read", issues: "read" });
   });
 
 test("given a pull request into main or a release branch, when the release line workflow runs, then the base's tool judges it",
@@ -237,14 +236,13 @@ test("given a release pull request's body, when the release line runs, then the 
     "a commit override in the body is refused, because release-please would read it and git does not carry it");
 });
 
-test("given a patch candidate, when its preconditions run, then main's nightly failures do not hold it", () => {
+test("given a patch candidate, when its security record is assembled, then it reads the nightly of its own branch", () => {
   // given
-  const failures = workflow("release-candidate.yml").jobs.preconditions.steps
-    .find((step) => step.name === "Refuse unresolved nightly failures");
+  const nightly = workflow("release-candidate.yml").jobs["security-record"].steps.find((step) => step.id === "nightly");
 
   // when / then
-  assert.equal(failures.if, "needs.select.outputs.branch == 'main'",
-    "the tracker files scheduled failures of main; a patch is held by its own branch's complete evidence instead");
+  assert.equal(nightly.env.BRANCH, "${{ needs.select.outputs.branch }}",
+    "a patch binds the assessment its own release branch rehearsed, a main release the one main rehearsed");
 });
 
 test("given a build dispatched on a release branch, when the nightly image runs, then it plans no registry retention", () => {

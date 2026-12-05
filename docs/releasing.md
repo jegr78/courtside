@@ -21,9 +21,10 @@ open on `main` and grows with every merge; it shows the version it would cut and
 would write. Release Please initially writes a candidate delta, and the same workflow immediately
 folds it into the one changelog section named after the release line, such as `## 0.1.0`. A release
 pull request with a separate candidate section is incomplete and must not be merged. Merge the
-normalized pull request when a nightly has verified the commit it sits on, and the rest happens:
-the push build, which runs only docs and tooling when that nightly verified its parent, the
-candidate, about 45 minutes, and the promotion, a few minutes. After each push to `main` the
+normalized pull request once the push build of the commit it sits on is green, and the rest
+happens: the release merge's push build, which runs only docs and tooling because the push build of
+its parent ran every job, the candidate, about 35 minutes, and the promotion, a few minutes. After
+each push to `main` the
 release-please workflow brings the release pull request up to date, so the ruleset's
 current-branch requirement does not hold it back. Where `main` changed a workflow the token may not
 write, the run warns and the branch is updated by hand.
@@ -103,9 +104,10 @@ qualified. Closing the gap needs a second source run from the `v0.3.0` tag's `de
 A release confirms what the night before already proved; it does not discover it. A scheduled or
 dispatched `build` rebuilds the nightly image even when the revision already carries one, so the
 digest the rehearsal binds is qualified in the same run, and then calls `release-gates.yml` with it.
-That is the workflow the candidate's `gates` job calls, with the same jobs and commands:
+A pull request's `gates` job calls the same workflow, with the same jobs and commands:
 `archive-reproducibility`, `mail`, `active-security`, `security-record`, `restore`, `npm-audit` and
-`upgrade`. At night `upgrade` starts from the earliest retained dated nightly whose migrations the
+`upgrade`. A release candidate calls it as well, without `active-security`; its security record
+binds the active assessment of the newest such nightly on an ancestor of the release commit. At night `upgrade` starts from the earliest retained dated nightly whose migrations the
 candidate still carries unchanged, because Flyway refuses a database whose applied migration was
 corrected in place; a release passes the published versions it upgrades from instead. A change to
 `upgrade/verify.sql` disqualifies no nightly: each origin is measured with its own query, and a key
@@ -157,11 +159,10 @@ private root, verifies its identity and member paths before extraction and never
 changes the firewall or prunes Docker globally. It leaves the installation running for inspection;
 removal remains an explicit operator action through the installed lifecycle CLI.
 
-This does not replace the release gate. A release candidate builds its own digest from the release
-commit and runs the release-build policy, active assessment, restore check and the upgrade check
-from every origin it has against it; the release publishes that digest under versioned tags. The
-nightly image is an acceptance artifact for the current code. The candidate proves the release
-commit and its image itself.
+A release candidate builds its own digest from the release commit and runs the release-build
+policy, the restore check and the upgrade check from every origin it has against it; the release
+publishes that digest under versioned tags. The active assessment it relies on ran in the nightly
+and in the pull requests that changed an assessed surface.
 
 If the selected revision already labels the published `nightly` image, the workflow skips package,
 image and qualification work and runs retention only, unless its caller asks it to rebuild, as a
@@ -280,8 +281,8 @@ security in `docs/design.md`.
 ## What the release refuses before it builds anything
 
 Four checks stop a release before anything is built or promoted, and each fails the run rather than
-warning. The candidate's `preconditions` job demands the nightly and the closed nightly issues before
-it builds an image; the release's `candidate` job reads the tag before it promotes anything.
+warning. The candidate's `select` and `anchor` jobs decide before it builds an image; the release's
+`candidate` job reads the tag before it promotes anything.
 
 **The tag has to sit on the branch its version belongs to.** A candidate or a minor release is cut
 on `main`, a patch on `release/<major>.<minor>`. The candidate writes the tag at the commit it
@@ -297,20 +298,14 @@ the one value therefore covers all five. Without this a tag naming a candidate n
 `v0.1.0-rc.7` while the repository records `0.1.0-rc.2`, would publish under that name, because its
 release line exists and nothing else ever consults the repository's own record.
 
-**A nightly must already have rehearsed an ancestor of this commit.** The candidate looks for a
-scheduled or manually dispatched `build` run on the release's own branch, `main` or
-`release/<major>.<minor>`, that succeeded on its *first* attempt, whose
-head commit is an ancestor of the release commit, and whose `coupled-nightly-rehearsal-v2` evidence
-says the complete build, the nightly-image workflow and the release gates all succeeded
-(`releaseReadiness: complete`). Evidence written before the gates were rehearsed does not count, nor
-does a run that went green on its second attempt. Note what this does and does not establish: some
-ancestor passed every gate, not necessarily the release commit. What verifies the release commit is
-a green full `build` of its code, which ran the test suite and every browser group, and the
-candidate's own call of the same gates on its exact digests. That build is the release commit's own
-push build, or, when the release commit changes only release-please's files, the full build of its
-parent, whose code it carries unchanged. A release branch has no push builds, so a patch release
-commit is verified by the `build` dispatched on its release branch, as the patch section below
-describes.
+**A full build has to have verified the release's code.** `select` takes a green `build` that ran
+every job as the test evidence. That is the release commit's own push build, or, when the release
+commit changes only release-please's files, the first-attempt push, scheduled or dispatched build of
+its parent that planned every job, whose code it carries unchanged. The same rule lets the release
+merge's push build run only docs and tooling. Neither a nightly on that commit nor the state of the
+`nightly` issues holds a release: the nightly is the daily regression run of `main`, and its failures
+are work on the board. A release branch has no push builds, so a patch release commit is verified by
+the `build` dispatched on its release branch, as the patch section below describes.
 
 **A branch has to name the release commit.** GitHub refuses a token without the Workflows
 permission to create a tag at a commit that no ref names when `main` has changed a workflow since,
@@ -321,20 +316,13 @@ branch: on the push of the release commit, `release-please` creates the branch
 release, creates it then. A commit that heads no branch any more and has no anchor is refused before
 anything is built. The `tag` job removes the anchors once the tag exists.
 
-**No tracker-written `nightly` failure issue may be open.** The check counts open issues carrying
-the `nightly` label whose title starts with `[nightly] ` and whose body holds the tracker's
-fingerprint, the issues the scheduled-run tracker wrote. An issue a human opened about a failing
-night does not stop a release. Issues reporting `npm audit` are excluded by name, because those
-findings arrive from outside the repository and are tracked on their own.
-
-**The tracker never closes one of those issues itself.** Somebody closes it after recording its
+**The tracker never closes a `nightly` failure issue itself.** Somebody closes it after recording its
 cause, its answer and evidence for the affected check. A repository change carries its targeted
 test or runtime proof. A correction that only GitHub can exercise, such as job permissions, needs a
 real run of that check. An external outage may close once its logs establish that cause. A later,
 unrelated failure elsewhere in the workflow does not keep the incident open. If the same failure
 class returns, the tracker reopens the issue by itself, so closing on a diagnosis costs nothing and
-is the safety net that makes it safe. A release that seems blocked for no reason is usually waiting
-on exactly that.
+is the safety net that makes it safe.
 
 The issue text used to tell its reader to wait for seven consecutive scheduled first attempts, and
 the tracker commented once they had passed. That measured elapsed quiet time rather than whether
@@ -363,12 +351,12 @@ tag; `release.yml` answers the tag and publishes exactly what was qualified.
 |---|---|
 | `select` | The green push `build` that finished belongs to a release commit, whose test evidence is that build or, for a version-only commit, its parent's full build as `release-build` describes, or for a patch the build dispatched on its release branch, recorded as `patch-release`: the manifest changed, exactly one merged `autorelease: pending` pull request is titled for that version, the commit is on the branch the version belongs to, carries the tools the release workflows call, is no patch of a retired line and, for a patch, has every fix ported to `main`, and the version is not tagged yet |
 | `anchor` | A branch `release-anchor/v<version>/<sha>` names the release commit. Release Please writes it on the push of the release commit; a dispatched release writes it here, which succeeds only while the commit still heads its branch |
-| `preconditions` | A first-attempt build on the release's branch, its nightly-image workflow and its release-gate rehearsal completed for an ancestor of the release commit, and, for a release from `main`, no tracker-written nightly failure remains open |
-| `release-build` | Dependency-remediation deadlines hold, CodeQL analyses the sources, npm audit evidence is captured, the release-build security policy holds, and the release notes and upgrade origins are collected. The test suite and the complete browser matrix already ran in a green full `build`, which `select` requires. On `main`, a release commit that changes nothing but the files release-please writes counts the newest green scheduled or dispatched build of its parent, and its own push build then plans by its diff. Without such a build of the parent, its push build counts only when the plan it uploaded selected every job. Such a commit always needs its own green push build as well, which ran the changelog and version guards on its diff. A release branch has no push builds, so a patch release commit counts the full build dispatched on its release branch. Any other commit needs a dispatched build |
+| `release-build` | Dependency-remediation deadlines hold, CodeQL analyses the sources, npm audit evidence is captured, the release-build security policy holds, and the release notes and upgrade origins are collected. The test suite and the complete browser matrix already ran in a green full `build`, which `select` requires. On `main`, a release commit that changes nothing but the files release-please writes counts the newest green build of its parent that ran every job on its first attempt, scheduled, dispatched or pushed, and its own push build then plans by its diff. Without such a build of the parent, its push build counts only when the plan it uploaded selected every job. Such a commit always needs its own green push build as well, which ran the changelog and version guards on its diff. A release branch has no push builds, so a patch release commit counts the full build dispatched on its release branch. Any other commit needs a dispatched build |
 | `image` | One multi-architecture image and its booking-seed image, pushed as `release-candidate-<sha>-<run id>` |
 | `archive` | `tools/deployment-archive.mjs` packs the reference deployment for that digest into `courtside-deployment-<version>.zip`, under the identity `release.yml` will attest it with |
 | `qualify` | The exact deployment archive is checked against that digest and all four recipes, then the digest is brought up through the reference deployment on `amd64` and `arm64` and checked against the candidate-image policy |
-| `gates` | Calls `release-gates.yml` with the candidate digest, the same workflow the nightly rehearses. Its `mail` job exercises the archive's self-hosted-mail recipe against controlled DNS, TLS and SMTP peers. `active-security` runs the scanners of the `active` profile against the running candidate; the `destructive` profile does not run here. `restore` restores a backup taken from the candidate into it. `security-record` collects the build, image, qualify and active-security evidence into one file, without `upgrade` and `restore`. `archive-reproducibility` builds the archive again from the release commit and requires the same bytes. `npm-audit` holds the release npm policy. `upgrade` migrates a database from each resolved origin into the candidate; the first release has none |
+| `gates` | Calls `release-gates.yml` with the candidate digest, the same workflow the nightly rehearses. Its `mail` job exercises the archive's self-hosted-mail recipe against controlled DNS, TLS and SMTP peers. It runs without `active-security`. `restore` restores a backup taken from the candidate into it. `archive-reproducibility` builds the archive again from the release commit and requires the same bytes. `npm-audit` holds the release npm policy. `upgrade` migrates a database from each resolved origin into the candidate; the first release has none |
+| `security-record` | Finds the newest first-attempt nightly on the release's branch whose `coupled-nightly-rehearsal-v2` evidence reads `releaseReadiness: complete` for an ancestor of the release commit, meaning its build, nightly image and release gates all succeeded, and assembles the release security record from the candidate's build and image evidence and that nightly's active assessment. The record names the commit and digest the assessment ran on beside the published digest; `docs/security-risks.md` records why that is accepted |
 | `evidence` | The record `release-candidate-evidence-<sha>`: both digests, the archive checksum, the version, the run and the build `select` took as test evidence, written only when every job above succeeded |
 | `lighthouse` | Calls `lighthouse.yml` with the booking-seed digest: Lighthouse scores for the member pages and every administration route on mobile and desktop, as a job summary and report artifact. It feeds neither `evidence` nor `tag`, so a red run is visible and does not hold the release |
 | `tag` | Writes `v<version>` at the qualified commit through the release token, marks the release pull request `autorelease: tagged` and removes the version's anchors. An existing tag is accepted only where it already names the qualified commit, so a re-run completes and a tag never moves |
@@ -377,8 +365,8 @@ tag; `release.yml` answers the tag and publishes exactly what was qualified.
 | `plan-sync` | The release plan's status comment is synchronized with the release just published |
 
 `publish` retags the manifest that `qualify` proved, by the digest the evidence names. Nothing is
-built between qualification and publication, and no gate runs a second time, so the digest a club
-pulls is the digest that was brought up twice.
+built between qualification and publication, so the digest a club pulls is the digest that was
+brought up twice.
 
 The release page carries the OpenAPI document, the security record and the deployment archive with
 its checksum. `archive` builds those bytes once and `publish` attaches the artifact it downloads, so
@@ -408,6 +396,8 @@ unqualified, in a public registry. Nightly retention removes them after 14 days.
   candidate starts when that attempt turns green.
 - A failure outside the commit, such as a runner that died or a registry that timed out: choose
   Re-run failed jobs on the candidate run. `evidence` and `tag` run again once everything is green.
+- A red `security-record` that finds no nightly assessment younger than 48 hours: dispatch `build` on
+  the release's branch, wait for it to turn green on its first attempt, then re-run the failed jobs.
 - A red `lighthouse` job needs no re-run for the release. Its summary names the page that did not
   load; dispatch `lighthouse.yml` against the candidate's booking-seed image once that is fixed. A
   commit that predates the Lighthouse runner, such as one on a release branch cut before it, fails
@@ -476,12 +466,12 @@ The jobs, in order:
 | --- | --- |
 | `select` | The commit, its version and tag, and whether it qualifies at all |
 | `anchor` | For a release only: a branch names the commit, so the tag can be written after qualification |
-| `preconditions` | A nightly verified an ancestor, and no nightly failure issue is open |
 | `release-build` | The release-build security and dependency policy, release notes and upgrade origins, without running the test suite again |
 | `image` | The image and booking-seed image of that commit, pushed as `release-candidate-<sha>-<run id>` and `booking-seed-release-candidate-<sha>-<run id>` |
 | `archive` | The deployment archive for the `release.yml` identity at `refs/tags/v<version>` |
 | `qualify` | The reference deployment and image policy on `amd64` and `arm64` |
-| `gates` | Every release gate on those exact digests and that archive |
+| `gates` | Every release gate but the active assessment on those exact digests and that archive |
+| `security-record` | The release security record, binding the newest nightly's active assessment of an ancestor |
 | `evidence` | The record `release-candidate-evidence-<sha>`, written only when every job above succeeded |
 | `lighthouse` | Lighthouse scores of the booking-seed image, reported without a gate |
 | `tag` | For a release only: the tag at the qualified commit, which starts `release.yml`, then the anchors of that version are removed |
@@ -569,12 +559,11 @@ gh workflow run release-candidate.yml --ref main -f commit=<sha> -f rehearsal=fa
 ```
 
 `select` records the reason `patch-release`, takes that dispatched build as the commit's green
-build and the preconditions take it as its nightly. The candidate writes `v0.1.1` and `release.yml`
+build, and `security-record` binds the active assessment its release gates ran. The candidate writes `v0.1.1` and `release.yml`
 promotes it like any release.
 
-Two inputs still come from `main`. Nightly failure issues do not hold a patch: the tracker files
-scheduled failures of `main`, and the patch's own build has to deliver complete evidence instead.
-The previous dependency-remediation evidence still comes from candidate runs on `main`, which is
+One input still comes from `main`. The previous dependency-remediation evidence comes from
+candidate runs on `main`, which is
 where every candidate runs. Dependabot keeps one alert history for the repository, so its clocks
 are the same for both lines, and the current state comes from the patch commit's own summaries.
 
@@ -646,7 +635,7 @@ data and refuses the next release until the change is explained in the upgrade p
 ## Candidates
 
 A tag may carry a prerelease suffix, `v0.3.0-alpha.1`, `v0.3.0-rc.1`, and it travels the same
-pipeline as any other release: the same nightly verification, the same qualification, the same
+pipeline as any other release: the same verification, the same qualification, the same
 signature. A candidate exists so that a club can *run* it, and a candidate proved less than a
 release would be an image whose signature means less than the same signature on a release.
 

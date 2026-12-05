@@ -647,11 +647,10 @@ test("given a job that only needs the artefact, when it builds one, then the sui
     + "dropping either turns the step into an import error seconds in");
 });
 
-test("given a release candidate, when publishing it, then its exact digest passes the active gate first", () => {
+test("given a release candidate, when publishing it, then its record binds the nightly's active assessment of an ancestor", () => {
   // when / then
-  assert.match(candidate, /\n  gates:\n    needs: \[select, release-build, image, archive, qualify\]/);
-  assert.match(candidate, /image-digest: \$\{\{ needs\.image\.outputs\.digest \}\}/);
-  assert.match(candidate, /\n  evidence:\n    needs: \[[^\]]*\bgates\b[^\]]*\]/);
+  assert.match(candidate, /\n  evidence:\n    needs: \[[^\]]*\bsecurity-record\b[^\]]*\]/);
+  assert.match(candidate, /--assessment-source "\$ASSESSMENT_SOURCE"/);
   assert.match(release, /\n  publish:\n    needs: \[candidate\]/);
   assert.match(gates,
     /active-security:[\s\S]+?- id: image\n\s+uses: \.\/\.github\/actions\/gate-image\n[\s\S]+?digest: \$\{\{ inputs\.image-digest \}\}/);
@@ -663,6 +662,8 @@ test("given a release candidate, when publishing it, then its exact digest passe
   assert.match(gates, /--subject "\$\{IMAGE##\*@\}"/);
   assert.match(gates, /--assessment-gate build\/security-input\/active-security-summary\.json/);
   assert.match(gates, /security-record:\n    needs: active-security/);
+  assert.match(candidate, /upgrade-origins: \$\{\{ needs\.release-build\.outputs\.upgrade-origins \}\}\n      active-security: false/,
+    "the candidate keeps every other gate on its digest");
 });
 
 test("given the release-build policy, when a night rehearses it, then it runs the release's exact command", () => {

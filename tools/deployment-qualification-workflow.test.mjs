@@ -54,7 +54,7 @@ test("given the self-hosted mail recipe, when a release is cut, then its control
   assert.match(gates, /node tools\/courtside\.mail-smoke\.mjs/);
   assert.match(candidate, /\n  gates:\n    needs: \[select, release-build, image, archive, qualify\]/);
   assert.match(candidate, /archive-artifact: deployment-archive/);
-  assert.match(candidate, /\n  evidence:\n    needs: \[select, preconditions, release-build, image, archive, qualify, gates\]/);
+  assert.match(candidate, /\n  evidence:\n    needs: \[select, release-build, image, archive, qualify, gates, security-record\]/);
 });
 
 test("given main or nightly qualification, when the image is exercised, then a candidate archive is inspected on both architectures", () => {

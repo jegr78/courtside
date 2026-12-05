@@ -63,7 +63,7 @@ test("given a release candidate, when release qualification runs, then restore b
   assert.match(gates, /!build\/database-restore\/\*\*\/\*\.sql/);
   assert.match(candidate, /\n  gates:\n[\s\S]+?uses: \.\/\.github\/workflows\/release-gates\.yml/);
   assert.match(candidate, /image-digest: \$\{\{ needs\.image\.outputs\.digest \}\}/);
-  assert.match(candidate, /\n  evidence:\n    needs: \[select, preconditions, release-build, image, archive, qualify, gates\]/,
+  assert.match(candidate, /\n  evidence:\n    needs: \[select, release-build, image, archive, qualify, gates, security-record\]/,
     "no candidate evidence exists without the restore gate");
   assert.match(release, /\n  publish:\n    needs: \[candidate\]/);
 });

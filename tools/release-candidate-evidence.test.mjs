@@ -18,7 +18,7 @@ const commit = "a".repeat(40);
 const imageDigest = `sha256:${"1".repeat(64)}`;
 const bookingSeedDigest = `sha256:${"2".repeat(64)}`;
 const archiveSha256 = "3".repeat(64);
-const jobs = ["preconditions", "release-build", "image", "archive", "qualify", "gates"];
+const jobs = ["release-build", "image", "archive", "qualify", "gates", "security-record"];
 
 function results(overrides = {}) {
   return Object.fromEntries(["select", ...jobs].map((job) => [job, { result: overrides[job] ?? "success", outputs: {} }]));
@@ -57,7 +57,7 @@ test("given a job that did not succeed, when evidence is written, then no passed
         `a candidate whose ${job} job is ${outcome} must not record a pass`);
     }
   }
-  assert.throws(() => record({ results: { ...results(), gates: undefined } }), /gates is missing/);
+  assert.throws(() => record({ results: { ...results(), "security-record": undefined } }), /security-record is missing/);
 });
 
 test("given evidence for another commit or version, when it is verified, then it is refused", () => {
@@ -128,7 +128,7 @@ function api({ runs: runSpecs }) {
   const runs = Object.fromEntries(runSpecs.map(({ id, path = ".github/workflows/release-candidate.yml",
     event = "workflow_dispatch", branch = "main" }) => [id, { id, path, event, head_branch: branch }]));
   const runJobs = Object.fromEntries(runSpecs.map(({ id, evidence = "success" }) =>
-    [id, evidence === null ? [{ name: "gates", conclusion: "success" }] : [{ name: "evidence", conclusion: evidence }]]));
+    [id, evidence === null ? [{ name: "security-record", conclusion: "success" }] : [{ name: "evidence", conclusion: evidence }]]));
   const records = Object.fromEntries(runSpecs.map(({ id, rehearsal = false }) => [id, { rehearsal }]));
   return { artifacts: [{ artifacts }], runs, jobs: runJobs, records };
 }

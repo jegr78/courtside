@@ -93,10 +93,8 @@ test("given a second job added to the tracker, when a fork run completes, then i
   }
 });
 
-test("given an unresolved nightly failure, when a release starts, then publication fails before building", () => {
-  assert.match(release, /issues: read/);
-  assert.match(release, /Refuse unresolved nightly failures/);
-  assert.match(release, /courtside-nightly-fingerprint/);
+test("given an unresolved nightly failure, when a release starts, then the failure does not hold it", () => {
+  assert.doesNotMatch(release, /labels=nightly/, "a nightly failure is work on the board, not a release lock");
 });
 
 test("given two watched workflows completing together, when issues are updated, then neither displaces the other", () => {
@@ -112,14 +110,13 @@ test("given issue writes, when permissions are declared, then only required read
   assert.doesNotMatch(workflow, /pull-requests: write|security-events: write/);
 });
 
-test("given the one label four places share, when any of them names it, then all four name the same one", () => {
+test("given the one label the tracker and its workflow share, when either names it, then both name the same one", () => {
   // given
   const declared = trackerSource.match(/export const trackerLabel = "([a-z-]+)";/)?.[1];
 
   // when / then
   assert.ok(declared !== undefined);
   assert.match(trackerSource, new RegExp(`labels=\\$\\{trackerLabel\\}`));
-  assert.match(release, new RegExp(`issues\\?state=open&labels=${declared}&per_page=100`));
   assert.match(workflow, new RegExp(`gh label create ${declared} --force`));
 });
 

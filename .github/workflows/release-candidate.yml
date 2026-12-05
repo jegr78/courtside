@@ -77,42 +77,6 @@ jobs:
           BRANCH: ${{ needs.select.outputs.branch }}
         run: node tools/release-anchor.mjs ensure --version "$VERSION" --commit "$COMMIT" --branch "$BRANCH"
 
-  preconditions:
-    needs: [select, anchor]
-    if: ${{ !cancelled() && needs.select.outputs.release == 'true' && needs.anchor.result != 'failure' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      actions: read
-      contents: read
-      issues: read
-    env:
-      COMMIT: ${{ needs.select.outputs.commit }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ github.workflow_sha }}
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Demand a nightly that verified this release
-        env:
-          BRANCH: ${{ needs.select.outputs.branch }}
-          GH_TOKEN: ${{ github.token }}
-        run: node tools/nightly-release-evidence.mjs --find --branch "$BRANCH" --commit "$COMMIT"
-
-      - name: Refuse unresolved nightly failures
-        if: needs.select.outputs.branch == 'main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          count=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues?state=open&labels=nightly&per_page=100" \
-            --slurp | jq '[map(.[])[] | select(.pull_request == null) |
-              select(.title | startswith("[nightly] ")) |
-              select(.body | contains("courtside-nightly-fingerprint")) |
-              select(.body | contains("- Workflow: `npm audit`") | not)] | length')
-          test "$count" = 0 || { echo "::error::$count nightly failure issue(s) remain open"; exit 1; }
-
   release-build:
     needs: [select, anchor]
     if: ${{ !cancelled() && needs.select.outputs.release == 'true' && needs.anchor.result != 'failure' }}
@@ -392,6 +356,7 @@ jobs:
 
   image:
     needs: [select, release-build]
+    if: ${{ !cancelled() && needs.release-build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -467,6 +432,7 @@ jobs:
 
   archive:
     needs: [select, image]
+    if: ${{ !cancelled() && needs.image.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -502,6 +468,7 @@ jobs:
 
   qualify:
     needs: [select, archive, image]
+    if: ${{ !cancelled() && needs.archive.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
@@ -651,6 +618,7 @@ jobs:
 
   gates:
     needs: [select, release-build, image, archive, qualify]
+    if: ${{ !cancelled() && needs.qualify.result == 'success' }}
     permissions:
       actions: read
       contents: read
@@ -669,9 +637,81 @@ jobs:
       fixtures-artifact: assessment-fixtures
       security-base-artifact: release-security-base
       upgrade-origins: ${{ needs.release-build.outputs.upgrade-origins }}
+      active-security: false
+
+
+  security-record:
+    needs: [select, release-build, image, qualify]
+    if: ${{ !cancelled() && needs.qualify.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    env:
+      COMMIT: ${{ needs.select.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/tool-dependencies
+
+      - id: nightly
+        name: Find the newest nightly that assessed an ancestor of this release
+        env:
+          BRANCH: ${{ needs.select.outputs.branch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          found=$(node tools/nightly-release-evidence.mjs --find --branch "$BRANCH" --commit "$COMMIT")
+          echo "run-id=$(jq -r .runId <<< "$found")" >> "$GITHUB_OUTPUT"
+          echo "commit=$(jq -r .commit <<< "$found")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-security-base
+          path: build/security-input
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: image-qualification-*
+          path: build/security-input
+          merge-multiple: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-active-security
+          path: build/security-input
+          run-id: ${{ steps.nightly.outputs.run-id }}
+          github-token: ${{ github.token }}
+
+      - name: Assemble the release security record
+        env:
+          IMAGE_DIGEST: ${{ needs.image.outputs.digest }}
+          ASSESSMENT_SOURCE: ${{ steps.nightly.outputs.commit }}
+        run: >
+          node tools/security-findings.mjs
+          --summary build/security-input/release-build.json
+          --summary build/security-input/security-summary-amd64.json
+          --summary build/security-input/security-summary-arm64.json
+          --assessment-gate build/security-input/active-security-summary.json
+          --scope release
+          --subject "$IMAGE_DIGEST"
+          --source-subject "$COMMIT"
+          --assessment-source "$ASSESSMENT_SOURCE"
+          --output build/security-record.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-security-record-input
+          path: build/security-record.json
+          retention-days: 14
+          if-no-files-found: error
 
   lighthouse:
     needs: [select, image]
+    if: ${{ !cancelled() && needs.image.result == 'success' }}
     permissions:
       contents: read
       packages: read
@@ -681,7 +721,7 @@ jobs:
       source-commit: ${{ needs.select.outputs.commit }}
 
   evidence:
-    needs: [select, preconditions, release-build, image, archive, qualify, gates]
+    needs: [select, release-build, image, archive, qualify, gates, security-record]
     if: ${{ always() && needs.select.outputs.release == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

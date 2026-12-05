@@ -411,14 +411,16 @@ test("given a pull request that does not select the gates, when the aggregate de
   assert.notEqual(aggregate("pull_request", { CLOCK_SHIFT_RESULT: "success" }, unselected), 0, "an unselected clock shift");
 });
 
-test("given the push and nightly paths, when the aggregate decides, then the gates stay skipped and the clock shift follows the event", () => {
+test("given the push and nightly paths, when the aggregate decides, then the gates stay skipped and the clock shift follows the plan or the event", () => {
   // given
   const skippedGates = { GATES_RESULT: "skipped", GATES_IMAGE_RESULT: "skipped" };
 
   // when / then
-  assert.equal(aggregate("push", { ...skippedGates, CLOCK_SHIFT_RESULT: "skipped" }), 0);
-  assert.notEqual(aggregate("push", { ...skippedGates, CLOCK_SHIFT_RESULT: "success" }), 0, "a push runs no clock shift");
-  assert.notEqual(aggregate("push", { ...skippedGates, CLOCK_SHIFT_RESULT: "skipped", GATES_IMAGE_RESULT: "success" }), 0,
+  assert.equal(aggregate("push", skippedGates), 0, "a full push runs the shifted clock its plan selects");
+  assert.notEqual(aggregate("push", { ...skippedGates, CLOCK_SHIFT_RESULT: "skipped" }), 0,
+    "a full push that skipped the shifted clock cannot verify a release commit's parent");
+  assert.equal(aggregate("push", { ...skippedGates, CLOCK_SHIFT_RESULT: "skipped" }, { clock_shift: false }), 0);
+  assert.notEqual(aggregate("push", { ...skippedGates, GATES_IMAGE_RESULT: "success" }), 0,
     "a push builds no pull-request gate image");
   assert.equal(aggregate("schedule", skippedGates), 0);
   assert.notEqual(aggregate("schedule", { ...skippedGates, CLOCK_SHIFT_RESULT: "failure" }), 0,
@@ -431,7 +433,8 @@ test("given the push and nightly paths, when the aggregate decides, then the gat
 test("given a push build planned by its diff, when the aggregate decides, then the plan's selection binds it", () => {
   // given
   const pushOnly = { GATES_RESULT: "skipped", GATES_IMAGE_RESULT: "skipped", CLOCK_SHIFT_RESULT: "skipped" };
-  const docsOnly = Object.fromEntries(qualityJobs.map((job) => [job, job === "docs" || job === "tooling"]));
+  const docsOnly = { ...Object.fromEntries(qualityJobs.map((job) => [job, job === "docs" || job === "tooling"])),
+    clock_shift: false };
 
   // when / then
   assert.equal(aggregate("push", pushOnly, docsOnly), 0, "unselected jobs stay out of a documentation merge");

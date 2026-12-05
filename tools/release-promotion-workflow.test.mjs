@@ -197,7 +197,7 @@ test("given a release candidate, when it starts, then its anchor is ensured befo
   assert.equal(ensure.env.GH_TOKEN, "${{ secrets.RELEASE_PLEASE_TOKEN }}");
   assert.match(ensure.run, /node tools\/release-anchor\.mjs ensure --version "\$VERSION" --commit "\$COMMIT" --branch "\$BRANCH"/);
   assert.doesNotMatch(stepsText(anchor), /tool-dependencies|npm ci/, "no installed package runs beside the release token");
-  for (const name of ["preconditions", "release-build"]) {
+  for (const name of ["release-build"]) {
     assert.ok(candidate.jobs[name].needs.includes("anchor"), `${name} waits for the anchor`);
     assert.match(candidate.jobs[name].if, /needs\.anchor\.result != 'failure'/,
       `${name} does not spend a qualification on a commit that cannot be tagged`);

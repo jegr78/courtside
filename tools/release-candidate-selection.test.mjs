@@ -321,7 +321,7 @@ test("given a version-only release commit without a parent build, when its push 
 test("given a version-only release commit whose push build planned part of the jobs and whose parent build vanished, when the candidate selects, then the run fails", () => {
   // when / then
   assert.throws(() => selectReleaseCandidate(workflowRun({ versionOnly: true, parentBuild: null, pushPlanFull: false })),
-    /no full build verifies b{40}: its parent has no green scheduled or dispatched build on main/);
+    /no full build verifies b{40}: its parent has no green full build on main/);
 });
 
 test("given a dispatched re-run of a version-only release commit, when its parent has a full build and its push build is green, then the parent build is the evidence", () => {
@@ -383,6 +383,21 @@ test("given build runs of a release commit's parent, when its full build is read
     assert.equal(greenFullBuild([{ workflow_runs: [{ ...scheduled, ...other }] }], "jegr78/courtside"), null,
       `${JSON.stringify(other)} is no full build of the parent on main`);
   }
+});
+
+test("given a parent's green push build, when its full build is read, then it counts only on its first attempt with a full plan", () => {
+  // given
+  const push = { id: 47510684228, run_attempt: 1, event: "push", head_branch: "main", conclusion: "success",
+    head_repository: { full_name: "jegr78/courtside" } };
+  const full = (runId) => runId === push.id;
+
+  // when / then
+  assert.deepEqual(greenFullBuild([{ workflow_runs: [push] }], "jegr78/courtside", "main", full),
+    { runId: 47510684228, runAttempt: 1 }, "a full first-attempt push build verifies the parent");
+  assert.equal(greenFullBuild([{ workflow_runs: [push] }], "jegr78/courtside", "main", () => false), null,
+    "a push build that planned part of the jobs does not");
+  assert.equal(greenFullBuild([{ workflow_runs: [{ ...push, run_attempt: 2 }] }], "jegr78/courtside", "main", full), null,
+    "a push build that turned green on a rerun does not");
 });
 
 test("given a push build that turned green on its second attempt, when a candidate is selected, then that attempt is recorded",
