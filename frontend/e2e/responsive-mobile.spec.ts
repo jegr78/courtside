@@ -2113,3 +2113,31 @@ for (const language of ["de", "en"]) {
     expect(smallText, "a member reads the phone plan without zooming").toEqual([]);
   });
 }
+
+for (const [weekday, name] of [[3, "a Wednesday"], [5, "a Friday"], [6, "a Saturday"]] as const) {
+  test(`given a phone 320 px wide that prefers reduced motion, when the plan opens on ${name}, then the strip shows that day`, async ({ page }) => {
+    // given
+    const today = new Date();
+    today.setUTCDate(today.getUTCDate() + 7 + ((weekday - today.getUTCDay() + 7) % 7));
+    today.setUTCHours(10, 0, 0, 0);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.clock.install({ time: today });
+
+    // when
+    await page.goto("/");
+
+    // then
+    const dayList = page.getByTestId("mobile-week-days");
+    const selected = dayList.locator('[data-testid^="day-selector-"][aria-pressed="true"]');
+    await expect(selected).toHaveAttribute("data-testid", `day-selector-${today.toISOString().slice(0, 10)}`);
+    await expect.poll(() => dayList.evaluate((list) => {
+      const bounds = list.getBoundingClientRect();
+      return [...list.children].filter((item) => {
+        const box = item.getBoundingClientRect();
+        return box.right > bounds.left + 1 && box.left < bounds.right - 1;
+      }).map((item) => item.getAttribute("data-testid"));
+    }), { message: "the strip rests on the selected day, not the one the snap left it on" })
+      .toContain(`day-selector-${today.toISOString().slice(0, 10)}`);
+  });
+}
