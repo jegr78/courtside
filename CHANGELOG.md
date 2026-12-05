@@ -1,12 +1,11 @@
 # Changelog
 
-## [0.6.0-rc.2](https://github.com/jegr78/courtside/compare/v0.6.0-rc.1...v0.6.0-rc.2) (2026-12-05)
-
+## 0.6.0 (2026-11-30)
 
 ### Features
 
 * let a club pace outgoing mail to fit its relay's hourly limit ([#2093](https://github.com/jegr78/courtside/issues/2093)) ([b657a64](https://github.com/jegr78/courtside/commit/b657a6472aebab60e3332854d2d682c13f93b29c))
-
+* run the bundled database on PostgreSQL 19 ([#2076](https://github.com/jegr78/courtside/issues/2076)) ([4a551b1](https://github.com/jegr78/courtside/commit/4a551b15143d1a61537313722a14db28ad84d5d0))
 
 ### Bug fixes
 
@@ -19,15 +18,6 @@
 * record why a password reset code was refused ([#2086](https://github.com/jegr78/courtside/issues/2086)) ([7b5f8d4](https://github.com/jegr78/courtside/commit/7b5f8d4e23ce218e079c1a0e0097d0b3171862d0))
 * stop the week view polling while its tab is hidden ([#2091](https://github.com/jegr78/courtside/issues/2091)) ([bed3877](https://github.com/jegr78/courtside/commit/bed387722ee31d3121f363275aecef44826691da)), closes [#2090](https://github.com/jegr78/courtside/issues/2090)
 * update vulnerable npm packages and read npm's effect-only audit entries ([#2089](https://github.com/jegr78/courtside/issues/2089)) ([5cf877c](https://github.com/jegr78/courtside/commit/5cf877ceda3913b063a7da3d48f63fb759c6d26b))
-
-## 0.6.0 (2026-11-30)
-
-### Features
-
-* run the bundled database on PostgreSQL 19 ([#2076](https://github.com/jegr78/courtside/issues/2076)) ([4a551b1](https://github.com/jegr78/courtside/commit/4a551b15143d1a61537313722a14db28ad84d5d0))
-
-### Bug fixes
-
 * bump Spring Boot 4.2, the deployment images, frontend packages and CI actions ([#2069](https://github.com/jegr78/courtside/issues/2069)) ([bb35c3d](https://github.com/jegr78/courtside/commit/bb35c3dce18112cabbb72134ae62e75efb7a7324))
 * bump Stalwart 1.2.1 and Schemathesis 4.34.3 ([#2078](https://github.com/jegr78/courtside/issues/2078)) ([23bc7e1](https://github.com/jegr78/courtside/commit/23bc7e198f44512ee2599045eb5778c9677b61c4))
 * bump the frontend minor and patch group ([#2073](https://github.com/jegr78/courtside/issues/2073)) ([918a891](https://github.com/jegr78/courtside/commit/918a891bd65251f352b2e8e753b523dd4aac9461))
