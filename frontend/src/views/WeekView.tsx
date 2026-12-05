@@ -116,6 +116,7 @@ export function WeekView({ today, clock = systemClock, canBook = true,
   const sectionRef = useRef<HTMLElement>(null);
   const dayNavigationRef = useRef<HTMLElement>(null);
   const dayListRef = useRef<HTMLDivElement>(null);
+  const confirmationRef = useRef<HTMLDivElement>(null);
   const eligibilityRequest = useRef(0);
   const dependantsRequest = useRef(0);
   const shownDate = useRef<string>(undefined);
@@ -424,6 +425,10 @@ export function WeekView({ today, clock = systemClock, canBook = true,
   }, [selectedDate, isToday]);
 
   useEffect(() => {
+    if (success) confirmationRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [success]);
+
+  useEffect(() => {
     const navigation = dayNavigationRef.current;
     const section = sectionRef.current;
     if (!navigation || !section || typeof ResizeObserver === "undefined") return;
@@ -509,7 +514,9 @@ export function WeekView({ today, clock = systemClock, canBook = true,
     {offline && <Alert tone="warning" testId="court-plan-offline">{t("week.offline")}</Alert>}
     {!offline && loadError && <LoadFailure message={loadError} retry={retryLoad} />}
     {!offline && error && <Alert>{error}</Alert>}
-    {success && <SuccessFeedback>{success}</SuccessFeedback>}
+    {success && <div ref={confirmationRef} className="plan-confirmation">
+      <SuccessFeedback testId="plan-confirmation">{success}</SuccessFeedback>
+    </div>}
     {eligibilityError && <Alert testId="booking-eligibility-error">{eligibilityError}</Alert>}
     {eligibility && eligibility.violations.length > 0 && <Alert testId="booking-eligibility">
       <ul>

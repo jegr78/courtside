@@ -2141,3 +2141,35 @@ for (const [weekday, name] of [[3, "a Wednesday"], [5, "a Friday"], [6, "a Satur
       .toContain(`day-selector-${today.toISOString().slice(0, 10)}`);
   });
 }
+
+test("given a phone on another day of the week, when the member books a court, then the confirmation is in view", async ({ page }) => {
+  // given
+  await signIn(page, "doe.jane");
+  const navigation = page.getByTestId("mobile-week-navigation");
+  const days = navigation.locator('[data-testid^="day-selector-"]');
+  await expect(navigation.locator('[data-testid^="day-selector-"][aria-pressed="true"]')).toHaveCount(1);
+  const today = await days.evaluateAll((items) => items.findIndex((item) => item.getAttribute("aria-pressed") === "true"));
+  if (today === 6) await navigation.getByTestId("mobile-week-next").click();
+  const tomorrow = days.nth((today + 1) % 7);
+  await tomorrow.click();
+  await expect(tomorrow).toHaveAttribute("aria-pressed", "true");
+  const slot = page.locator('[data-testid="free-slot"][data-state="free"]').first();
+
+  // when
+  await slot.click();
+  await page.getByTestId("member-search").fill("Mary");
+  await page.getByTestId("member-match").click();
+  await page.getByTestId("booking-submit").click();
+  await expect(page.getByTestId("booking-dialog")).toBeHidden();
+
+  // then
+  const confirmation = page.getByTestId("plan-confirmation");
+  await expect(confirmation).toBeVisible();
+  await expect(confirmation, "the confirmation is not hidden above the sticky day strip").toBeInViewport({ ratio: 1 });
+  const covered = await confirmation.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const strip = document.querySelector('[data-testid="mobile-week-navigation"]')!.getBoundingClientRect();
+    return box.top < strip.bottom && box.bottom > strip.top;
+  });
+  expect(covered, "the sticky day strip does not cover the confirmation").toBe(false);
+});
