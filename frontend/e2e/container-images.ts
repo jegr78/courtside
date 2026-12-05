@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const frontend = (): string => fileURLToPath(new URL("..", import.meta.url));
 
 export const PINNED_BROWSER_IMAGE =
-  "mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579";
+  "mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5";
 
 // Qualifying against something a club does not run proves nothing about what it does, so every
 // reference here is read from the deployment rather than repeated beside it.

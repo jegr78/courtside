@@ -20,7 +20,7 @@
           "routeTemplate": { "type": "string", "minLength": 1 },
           "riskCode": { "type": "integer", "minimum": 0, "maximum": 3 },
           "confidence": { "type": "integer", "minimum": 0, "maximum": 4 },
-          "scannerVersion": { "const": "2.17.0" },
+          "scannerVersion": { "const": "2.17.1" },
           "observed": { "type": "object", "required": ["kind"], "properties": { "kind": { "type": "string" } } },
           "state": { "enum": ["false-positive", "duplicate", "accepted-risk"] },
           "acceptanceId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{5,63}$" },
