@@ -155,7 +155,7 @@ test("given passing layer observations, when building passive evidence, then onl
   // when
   const evidence = buildPassiveDeploymentEvidence({
     targetFingerprint: digest, imageDigest: digest, observations,
-    zapReport: { version: "2.17.0", site: [{ alerts: [] }] }, requestCount: 24
+    zapReport: { version: zapVersion, site: [{ alerts: [] }] }, requestCount: 24
   });
 
   // then
@@ -171,7 +171,7 @@ test("given a failed required observation, when building passive evidence, then 
     targetFingerprint: digest, imageDigest: digest,
     observations: passingObservations().map((observation) => observation.id === "body-limit"
       ? { ...observation, passed: false, observation: "proxy-body-limit-not-proven" } : observation),
-    zapReport: { version: "2.17.0", site: [{ alerts: [] }] }, requestCount: 1
+    zapReport: { version: zapVersion, site: [{ alerts: [] }] }, requestCount: 1
   });
 
   // then
@@ -569,7 +569,7 @@ test("given retained evidence naming a fallback directive, when it is validated,
     // given
     const evidence = buildPassiveDeploymentEvidence({ targetFingerprint: digest, imageDigest: digest,
       observations: passingObservations(), requestCount: 1,
-      zapReport: { version: "2.17.0", site: [{ alerts: [{ pluginid: "10055", riskcode: "2", confidence: "3",
+      zapReport: { version: zapVersion, site: [{ alerts: [{ pluginid: "10055", riskcode: "2", confidence: "3",
         instances: [{ uri: `${passiveScannerOrigin}/`, method: "GET", param: "Content-Security-Policy",
           evidence: "base-uri 'none'; frame-ancestors 'none'",
           otherinfo: "The directive(s): form-action is/are among the directives that do not fallback to default-src." }] }] }] }
@@ -587,7 +587,7 @@ test("given retained evidence naming no directive, when it is validated, then th
     // given — the legacy-header templates analyse no policy, so their alert carries an empty list
     const evidence = buildPassiveDeploymentEvidence({ targetFingerprint: digest, imageDigest: digest,
       observations: passingObservations(), requestCount: 1,
-      zapReport: { version: "2.17.0", site: [{ alerts: [{ pluginid: "10055", riskcode: "2", confidence: "3",
+      zapReport: { version: zapVersion, site: [{ alerts: [{ pluginid: "10055", riskcode: "2", confidence: "3",
         instances: [{ uri: `${passiveScannerOrigin}/`, method: "GET", param: "Content-Security-Policy",
           evidence: "base-uri 'none'; frame-ancestors 'none'",
           otherinfo: "The header X-WebKit-CSP was found on this response." }] }] }] }
@@ -603,7 +603,7 @@ test("given retained evidence naming no directive, when it is validated, then th
 test("given retained evidence that lost one of its checks, when it is read back, then the exact check list refuses it", () => {
   // given
   const evidence = buildPassiveDeploymentEvidence({ targetFingerprint: digest, imageDigest: digest,
-    observations: passingObservations(), requestCount: 1, zapReport: { version: "2.17.0", site: [{ alerts: [] }] } });
+    observations: passingObservations(), requestCount: 1, zapReport: { version: zapVersion, site: [{ alerts: [] }] } });
   const shortened = { ...evidence, checks: evidence.checks.slice(1) };
 
   // when / then
@@ -628,7 +628,7 @@ const sessionAlert = (route) => ({ pluginid: "10112", riskcode: "0", confidence:
 
 const evidenceFor = (alerts, today) => buildPassiveDeploymentEvidence({
   targetFingerprint: digest, imageDigest: digest, observations: passingObservations(), requestCount: 1,
-  zapReport: { version: "2.17.0", site: [{ alerts }] }, today });
+  zapReport: { version: zapVersion, site: [{ alerts }] }, today });
 
 test("given an alert a recorded disposition covers, when building evidence, then no candidate remains", () => {
   // given — the run against the disposable target raises this on a path the instance does not serve
@@ -1148,7 +1148,7 @@ test("given an untriaged ZAP candidate, when building evidence, then the assessm
   const evidence = buildPassiveDeploymentEvidence({
     targetFingerprint: digest, imageDigest: digest,
     observations: passingObservations(),
-    zapReport: { version: "2.17.0", site: [{ alerts: [{ pluginid: "10010", riskcode: "1",
+    zapReport: { version: zapVersion, site: [{ alerts: [{ pluginid: "10010", riskcode: "1",
       confidence: "2", instances: [{ uri: `${passiveScannerOrigin}/font-licenses.txt`, method: "GET",
         param: "__Host-XSRF-TOKEN", evidence: "Set-Cookie: __Host-XSRF-TOKEN", otherinfo: "" }] }] }] },
     requestCount: 1
@@ -1163,7 +1163,7 @@ test("given a forged retained fingerprint, when validating evidence, then its id
   // given
   const evidence = buildPassiveDeploymentEvidence({ targetFingerprint: digest, imageDigest: digest,
     observations: passingObservations(), requestCount: 1,
-    zapReport: { version: "2.17.0", site: [{ alerts: [{ pluginid: "10010", riskcode: "1",
+    zapReport: { version: zapVersion, site: [{ alerts: [{ pluginid: "10010", riskcode: "1",
       confidence: "2", instances: [{ uri: `${passiveScannerOrigin}/`, method: "GET", param: "__Host-XSRF-TOKEN",
         evidence: "Set-Cookie: __Host-XSRF-TOKEN", otherinfo: "" }] }] }] }
   });
@@ -1177,7 +1177,7 @@ test("given forged rule evidence, when validating retained evidence, then rule s
   // given
   const evidence = buildPassiveDeploymentEvidence({ targetFingerprint: digest, imageDigest: digest,
     observations: passingObservations(), requestCount: 1,
-    zapReport: { version: "2.17.0", site: [{ alerts: [{ pluginid: "10036", riskcode: "0", confidence: "3",
+    zapReport: { version: zapVersion, site: [{ alerts: [{ pluginid: "10036", riskcode: "0", confidence: "3",
       instances: [{ uri: `${passiveScannerOrigin}/`, method: "GET", param: "", evidence: "scanner-name/1.2.3",
         otherinfo: "" }] }] }] }
   });
@@ -1194,7 +1194,7 @@ test("given non-canonical session evidence, when validating it, then equivalent 
   // given
   const evidence = buildPassiveDeploymentEvidence({ targetFingerprint: digest, imageDigest: digest,
     observations: passingObservations(), requestCount: 1,
-    zapReport: { version: "2.17.0", site: [{ alerts: [{ pluginid: "10112", riskcode: "0", confidence: "2",
+    zapReport: { version: zapVersion, site: [{ alerts: [{ pluginid: "10112", riskcode: "0", confidence: "2",
       instances: [{ uri: `${passiveScannerOrigin}/`, method: "GET", param: "__Host-SESSION", evidence: "__Host-SESSION",
         otherinfo: "cookie:__Host-SESSION\ncookie:__Host-XSRF-TOKEN" }] }] }] }
   });
@@ -1208,7 +1208,7 @@ test("given a request count above the safe budget, when building evidence, then 
   // when / then
   assert.throws(() => buildPassiveDeploymentEvidence({
     targetFingerprint: digest, imageDigest: digest, observations: [],
-    zapReport: { version: "2.17.0", site: [{ alerts: [] }] }, requestCount: safeRequests + 1
+    zapReport: { version: zapVersion, site: [{ alerts: [] }] }, requestCount: safeRequests + 1
   }), /request budget/);
   assert.equal(schema.properties.requestCount.maximum, safeRequests,
     "the evidence schema bounds the request count by the safe profile's budget");
@@ -1220,10 +1220,10 @@ test("given missing or duplicate checks, when building evidence, then the run fa
 
   // when / then
   assert.throws(() => buildPassiveDeploymentEvidence({ targetFingerprint: digest, imageDigest: digest,
-    observations: observations.slice(1), zapReport: { version: "2.17.0", site: [] }, requestCount: 1
+    observations: observations.slice(1), zapReport: { version: zapVersion, site: [] }, requestCount: 1
   }), /missing required checks/);
   assert.throws(() => buildPassiveDeploymentEvidence({ targetFingerprint: digest, imageDigest: digest,
-    observations: [...observations, observations[0]], zapReport: { version: "2.17.0", site: [] }, requestCount: 1
+    observations: [...observations, observations[0]], zapReport: { version: zapVersion, site: [] }, requestCount: 1
   }), /missing required checks/);
 });
 

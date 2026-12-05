@@ -22,7 +22,7 @@ services:
       - ./Caddyfile.stalwart:/etc/caddy/sites.d/stalwart.caddy:ro
 
   mail:
-    image: stalwartlabs/stalwart:v1.2.1@sha256:ed3153af935f0125ed0424b2a6d7d5891915a9249189dda76860a27f906b64ea
+    image: stalwartlabs/stalwart:v1.2.2@sha256:7e81ee9912eb3b45eee2e5b75c3c85b316162fdb88257c22a891506d19e4ffa2
     profiles: [mail]
     restart: unless-stopped
     logging: *logging
@@ -173,7 +173,7 @@ services:
     entrypoint: ["sh", "/mail/render.sh", "bootstrap", "base"]
 
   mail-bootstrap:
-    image: stalwartlabs/cli:2.0.0@sha256:8588aa3ea88ed740f83292ab37760869541df3da39cd1c8e6494fb43ece888c9
+    image: stalwartlabs/cli:2.0.1@sha256:4380a49b2bcd46094b8e2aa022d9ed94dc36b9dee004d74e9fb94d0668d7360b
     profiles: [mail-setup]
     logging: *logging
     security_opt:
@@ -199,7 +199,7 @@ services:
     command: ["apply", "--file", "/plan/bootstrap.ndjson"]
 
   mail-configure:
-    image: stalwartlabs/cli:2.0.0@sha256:8588aa3ea88ed740f83292ab37760869541df3da39cd1c8e6494fb43ece888c9
+    image: stalwartlabs/cli:2.0.1@sha256:4380a49b2bcd46094b8e2aa022d9ed94dc36b9dee004d74e9fb94d0668d7360b
     profiles: [mail-setup]
     logging: *logging
     security_opt:
