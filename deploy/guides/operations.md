@@ -1598,9 +1598,20 @@ whose own message names what it turned down, and assert that it stays out of the
 
 ## Upgrading
 
-Download, attest, verify and unpack the new release archive as described at the top of this guide.
-Use the launcher from that exact archive to inspect and apply it. This is required when an older
-installed launcher predates an infrastructure migration:
+On a host with `gh` signed in and `unzip`, one command fetches and applies a published release:
+
+```sh
+/srv/courtside/current/courtside --directory /srv/courtside update --release v<version> --yes
+```
+
+It downloads the deployment archive and its checksum into `/srv/courtside/candidate/`, checks the
+checksum and the provenance attestation against this repository's release workflow and the tag,
+unpacks it and hands the update to the launcher inside that archive. A failed download, checksum or
+attestation stops it before anything is unpacked.
+
+Without those tools, download, attest, verify and unpack the new release archive as described at the
+top of this guide. Use the launcher from that exact archive to inspect and apply it. This is
+required when an older installed launcher predates an infrastructure migration:
 
 ```sh
 candidate=/srv/courtside/candidate/courtside-deployment-<version>

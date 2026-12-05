@@ -45,6 +45,15 @@ eine Recovery Unit, prüfe sie mit `restore-check` und entferne die Bootstrap-We
 ```sh
 /srv/courtside/current/courtside backup --retain 7
 /srv/courtside/current/courtside restore-check --recovery <Recovery-Verzeichnis>
+/srv/courtside/current/courtside --directory /srv/courtside update --release v<Version> --yes
+```
+
+`update --release` lädt das Release-Archiv mit `gh` herunter, prüft Prüfsumme und Attestation und
+übergibt das Update an den Launcher aus dem neuen Archiv. Dafür braucht der Host ein angemeldetes
+`gh` und `unzip`. Fehlt eines davon, prüfst und entpackst du das Archiv selbst und rufst seinen
+Launcher auf:
+
+```sh
 candidate=/srv/courtside/candidate/courtside-deployment-<Version>
 "$candidate/courtside" --directory /srv/courtside update --archive "$candidate" --yes
 ```

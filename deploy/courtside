@@ -26,6 +26,9 @@ sha256sum_path=""
 shasum_path=""
 env_path=""
 curl_path=""
+gh_path=""
+unzip_path=""
+release_archive=""
 declare -a docker_command=()
 restore_cleanup_active=false
 restore_owner=""
@@ -66,7 +69,7 @@ prepare_executables() {
     hash -p "$resolved" "$name"
     [ "$name" != env ] || env_path=$resolved
   done
-  for name in docker openssl sha256sum shasum curl; do
+  for name in docker openssl sha256sum shasum curl gh unzip; do
     resolved=$(command -v "$name" 2>/dev/null || true)
     case "$resolved" in
       /*)
@@ -2406,25 +2409,60 @@ rollback_database_major_update() {
   refuse "release $failed_release did not become healthy; restored release $installed_release with its original PostgreSQL $database_source_major volume"
 }
 
+fetch_release_archive() {
+  local tag=$1 version candidate zip expected actual
+  [[ $tag =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?)$ ]] || refuse "--release needs a tag such as v1.2.3 or v1.2.3-rc.1"
+  version=${BASH_REMATCH[1]}
+  [ -n "$gh_path" ] || refuse "update --release needs gh in an absolute PATH directory"
+  [ -n "$unzip_path" ] || refuse "update --release needs unzip in an absolute PATH directory"
+  zip=courtside-deployment-$version.zip
+  mkdir -p "$installation_directory/candidate" || refuse "cannot create $installation_directory/candidate"
+  candidate=$(mktemp -d "$installation_directory/candidate/release-$version.XXXXXX") \
+    || refuse "cannot create a download directory for $version"
+  "$gh_path" release download "$tag" --repo jegr78/courtside --pattern "$zip" --pattern "$zip.sha256" \
+    --dir "$candidate" || refuse "download of release $tag failed"
+  expected=$(awk 'NR == 1 { print $1 }' "$candidate/$zip.sha256") || refuse "cannot read $zip.sha256"
+  actual=$(file_digest "$candidate/$zip") || refuse "cannot digest $zip"
+  [ -n "$expected" ] && [ "$expected" = "$actual" ] || refuse "checksum of $zip does not match its published sha256"
+  "$gh_path" attestation verify "$candidate/$zip" --repo jegr78/courtside \
+    --signer-workflow jegr78/courtside/.github/workflows/release.yml --source-ref "refs/tags/$tag" >/dev/null \
+    || refuse "attestation of $zip could not be verified against the release workflow of $tag"
+  "$unzip_path" -q "$candidate/$zip" -d "$candidate" || refuse "cannot unpack $zip"
+  release_archive=$candidate/courtside-deployment-$version
+  [ -d "$release_archive" ] || refuse "$zip does not hold courtside-deployment-$version"
+}
+
 command_update() {
-  local archive="" confirmed=false installed_release target_release target_revision target_image target_digest
+  local archive="" release="" confirmed=false installed_release target_release target_revision target_image target_digest
   local target_manifest_sha transaction old_compose database_major_update target_database_volume mail_mode=""
   local database_source_major="" database_target_major=""
+  local -a forwarded=()
   while [ $# -gt 0 ]; do
     case "$1" in
       --archive) [ $# -ge 2 ] || refuse "--archive needs a directory"; archive=$2; shift 2 ;;
+      --release) [ $# -ge 2 ] || refuse "--release needs a tag"; release=$2; shift 2 ;;
       --mail-store-transition) [ $# -ge 2 ] || refuse "--mail-store-transition needs a mode"; mail_mode=$2; shift 2 ;;
       --yes) confirmed=true; shift ;;
       *) refuse "unknown update option $1" ;;
     esac
   done
+  [ -z "$release" ] || [ "$mail_mode" != abandon ] || refuse "--mail-store-transition abandon takes no release"
   if [ "$mail_mode" = abandon ]; then
     acquire_lock
     load_configuration
     abandon_mail_store_transition "$confirmed"
     return 0
   fi
-  [ -n "$archive" ] || refuse "update requires --archive with one exact release"
+  [ -z "$archive" ] || [ -z "$release" ] || refuse "update takes either --archive or --release, not both"
+  [ -n "$archive" ] || [ -n "$release" ] || refuse "update requires --archive or --release with one exact release"
+  if [ -n "$release" ]; then
+    fetch_release_archive "$release"
+    forwarded=(--directory "$installation_directory" update --archive "$release_archive")
+    [ -z "$mail_mode" ] || forwarded+=(--mail-store-transition "$mail_mode")
+    [ "$confirmed" = false ] || forwarded+=(--yes)
+    # The new release's own launcher knows its migrations; an installed one may predate them.
+    exec "$BASH" "$release_archive/courtside" "${forwarded[@]}"
+  fi
   [ -d "$archive" ] && [ ! -L "$archive" ] || refuse "$archive is not a release archive"
   acquire_lock
   load_configuration

@@ -63,6 +63,7 @@
     { "path": "tools/deployment-cli-install.test.mjs", "profiles": ["tooling"], "test": true },
     { "path": "tools/deployment-cli-lifecycle.test.mjs", "profiles": ["tooling"], "test": true },
     { "path": "tools/deployment-cli-operations.test.mjs", "profiles": ["tooling"], "test": true },
+    { "path": "tools/deployment-cli-release.test.mjs", "profiles": ["tooling"], "test": true },
     { "path": "tools/deployment-cli-update.test.mjs", "profiles": ["tooling"], "test": true },
     { "path": "tools/deployment-documentation.test.mjs", "profiles": ["tooling"], "test": true },
     { "path": "tools/deployment-handbook.mjs", "profiles": ["full"], "test": false },
