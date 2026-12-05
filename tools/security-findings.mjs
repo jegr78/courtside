@@ -166,7 +166,8 @@ function deduplicateFindings(findings) {
 }
 
 export function combineSecuritySummaries({
-  summaries, scope, subject, sourceSubject, assessmentGates = [], today = new Date().toISOString().slice(0, 10)
+  summaries, scope, subject, sourceSubject, assessmentSource, assessmentGates = [],
+  today = new Date().toISOString().slice(0, 10)
 }) {
   if (!scope || !subject || summaries.length === 0) throw new Error("Combined security evidence requires summaries, a scope and subject");
   for (const summary of summaries) validateSummary(summary, today);
@@ -180,7 +181,7 @@ export function combineSecuritySummaries({
   if (sourceScopes.size !== summaries.length) throw new Error("Combined security evidence requires unique source scopes");
   if (scope === "release") {
     validateReleaseSources(summaries, subject, sourceSubject);
-    validateReleaseAssessmentGates(assessmentGates, subject, sourceSubject, today);
+    validateReleaseAssessmentGates(assessmentGates, subject, sourceSubject, assessmentSource, today);
   }
   const blockingFindings = deduplicateFindings(summaries.flatMap((summary) => summary.blockingFindings).toSorted(compareFinding));
   const acceptedFindings = deduplicateFindings(summaries.flatMap((summary) => summary.acceptedFindings).toSorted(compareFinding));
@@ -214,14 +215,18 @@ function releaseEvidenceSource(source) {
   };
 }
 
-function validateReleaseAssessmentGates(gates, imageDigest, sourceSubject, today) {
+function validateReleaseAssessmentGates(gates, imageDigest, sourceSubject, assessmentSource, today) {
   if (gates.length !== 1) throw new Error("Release requires exactly one active assessment gate");
+  if (assessmentSource !== undefined && !/^[a-f0-9]{40}$/.test(assessmentSource)) {
+    throw new Error("Release active-assessment evidence names no full commit for its assessment source");
+  }
   const [gate] = gates;
   validateAssessmentGateRecord(gate);
   const generatedAt = new Date(gate?.generatedAt);
   const assessmentDate = new Date(`${today}T23:59:59.999Z`);
   if (gate?.schemaVersion !== 1 || gate.profile !== "active" || gate.status !== "passed"
-      || gate.subject !== imageDigest || gate.sourceCommit !== sourceSubject
+      || gate.sourceCommit !== (assessmentSource ?? sourceSubject)
+      || (assessmentSource === undefined && gate.subject !== imageDigest)
       || !/^sha256:[a-f0-9]{64}$/.test(gate.manifestDigest ?? "")
       || Number.isNaN(generatedAt.getTime()) || generatedAt > assessmentDate
       || assessmentDate.getTime() - generatedAt.getTime() > 48 * 60 * 60 * 1000) {
@@ -518,7 +523,7 @@ function parseArguments(args) {
     trivy: [], npm: [], npmLockfile: [], codeql: [], summary: [], assessmentGate: [], lifecycle: undefined,
     baselineNpm: undefined, baselineNpmLockfile: undefined, baselineRelease: undefined, baselineReason: undefined, baselineDetail: undefined,
     trivyVersion: undefined, npmVersion: undefined, assessmentPolicy: undefined,
-    sourceSubject: undefined, exceptions: undefined, output: undefined, scope: undefined, subject: undefined
+    sourceSubject: undefined, assessmentSource: undefined, exceptions: undefined, output: undefined, scope: undefined, subject: undefined
   };
   for (let index = 0; index < args.length; index += 2) {
     const option = args[index];
@@ -540,6 +545,7 @@ function parseArguments(args) {
     else if (option === "--scope") values.scope = value;
     else if (option === "--subject") values.subject = value;
     else if (option === "--source-subject") values.sourceSubject = value;
+    else if (option === "--assessment-source") values.assessmentSource = value;
     else throw new Error(`Unknown option ${option}`);
   }
   if (!values.output) throw new Error("Missing --output");
@@ -573,6 +579,7 @@ function main(args) {
     const summaries = values.summary.map((path) => JSON.parse(readFileSync(path, "utf8")));
     result = combineSecuritySummaries({
       summaries, scope: values.scope, subject: values.subject, sourceSubject: values.sourceSubject,
+      assessmentSource: values.assessmentSource,
       assessmentGates: values.assessmentGate.map((path) => JSON.parse(readFileSync(path, "utf8")))
     });
   } else {

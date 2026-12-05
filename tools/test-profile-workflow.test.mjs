@@ -219,10 +219,10 @@ test("given a push onto a parent with a green full build, when the plan runs, th
 
   // when / then
   assert.match(plan, /\n      actions: read\n      contents: read\n/, "reading the parent's runs needs actions: read");
-  assert.match(plan, /if \[\[ "\$EVENT_NAME" = push \]\] && /, "only a push asks for its parent's build");
-  assert.match(plan, /actions\/workflows\/build\.yml\/runs\?head_sha=\$BASE_REF&branch=main&status=success/);
-  assert.match(plan, /select\(\.event == "schedule" or \.event == "workflow_dispatch"\)/,
-    "only a scheduled or dispatched build is full; a push build of the parent may be reduced");
+  assert.match(plan, /if \[\[ "\$EVENT_NAME" = push \]\]; then/, "only a push asks for its parent's build");
+  assert.match(plan, /::notice::the parent's full build could not be read/, "an unreadable parent leaves a trace");
+  assert.match(plan, /node tools\/release-candidate-selection\.mjs --verified-base "\$BASE_REF"/,
+    "the plan asks the same rule the candidate's selection applies");
   assert.match(plan, /--event "\$EVENT_NAME" \\\n {14}"\$\{VERIFIED_BASE\[@\]\}" \\\n/);
 });
 
@@ -237,9 +237,9 @@ test("given the plan's security decision, when the gates run for a pull request,
   assert.match(workflow, /active_security: \$\{\{ steps\.selection\.outputs\.active_security \}\}/);
   assert.match(workflow, /active-security: \$\{\{ needs\.test-profile-plan\.outputs\.active_security == 'true' \}\}/);
   assert.match(gates, /active-security:\n {8}required: false\n {8}type: boolean\n {8}default: true/,
-    "the nightly and every candidate call the gates without the input, so they keep the assessment");
-  assert.match(gates, /\n {2}active-security:\n {4}if: \$\{\{ inputs\.active-security != false \|\| github\.event_name == 'workflow_dispatch' \}\}/,
-    "a dispatch has no such input, and an absent input compares equal to false");
+    "the nightly calls the gates without the input, so it keeps the assessment; a candidate turns it off");
+  assert.match(gates, /\n {2}active-security:\n {4}if: \$\{\{ inputs\.active-security != false \|\| \(github\.event_name == 'workflow_dispatch' && github\.workflow == 'release gates'\) \}\}/,
+    "a dispatch of the gates themselves has no such input, and a candidate's dispatch must not force it back on");
 });
 
 test("given the gates and the shifted clock, when the aggregate decides, then each event demands its own outcome", () => {
@@ -253,7 +253,8 @@ test("given the gates and the shifted clock, when the aggregate decides, then ea
     /schedule\|workflow_dispatch\)[\s\S]+?test "\$GATES_IMAGE_RESULT" = skipped\s+test "\$GATES_RESULT" = skipped\s+test "\$CLOCK_SHIFT_RESULT" = success/,
     "the nightly path keeps its own registry gates and runs the shifted clock");
   assert.match(workflow,
-    /clock-shift:\n\s+needs: test-profile-plan\n\s+if: \$\{\{ !cancelled\(\) && \(github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch' \|\| \(github\.event_name == 'pull_request' && needs\.test-profile-plan\.outputs\.clock_shift == 'true'\)\)/);
+    /clock-shift:\n\s+needs: test-profile-plan\n\s+if: \$\{\{ !cancelled\(\) && \(github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch' \|\| \(\(github\.event_name == 'pull_request' \|\| github\.event_name == 'push'\) && needs\.test-profile-plan\.outputs\.clock_shift == 'true'\)\)/,
+    "a full push runs the shifted clock, so it verifies a release commit's parent as a night does");
 });
 
 test("given a pull request's build, when a newer push cancels it, then every job doing work stops instead of holding the concurrency group", () => {
@@ -304,7 +305,7 @@ test("given a push build, when the aggregate decides, then each planned job pass
   assert.match(enforce, /pull_request\|push\)\s+test "\$PROFILE_PLAN_RESULT" = success/,
     "a push whose plan failed to run has no selection and must fail closed");
   assert.match(enforce,
-    /if \[\[ "\$EVENT_NAME" = push && \( "\$job" = gates \|\| "\$job" = clock_shift \) \]\]; then\n\s+test "\$result" = skipped/,
-    "a push build runs neither the release gates nor the shifted clock");
+    /if \[\[ "\$EVENT_NAME" = push && "\$job" = gates \]\]; then\n\s+test "\$result" = skipped/,
+    "a push build runs no release gates, and the shifted clock whenever its plan selects it");
   assert.match(enforce, /if \[\[ "\$EVENT_NAME" = pull_request && "\$GATES_SELECTED" = true \]\]; then\n\s+test "\$GATES_IMAGE_RESULT" = success/);
 });

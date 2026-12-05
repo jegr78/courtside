@@ -318,7 +318,7 @@ jobs:
           test "$TRANSITION_OUTCOME" = success
 
   active-security:
-    if: ${{ inputs.active-security != false || github.event_name == 'workflow_dispatch' }}
+    if: ${{ inputs.active-security != false || (github.event_name == 'workflow_dispatch' && github.workflow == 'release gates') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:

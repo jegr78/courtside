@@ -55,15 +55,13 @@ test("given the checks a release refuses on, when the document lists them, then 
       .map((match) => `${match[1]} ${match[2]}`);
 
     // when / then
-    assert.ok(refusals.length >= 3, `the candidate and the release refuse on only ${refusals.length} checks`);
+    assert.ok(refusals.length >= 1, `the candidate and the release refuse on only ${refusals.length} checks`);
     assert.match(document, /## What the release refuses before it builds anything/);
     assert.equal(document.split("\n")
       .filter((line) => line.startsWith("**") && line.includes("`main`")).length >= 1, true,
     "the document has to say that a tag outside main is refused");
     assert.match(document, /releaseReadiness/,
-      "the nightly evidence the release demands is named in the workflow and nowhere in the document");
-    assert.match(document, /npm audit/,
-      "the one nightly failure that does not stop a release is a carve-out a reader needs");
+      "the nightly evidence the security record binds is named in the workflow and nowhere in the document");
   });
 
 test("given the release body, when the document promises what it carries, then the workflow adds it",

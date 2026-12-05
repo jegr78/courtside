@@ -6,7 +6,7 @@ import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const candidateWorkflow = ".github/workflows/release-candidate.yml";
-export const candidateJobs = ["preconditions", "release-build", "image", "archive", "qualify", "gates"];
+export const candidateJobs = ["release-build", "image", "archive", "qualify", "gates", "security-record"];
 
 const contract = "release-candidate-v1";
 const recordFields = ["archive", "bookingSeedImage", "build", "commit", "contract", "image", "jobs", "outcome", "ref",

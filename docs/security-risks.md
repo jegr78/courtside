@@ -348,6 +348,18 @@ The published-resource inventory reads source and built text. It catches literal
 credentials and comments but cannot prove that code does not assemble a destination at runtime.
 Every shipped file is committed and reviewed. Deliberate obfuscation remains a review concern.
 
+## A release is not actively assessed on its own digest
+
+A release candidate publishes a digest the active assessment never ran against. Its security record
+binds the active gate of the newest nightly on an ancestor of the release commit instead. Between
+that ancestor and the release lie the version fields release-please writes and whatever merged
+since the nightly, and the image is rebuilt, so its operating-system packages can be newer. The
+candidate's own image is still scanned for vulnerabilities on both architectures and qualified
+through the reference deployment. The bound is the nightly cadence: the gate must be at most 48
+hours old, and a pull request that changes an assessed surface runs the active assessment before it
+merges. Reconsider when a release changes the API, the security configuration or the scanners
+without a pull request gate having run, or when the nightly stops running daily.
+
 ## Release automation uses a maintainer-owned token
 
 Release Please uses a fine-grained personal access token, because a pull request or tag created with

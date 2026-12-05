@@ -128,7 +128,7 @@ export function selectReleaseCandidate(facts) {
     throw new Error(`no green dispatched build of ${commit} on ${branch}; dispatch build on ${branch}, then the candidate`);
   }
   if (build === null && facts.versionOnly === true) {
-    throw new Error(`no full build verifies ${commit}: its parent has no green scheduled or dispatched build on ${branch}, `
+    throw new Error(`no full build verifies ${commit}: its parent has no green full build on ${branch}, `
       + "and its own green push build planned part of the jobs or is missing; dispatch build on the branch, then the candidate");
   }
   if (build === null) throw new Error(`no green build of ${commit} on ${branch}`);
@@ -190,10 +190,11 @@ export function greenExactBuild(pages, repository, branch = "main", { releaseCom
   return run === undefined ? null : buildRunOf({ runId: run.id, runAttempt: run.run_attempt });
 }
 
-/** A scheduled or dispatched build runs every job, so it verifies a release commit that only bumps the version. */
-export function greenFullBuild(pages, repository, branch = "main") {
+/** A build that ran every job on its first attempt verifies a release commit that only bumps the version. */
+export function greenFullBuild(pages, repository, branch = "main", pushPlanFull = () => false) {
   const run = pages.flatMap((page) => page.workflow_runs ?? []).filter((candidate) => candidate.head_branch === branch
-    && (candidate.event === "schedule" || candidate.event === "workflow_dispatch")
+    && (candidate.event === "schedule" || candidate.event === "workflow_dispatch"
+      || (candidate.event === "push" && candidate.run_attempt === 1 && pushPlanFull(candidate.id)))
     && candidate.conclusion === "success"
     && candidate.head_repository?.full_name === repository)
     .toSorted((left, right) => right.id - left.id)[0];
@@ -306,7 +307,8 @@ export function gatherFacts(options, environment = process.env) {
     facts.versionOnly = releaseVersionFiles(changes, { baseCommit: parent, headCommit: commit, git: raw }).size > 0;
   }
   if (facts.versionOnly) {
-    facts.parentBuild = greenFullBuild(runsOf(git("rev-parse", `${commit}^1`)), repository, branch);
+    facts.parentBuild = greenFullBuild(runsOf(git("rev-parse", `${commit}^1`)), repository, branch,
+      (runId) => planWasFull(repository, runId));
     facts.pushBuild = event === "workflow_run" ? null : greenPushBuild(runsOf(commit), repository, branch);
     const push = event === "workflow_run" ? facts.build : facts.pushBuild;
     facts.pushPlanFull = facts.parentBuild === null && push?.runId !== undefined && planWasFull(repository, push.runId);
@@ -369,8 +371,20 @@ function write(selection, options, environment) {
   }
 }
 
+/** Whether a commit on main has a green full build, which lets its release-only child skip the test jobs. */
+export function verifiedBase(commit, environment = process.env) {
+  if (!commitPattern.test(commit ?? "")) throw new Error("--verified-base needs a full 40-character sha");
+  const repository = repositoryOf(environment);
+  const runs = api(`repos/${repository}/actions/workflows/build.yml/runs?head_sha=${commit}&branch=main&status=success&per_page=100`);
+  return greenFullBuild(runs, repository, "main", (runId) => planWasFull(repository, runId)) !== null;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
+    if (process.argv[2] === "--verified-base") {
+      process.stdout.write(`${verifiedBase(process.argv[3])}\n`);
+      process.exit(0);
+    }
     const options = optionsOf(process.argv.slice(2));
     write(selectReleaseCandidate(gatherFacts(options)), options, process.env);
   } catch (error) {

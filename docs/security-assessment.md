@@ -252,8 +252,8 @@ evidence. A baseline builds, qualifies and starts one immutable image, records s
 continues with active as attempt 2 only after the safe attempt produced complete passive evidence.
 Both manifests are gated against the same image, commit and target identity. The weekly schedule of
 this workflow selects `safe`. The `active` profile runs every night through the release gates the
-scheduled `build` rehearses, against the nightly digest in a disposable loopback environment, exactly
-as the release runs it. Destructive traffic never runs on a schedule.
+scheduled `build` rehearses, against the nightly digest in a disposable loopback environment; a
+release binds that run's assessment instead of running its own. Destructive traffic never runs on a schedule.
 
 The assessment publishes its normalized records, the manifests and the gate summaries, and
 nothing else. It used to seal the underlying evidence directory into a CMS envelope addressed to a
@@ -276,11 +276,11 @@ Evidence that cannot be published in that form is not retained past the run. Rei
 protected channel means creating and holding a key first, and proving it usable by decrypting
 something the workflow encrypted, never by recording that somebody did.
 
-The release candidate workflow runs the complete `active` profile after both architectures qualify
-the candidate and before the security record can be assembled. The active manifest, normalized gate,
-image-security summaries and final release record all name the same candidate digest. Publication
-depends on that record, so another image or a second successful attempt cannot replace the required
-first attempt.
+The nightly and every pull request that changes an assessed surface run the complete `active`
+profile on their own image. A release candidate does not run it again: its security record binds
+the active gate of the newest first-attempt nightly whose release gates passed on an ancestor of
+the release commit, at most 48 hours old. The record names that gate's commit and digest beside the
+candidate digest its image-security summaries name. Publication depends on that record.
 
 Destructive assessments use the local CLI only. They have no GitHub Actions workflow because a
 self-hosted runner label cannot prove that the host is ephemeral or guarantee cleanup after runner

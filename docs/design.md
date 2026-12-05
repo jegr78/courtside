@@ -57,7 +57,8 @@ configured source location through `GET /api/source`.
 A tagged release publishes a multi-architecture image on GHCR, its OpenAPI document, release notes,
 a software bill of materials and provenance. The release candidate workflow builds and qualifies the
 image from the release commit before the tag exists, and the release workflow then signs and
-publishes that exact digest without building again. A release candidate follows the same
+publishes that exact digest without building again. The candidate relies on the full build of the
+release's code and on the nightly's release gates instead of running them a second time. A release candidate follows the same
 qualification path but receives no floating version tag.
 
 The reference deployment lives in `deploy/`. Its recipes are `standard`, `full-self-hosted`,

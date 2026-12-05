@@ -476,6 +476,42 @@ test("given missing or mismatched active assessment evidence, when combining a r
   }
 });
 
+test("given the nightly's active assessment of an ancestor, when a release names that commit, then the record binds it and keeps the assessed digest", () => {
+  // given
+  const source = (scope, subject) => ({
+    schemaVersion: 1, scope, subject, assessmentPolicy: "not-applicable",
+    generatedAt: "2026-08-15T00:00:00.000Z", status: "passed",
+    evidenceSources: [{ scanner: "trivy", subject }],
+    blockingFindings: [], acceptedFindings: [], informationalFindings: []
+  });
+  const summaries = [source("release-build", releaseCommit), source("release-image-amd64", releaseDigest),
+    source("release-image-arm64", releaseDigest)];
+  const nightlyCommit = "a".repeat(40);
+  const nightlyDigest = `sha256:${"e".repeat(64)}`;
+  const gate = activeAssessmentGate({ subject: nightlyDigest, sourceCommit: nightlyCommit });
+
+  // when
+  const record = combineSecuritySummaries({ summaries, scope: "release", subject: releaseDigest,
+    sourceSubject: releaseCommit, assessmentSource: nightlyCommit, today, assessmentGates: [gate] });
+
+  const sameCommit = combineSecuritySummaries({ summaries, scope: "release", subject: releaseDigest,
+    sourceSubject: releaseCommit, assessmentSource: releaseCommit, today,
+    assessmentGates: [{ ...gate, sourceCommit: releaseCommit }] });
+
+  // then
+  assert.equal(sameCommit.assessmentGates[0].subject, nightlyDigest,
+    "a nightly that ran on the release commit itself still scanned its own digest");
+  assert.equal(record.assessmentGates[0].subject, nightlyDigest, "the record names the digest the assessment scanned");
+  assert.equal(record.assessmentGates[0].sourceCommit, nightlyCommit);
+  for (const assessmentGates of [[{ ...gate, sourceCommit: releaseCommit }], [{ ...gate, subject: "not-a-digest" }],
+    [{ ...gate, generatedAt: "2026-08-12T00:00:00.000Z" }]]) {
+    assert.throws(() => combineSecuritySummaries({ summaries, scope: "release", subject: releaseDigest,
+      sourceSubject: releaseCommit, assessmentSource: nightlyCommit, today, assessmentGates }),
+    /active-assessment evidence|Invalid security assessment gate/,
+    "another commit, a malformed digest or a stale assessment is refused");
+  }
+});
+
 test("given an incomplete dynamic assessment, when combining release evidence, then release creation fails closed", () => {
   // given
   const summary = {
