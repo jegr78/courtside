@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.6.0-rc.2](https://github.com/jegr78/courtside/compare/v0.6.0-rc.1...v0.6.0-rc.2) (2026-12-05)
+
+
+### Features
+
+* let a club pace outgoing mail to fit its relay's hourly limit ([#2093](https://github.com/jegr78/courtside/issues/2093)) ([b657a64](https://github.com/jegr78/courtside/commit/b657a6472aebab60e3332854d2d682c13f93b29c))
+
+
+### Bug fixes
+
+* bump the deployment images, Playwright, frontend packages and CI actions ([#2104](https://github.com/jegr78/courtside/issues/2104)) ([0b5fde5](https://github.com/jegr78/courtside/commit/0b5fde558d3f2f41bd681975a03770de413945c8))
+* bump Vite 8.4.1 and @vitejs/plugin-react 6.3.1 ([#2106](https://github.com/jegr78/courtside/issues/2106)) ([6dccf32](https://github.com/jegr78/courtside/commit/6dccf32fe696b9b14f7e12e9fd3c543e52e0f628))
+* carry the cluster's roles over a PostgreSQL major update ([#2082](https://github.com/jegr78/courtside/issues/2082)) ([357f3f0](https://github.com/jegr78/courtside/commit/357f3f06e5427636d3e923e38a59d1c04a04b868))
+* let restore-check restore a unit whose database grants to an operator role ([#2087](https://github.com/jegr78/courtside/issues/2087)) ([3c251a4](https://github.com/jegr78/courtside/commit/3c251a40e68a7380338704079414a72c37bee0c5)), closes [#2085](https://github.com/jegr78/courtside/issues/2085)
+* record a proxy log line with the level Caddy gave it ([#2097](https://github.com/jegr78/courtside/issues/2097)) ([51f93d4](https://github.com/jegr78/courtside/commit/51f93d44d3fbea99236a5ea3a91a5cac35126d03))
+* record the JVM's options notice in the operational log as INFO ([#2084](https://github.com/jegr78/courtside/issues/2084)) ([cc83ae1](https://github.com/jegr78/courtside/commit/cc83ae1c4be8aace86e79f7cf97997853d35f3ca))
+* record why a password reset code was refused ([#2086](https://github.com/jegr78/courtside/issues/2086)) ([7b5f8d4](https://github.com/jegr78/courtside/commit/7b5f8d4e23ce218e079c1a0e0097d0b3171862d0))
+* stop the week view polling while its tab is hidden ([#2091](https://github.com/jegr78/courtside/issues/2091)) ([bed3877](https://github.com/jegr78/courtside/commit/bed387722ee31d3121f363275aecef44826691da)), closes [#2090](https://github.com/jegr78/courtside/issues/2090)
+* update vulnerable npm packages and read npm's effect-only audit entries ([#2089](https://github.com/jegr78/courtside/issues/2089)) ([5cf877c](https://github.com/jegr78/courtside/commit/5cf877ceda3913b063a7da3d48f63fb759c6d26b))
+
 ## 0.6.0 (2026-11-30)
 
 ### Features
