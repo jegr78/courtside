@@ -152,6 +152,8 @@ test("given a complete destructive execution, when retaining evidence, then reco
   assert.equal(result.schemaVersion, 3);
   assert.equal(result.requestCount, 640);
   assert.equal(validateResourceAbuseEvidence(result), true);
+  assert.throws(() => validateResourceAbuseEvidence({ ...result, image: result.image.replace(/:[\w.]+@/, ":9.9.9@") }),
+    /another scanner image/);
   const retained = JSON.parse(readFileSync(join(evidenceDirectory, "resource-abuse.json"), "utf8"));
   assert.equal(retained.policyDigest, resourceAbusePolicyDigest());
 });

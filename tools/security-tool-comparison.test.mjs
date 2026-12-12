@@ -6,13 +6,15 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { assertExactEvidenceLists, compareSecurityToolRuns, comparisonSummary, exhaustedAuthorizationBudget,
   exhaustedAuthorizationRemark, unacknowledgedFindings, untoleratedBaseFailures } from "./security-tool-comparison.mjs";
-import { requiredPassiveCheckIds } from "./security-passive-deployment.mjs";
+import { requiredPassiveCheckIds, zapImage } from "./security-passive-deployment.mjs";
+import { openApiFuzzPolicy } from "./security-openapi-fuzz.mjs";
 import { temporaryDirectory } from "./temporary-directory.mjs";
+import { readRunContract } from "./security-tool-images.mjs";
 
 const fingerprint = (character) => `sha256:${character.repeat(64)}`;
 const contractPath = new URL("../security/run-contract.json", import.meta.url);
 const catalogPath = new URL("../security/assessment-catalog.json", import.meta.url);
-const contract = JSON.parse(readFileSync(contractPath, "utf8"));
+const contract = readRunContract(fileURLToPath(contractPath));
 const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
 const selectedTests = contract.selectedTests.filter((testId) =>
   catalog.tests.some((entry) => entry.id === testId && entry.profile === "active"));
@@ -20,18 +22,28 @@ const tools = contract.tools.filter((tool) => tool.id === "target-identity"
   || tool.testIds.some((testId) => selectedTests.includes(testId)));
 const evidenceNames = ["authenticated-zap.json", "openapi-fuzz.json", "authorization-matrix.json"];
 
+const deployedCompose = readFileSync(new URL("../deploy/compose.security.yaml", import.meta.url), "utf8");
+const scannerImages = { "authenticated-zap.json": zapImage, "openapi-fuzz.json": openApiFuzzPolicy.image };
+
+function writeEvidence(directory, name, evidence) {
+  const image = scannerImages[name];
+  writeFileSync(join(directory, name), JSON.stringify(image === undefined ? evidence : { image, ...evidence }));
+}
+
 function runtimeRoot(root, name) {
   const runtime = join(root, name);
   for (const directory of ["security", "tools", "deploy", "frontend"]) {
     mkdirSync(join(runtime, directory), { recursive: true });
   }
-  for (const path of ["pom.xml", "deploy/compose.security.yaml", "deploy/Caddyfile.security",
+  for (const path of ["pom.xml", "deploy/Caddyfile.security",
     "frontend/package.json", "frontend/package-lock.json", "tools/courtside.mjs"]) {
     writeFileSync(join(runtime, path), path);
   }
+  writeFileSync(join(runtime, "deploy/compose.security.yaml"), deployedCompose);
   const schema = {
     $schema: "https://json-schema.org/draft/2020-12/schema", type: "object", additionalProperties: false,
     required: ["outcome", "candidates"], properties: {
+      image: { type: "string" },
       outcome: { enum: ["passed", "failed", "incomplete"] },
       operations: { type: "array" },
       candidates: { type: "array", items: { type: "object", additionalProperties: false,
@@ -75,7 +87,7 @@ function runFixture(root, name, overrides = {}) {
   const manifestPath = join(directory, "manifest.json");
   writeFileSync(manifestPath, JSON.stringify(manifest));
   for (const evidenceName of evidenceNames) {
-    writeFileSync(join(evidence, evidenceName), JSON.stringify({ outcome: "incomplete",
+    writeEvidence(evidence, evidenceName, ({ outcome: "incomplete",
       candidates: [{ fingerprint: fingerprint("7") }] }));
   }
   return { manifest: manifestPath, evidence };
@@ -88,10 +100,8 @@ test("given paired immutable runs, when comparing a tool update, then new findin
   const candidateRoot = runtimeRoot(root, "candidate-runtime");
   const base = runFixture(root, "base");
   const candidate = runFixture(root, "candidate");
-  writeFileSync(join(base.evidence, "authenticated-zap.json"),
-    JSON.stringify({ outcome: "incomplete", candidates: [{ fingerprint: fingerprint("f") }] }));
-  writeFileSync(join(candidate.evidence, "authenticated-zap.json"),
-    JSON.stringify({ outcome: "incomplete", candidates: [{ fingerprint: fingerprint("9") }] }));
+  writeEvidence(base.evidence, "authenticated-zap.json", ({ outcome: "incomplete", candidates: [{ fingerprint: fingerprint("f") }] }));
+  writeEvidence(candidate.evidence, "authenticated-zap.json", ({ outcome: "incomplete", candidates: [{ fingerprint: fingerprint("9") }] }));
 
   // when
   const comparison = compareSecurityToolRuns({
@@ -125,10 +135,10 @@ test("given an unattributed incomplete baseline, when the candidate passes, then
     toolResults: tools.map(({ id, version }) => ({ id, version, outcome: "passed" }))
   });
   for (const evidenceName of evidenceNames) {
-    writeFileSync(join(base.evidence, evidenceName), JSON.stringify({
+    writeEvidence(base.evidence, evidenceName, ({
       outcome: evidenceName === "openapi-fuzz.json" ? "incomplete" : "passed", candidates: []
     }));
-    writeFileSync(join(candidate.evidence, evidenceName), JSON.stringify({ outcome: "passed", candidates: [] }));
+    writeEvidence(candidate.evidence, evidenceName, ({ outcome: "passed", candidates: [] }));
   }
 
   // when
@@ -153,10 +163,8 @@ test("given an unattributed incomplete baseline, when the candidate stays incomp
   const candidateRoot = runtimeRoot(root, "candidate-runtime");
   const base = runFixture(root, "base");
   const candidate = runFixture(root, "candidate");
-  writeFileSync(join(base.evidence, "openapi-fuzz.json"),
-    JSON.stringify({ outcome: "incomplete", candidates: [] }));
-  writeFileSync(join(candidate.evidence, "openapi-fuzz.json"),
-    JSON.stringify({ outcome: "incomplete", candidates: [],
+  writeEvidence(base.evidence, "openapi-fuzz.json", ({ outcome: "incomplete", candidates: [] }));
+  writeEvidence(candidate.evidence, "openapi-fuzz.json", ({ outcome: "incomplete", candidates: [],
       operations: [{ operationId: "uploadClubLogo", method: "POST", path: "/api/admin/config/logo",
         outcomes: [{ mode: "negative", outcome: "incomplete", observation: "candidate-requires-triage" }] }] }));
 
@@ -184,12 +192,11 @@ test("given runs for different fixtures or incomplete tool evidence, when compar
     outcome: "failed",
     toolResults: tools.map(({ id, version }) => ({ id, version, outcome: id === "openapi-fuzzer" ? "failed" : "passed" }))
   });
-  writeFileSync(join(failedCandidate.evidence, "authenticated-zap.json"), JSON.stringify({ outcome: "passed" }));
-  writeFileSync(join(failedCandidate.evidence, "openapi-fuzz.json"), JSON.stringify({ outcome: "failed" }));
-  writeFileSync(join(failedCandidate.evidence, "authorization-matrix.json"), JSON.stringify({ outcome: "passed" }));
+  writeEvidence(failedCandidate.evidence, "authenticated-zap.json", ({ outcome: "passed" }));
+  writeEvidence(failedCandidate.evidence, "openapi-fuzz.json", ({ outcome: "failed" }));
+  writeEvidence(failedCandidate.evidence, "authorization-matrix.json", ({ outcome: "passed" }));
   const invalidEvidence = runFixture(root, "invalid-evidence");
-  writeFileSync(join(invalidEvidence.evidence, "openapi-fuzz.json"),
-    JSON.stringify({ outcome: "incomplete", candidates: [{ fingerprint: fingerprint("7") }], rawResponse: "secret" }));
+  writeEvidence(invalidEvidence.evidence, "openapi-fuzz.json", ({ outcome: "incomplete", candidates: [{ fingerprint: fingerprint("7") }], rawResponse: "secret" }));
   const input = {
     baseRoot, baseManifest: base.manifest, baseEvidence: base.evidence,
     baseRef: "2".repeat(40), baseContract: contractPath, baseCatalog: catalogPath,
@@ -341,7 +348,7 @@ function exhaustedRun(root, name, { reason = exhaustedAuthorizationBudget, missi
   rmSync(join(run.evidence, { "authorization-matrix": "authorization-matrix.json",
     "openapi-fuzzer": "openapi-fuzz.json" }[missing]));
   for (const evidenceName of readdirSync(run.evidence)) {
-    writeFileSync(join(run.evidence, evidenceName), JSON.stringify({ outcome: others,
+    writeEvidence(run.evidence, evidenceName, ({ outcome: others,
       candidates: others === "passed" ? [] : [{ fingerprint: fingerprint("7") }] }));
   }
   return run;
@@ -353,7 +360,7 @@ function passingRun(root, name, matrixOutcome = "passed") {
       outcome: id === "authorization-matrix" ? matrixOutcome : "passed" })) });
   for (const evidenceName of evidenceNames) {
     const matrix = evidenceName === "authorization-matrix.json";
-    writeFileSync(join(run.evidence, evidenceName), JSON.stringify({ outcome: matrix ? matrixOutcome : "passed",
+    writeEvidence(run.evidence, evidenceName, ({ outcome: matrix ? matrixOutcome : "passed",
       candidates: matrix ? [{ fingerprint: fingerprint("8") }] : [] }));
   }
   return run;
@@ -450,8 +457,8 @@ test("given ZAP evidence that lost a role its policy names, when the runs are co
   }
   const base = runFixture(root, "base");
   const candidate = runFixture(root, "candidate");
-  const zap = (covered) => JSON.stringify({ outcome: "incomplete", candidates: [{ fingerprint: fingerprint("7") }],
-    roles: covered.map((role) => ({ role, outcome: "passed" })) });
+  const zap = (covered) => JSON.stringify({ image: zapImage, outcome: "incomplete",
+    candidates: [{ fingerprint: fingerprint("7") }], roles: covered.map((role) => ({ role, outcome: "passed" })) });
   writeFileSync(join(base.evidence, "authenticated-zap.json"), zap(roles));
   writeFileSync(join(candidate.evidence, "authenticated-zap.json"), zap(roles.slice(1)));
   const compare = () => compareSecurityToolRuns({
@@ -470,11 +477,24 @@ test("given ZAP evidence that lost a role its policy names, when the runs are co
 test("given passive evidence that lost one of its checks, when its lists are read against its runtime, then it is refused", () => {
   // given
   const repository = fileURLToPath(new URL("..", import.meta.url));
-  const complete = { checks: requiredPassiveCheckIds.map((id) => ({ id })) };
+  const complete = { checks: requiredPassiveCheckIds.map((id) => ({ id })), zap: { image: zapImage } };
   const shortened = { checks: complete.checks.slice(1) };
 
   // when / then
   assert.doesNotThrow(() => assertExactEvidenceLists(repository, "passive-deployment", complete));
   assert.throws(() => assertExactEvidenceLists(repository, "passive-deployment", shortened),
     /does not cover exactly its required checks/);
+});
+
+test("given evidence from a scanner its tree's Compose file does not pin, when its lists are read, then it is refused", () => {
+  // given
+  const repository = fileURLToPath(new URL("..", import.meta.url));
+  const foreign = (image) => image.replace(/:[\w.-]+@/, ":9.9.9@");
+  const passive = { checks: requiredPassiveCheckIds.map((id) => ({ id })), zap: { image: foreign(zapImage) } };
+  const fuzz = { image: foreign(openApiFuzzPolicy.image) };
+
+  // when / then
+  assert.throws(() => assertExactEvidenceLists(repository, "passive-deployment", passive), /another scanner image/);
+  assert.throws(() => assertExactEvidenceLists(repository, "openapi-fuzzer", fuzz), /another scanner image/);
+  assert.doesNotThrow(() => assertExactEvidenceLists(repository, "openapi-fuzzer", { image: openApiFuzzPolicy.image }));
 });

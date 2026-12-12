@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
+import { readSecurityPolicy } from "./security-tool-images.mjs";
 
 const require = createRequire(new URL("../frontend/package.json", import.meta.url));
 const evidenceSchema = JSON.parse(readFileSync(
@@ -18,8 +19,7 @@ const script = readFileSync(new URL("../security/resource-abuse.js", import.meta
 const gateway = readFileSync(new URL("./security-request-gateway.py", import.meta.url));
 const policyFile = readFileSync(new URL("../security/resource-abuse-policy.json", import.meta.url));
 
-export const resourceAbusePolicy = Object.freeze(JSON.parse(readFileSync(
-  new URL("../security/resource-abuse-policy.json", import.meta.url), "utf8")));
+export const resourceAbusePolicy = Object.freeze(readSecurityPolicy("resource-abuse-policy.json", "k6-abuse"));
 
 export function resourceAbusePolicyDigest(policy = resourceAbusePolicy) {
   return `sha256:${createHash("sha256").update(JSON.stringify(policy)).digest("hex")}`;
@@ -288,6 +288,9 @@ export async function runResourceAbuseAssessment(plan, context) {
 export function validateResourceAbuseEvidence(evidence) {
   if (!validateSchema(evidence)) {
     throw new Error(`Resource-abuse evidence is invalid: ${JSON.stringify(validateSchema.errors)}`);
+  }
+  if (evidence.image !== resourceAbusePolicy.image) {
+    throw new Error("Resource-abuse evidence names another scanner image than deploy/compose.security.yaml pins");
   }
   const expected = resourceAbusePolicy.scenarios.map(({ id }) => id).toSorted();
   const actual = evidence.scenarios.map(({ id }) => id).toSorted();

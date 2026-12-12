@@ -1486,3 +1486,15 @@ test("given a native spawn failure, when cleanup succeeds, then the original fai
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(cleanupCalls, 1);
 });
+
+test("given evidence from a ZAP release the Compose file does not pin, when it is read back, then it is refused", () => {
+  // given
+  const evidence = buildPassiveDeploymentEvidence({ targetFingerprint: digest, imageDigest: digest,
+    observations: passingObservations(), requestCount: 1, zapReport: { version: zapVersion, site: [{ alerts: [] }] } });
+  const otherVersion = { ...evidence, zap: { ...evidence.zap, version: "9.9.9" } };
+  const otherImage = { ...evidence, zap: { ...evidence.zap, image: evidence.zap.image.replace(/:[\w.]+@/, ":9.9.9@") } };
+
+  // when / then
+  assert.throws(() => assertPassiveDeploymentEvidence(otherVersion), /another ZAP release/);
+  assert.throws(() => assertPassiveDeploymentEvidence(otherImage), /another ZAP release/);
+});

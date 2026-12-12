@@ -181,9 +181,11 @@ export function securityUpdateReport(base) {
   const identity = securityRuntimeIdentity(base);
   const contract = JSON.parse(currentFile("security/run-contract.json"));
   const previousContractBytes = baseFile(base, "security/run-contract.json");
+  const toolVersion = ({ id, version, imageService }) =>
+    `${id}=${version ?? `${securityDeployment} ${imageService}`}`;
   const previousVersions = previousContractBytes === null ? "not present"
-    : JSON.parse(previousContractBytes).tools.map(({ id, version }) => `${id}=${version}`).join(", ");
-  const currentVersions = contract.tools.map(({ id, version }) => `${id}=${version}`).join(", ");
+    : JSON.parse(previousContractBytes).tools.map(toolVersion).join(", ");
+  const currentVersions = contract.tools.map(toolVersion).join(", ");
   const rows = [...runtime, ...policies, ...schemas].filter((row, index, all) =>
     all.findIndex((candidate) => candidate.path === row.path) === index);
   const semantic = [...policyFiles, ...schemaFiles].map((path) => ({ path, ...semanticChanges(path, base) }))

@@ -336,7 +336,7 @@ jobs:
           } | sort -u | xargs -n1 docker pull
       - name: Verify the Schemathesis credential hook
         run: |
-          IMAGE=$(jq -r .image security/openapi-fuzz-policy.json)
+          IMAGE=$(node tools/security-tool-images.mjs schemathesis)
           docker run --rm --entrypoint python \
             -e PYTHONPATH=/projection \
             -v "$PWD/security/schemathesis_credentials.py:/projection/schemathesis_credentials.py:ro" \

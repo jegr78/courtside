@@ -406,7 +406,7 @@ test("given a scanner update, when the comparison runs, then the credential hook
     comparison.indexOf("Run paired active assessments"));
 
   // then
-  assert.match(adapters, /IMAGE=\$\(jq -r \.image security\/openapi-fuzz-policy\.json\)/);
+  assert.match(adapters, /IMAGE=\$\(node tools\/security-tool-images\.mjs schemathesis\)/);
   assert.match(adapters, /schemathesis_report_probe\.py[\s\S]*SCHEMATHESIS_REPORT=/,
     "the normalizer reads a report the pinned image has just written");
   assert.match(adapters, /schemathesis_credentials_integration\.py:\/projection\/credentials_integration\.py:ro[\s\S]*\/projection\/credentials_integration\.py/,

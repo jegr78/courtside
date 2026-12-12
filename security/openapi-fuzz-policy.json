@@ -1,6 +1,5 @@
 {
   "schemaVersion": 1,
-  "image": "schemathesis/schemathesis:v4.35.2@sha256:fc4e3d58b969cb60c3e143c0399a5c51b6827c17c5ed1b39042b233cfb6b6be1",
   "seed": 24820260821,
   "maxExamples": 5,
   "workers": 1,

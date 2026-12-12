@@ -4,13 +4,12 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readRunContract, readSecurityPolicy } from "./security-tool-images.mjs";
 
 const repository = join(dirname(fileURLToPath(import.meta.url)), "..");
-export const securityRunContract = Object.freeze(JSON.parse(
-  readFileSync(join(repository, "security", "run-contract.json"), "utf8")));
+export const securityRunContract = Object.freeze(readRunContract(join(repository, "security", "run-contract.json")));
 const profiles = securityRunContract.profiles;
-const authenticatedZapPolicy = JSON.parse(
-  readFileSync(join(repository, "security", "zap-authenticated-policy.json"), "utf8"));
+const authenticatedZapPolicy = readSecurityPolicy("zap-authenticated-policy.json", "zap", repository);
 
 export function authorizeSecurityProfile(profile, runId, authorization) {
   if (!profiles[profile]) throw new Error(`Unknown security profile: ${profile}`);

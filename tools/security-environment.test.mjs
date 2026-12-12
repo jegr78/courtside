@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { zapVersion } from "./security-passive-deployment.mjs";
-import { openApiFuzzPolicy, openApiFuzzVersion } from "./security-openapi-fuzz.mjs";
+import { deployedSecurityImage, imageTag } from "./security-tool-images.mjs";
 import { readFileSync, writeFileSync, symlinkSync, realpathSync, mkdtempSync, mkdirSync, chmodSync, lstatSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -1734,20 +1734,38 @@ test("given a scanner response assertion, when reporting it, then the closed rea
   assert.ok(diagnostic.length < 500);
 });
 
-test("given the scanner version, when a static file names it, then it is the deployed one", () => {
+test("given the deployed scanner images, when the security record is read, then only the reviewed dispositions name one", () => {
   // given
-  const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
+  const compose = readFileSync(new URL("../deploy/compose.security.yaml", import.meta.url), "utf8");
+  const pins = ["zap", "schemathesis", "k6-abuse"].map((service) => deployedSecurityImage(service, compose));
+  const directory = new URL("../security/", import.meta.url);
+  const files = readdirSync(directory).filter((name) => name !== "passive-alert-dispositions.json");
 
   // then
-  assert.equal(read("../security/passive-deployment-evidence.schema.json")
-    .properties.zap.properties.version.const, zapVersion);
-  assert.equal(read("../security/run-contract.json").tools
-    .find((tool) => tool.id === "authenticated-zap").version, zapVersion);
-  assert.equal(read("../security/run-contract.json").tools
-    .find((tool) => tool.id === "openapi-fuzzer").version, openApiFuzzVersion);
-  assert.match(openApiFuzzPolicy.image,
-    new RegExp(read("../security/openapi-fuzz-evidence.schema.json").properties.image.pattern),
-    "the evidence schema refuses the image the assessment actually runs");
+  for (const name of files) {
+    const text = readFileSync(new URL(name, directory), "utf8");
+    for (const image of pins) {
+      const [repository] = image.split("@");
+      const tag = imageTag(image);
+      for (const copy of [repository, image.slice(image.indexOf("@") + 1), `"${tag}"`, tag.replaceAll(".", "\\\\.")]) {
+        assert.equal(text.includes(copy), false,
+          `security/${name} repeats ${copy}; deploy/compose.security.yaml is the only pin Dependabot moves`);
+      }
+    }
+  }
+});
+
+test("given the passive alert dispositions, when ZAP is updated, then the pull request asks for their review", () => {
+  // given
+  const dispositions = JSON.parse(readFileSync(new URL("../security/passive-alert-dispositions.json", import.meta.url), "utf8"));
+  const records = Object.values(dispositions).filter(Array.isArray).flat();
+
+  // then
+  assert.ok(records.length > 0);
+  for (const record of records) {
+    assert.equal(record.scannerVersion, zapVersion,
+      "a disposition holds only for the ZAP release it was reviewed against; review them for the deployed release");
+  }
 });
 
 test("given docker commands that end with their process, when running them, then no clock is put over any", () => {

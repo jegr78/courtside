@@ -148,6 +148,9 @@ test("given isolated role sessions and a canary-only scan, when assessing, then 
   const mismatchedProof = structuredClone(evidence);
   mismatchedProof.lifecycleProof.fingerprint = `sha256:${"f".repeat(64)}`;
   assert.throws(() => validateAuthenticatedZapEvidence(mismatchedProof), /lifecycle proof/);
+  const otherScanner = { ...structuredClone(evidence), image: evidence.image.replace(/:[\w.]+@/, ":9.9.9@") };
+  assert.throws(() => validateAuthenticatedZapEvidence(otherScanner), /contradicts its pinned policy/,
+    "evidence from a scanner the Compose file does not pin is refused");
   const forgedTimeline = structuredClone(evidence);
   forgedTimeline.lifecycleProof.transitions.at(-1).reference = "unrelated-retest";
   assert.throws(() => validateAuthenticatedZapEvidence(forgedTimeline), /transition history/);
