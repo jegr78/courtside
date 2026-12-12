@@ -18,9 +18,9 @@ import {
   createCandidate, createFinding, fingerprintFinding, recordRetest, transitionFinding,
   validateFindingTimeline
 } from "./security-triage.mjs";
+import { readSecurityPolicy } from "./security-tool-images.mjs";
 
-export const authenticatedZapPolicy = Object.freeze(JSON.parse(readFileSync(
-  new URL("../security/zap-authenticated-policy.json", import.meta.url), "utf8")));
+export const authenticatedZapPolicy = Object.freeze(readSecurityPolicy("zap-authenticated-policy.json", "zap"));
 export const authenticatedZapPlanSessionPlaceholder =
   "__Host-SESSION=[SYNTHETIC]; __Host-XSRF-TOKEN=[SYNTHETIC]";
 
@@ -340,6 +340,7 @@ export function validateAuthenticatedZapEvidence(evidence) {
   const actualRoles = evidence.roles.map(({ role }) => role).toSorted();
   if (JSON.stringify(actualRoles) !== JSON.stringify(expectedRoles)
       || JSON.stringify(evidence.activeRuleIds) !== JSON.stringify(authenticatedZapPolicy.active.ruleIds)
+      || evidence.image !== authenticatedZapPolicy.image
       || evidence.policyDigest !== authenticatedZapPolicyDigest()
       || evidence.planDigest !== authenticatedZapPlanDigest()
       || evidence.requestCount > authenticatedZapPolicy.requestLimit + authenticatedZapPolicy.roles.length * 3) {

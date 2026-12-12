@@ -2,14 +2,15 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { deployedSecurityImage, securityComposeFile } from "./security-tool-images.mjs";
 
 const repository = join(dirname(fileURLToPath(import.meta.url)), "..");
 const yaml = createRequire(new URL("../frontend/package.json", import.meta.url))("js-yaml");
 const digestPattern = /@sha256:[a-f0-9]{64}$/;
-const policyFiles = {
-  safe: ["zap-authenticated-policy.json"],
-  active: ["zap-authenticated-policy.json", "openapi-fuzz-policy.json"],
-  destructive: ["zap-authenticated-policy.json", "openapi-fuzz-policy.json", "resource-abuse-policy.json"],
+const scannerServices = {
+  safe: ["zap"],
+  active: ["zap", "schemathesis"],
+  destructive: ["zap", "schemathesis", "k6-abuse"],
 };
 
 function requirePinned(image, source) {
@@ -20,17 +21,15 @@ function requirePinned(image, source) {
 }
 
 export function assessmentImages(profile, paths = {}) {
-  const policies = policyFiles[profile];
-  if (!policies) {
+  const selected = scannerServices[profile];
+  if (!selected) {
     throw new Error(`Unknown security assessment profile: ${profile}`);
   }
   const compose = paths.compose ?? join(repository, "deploy/compose.security.yaml");
-  const policyDirectory = paths.policyDirectory ?? join(repository, "security");
-  const scannerImages = new Map([...new Set(Object.values(policyFiles).flat())].map((file) => {
-    const path = join(policyDirectory, file);
-    return [file, requirePinned(JSON.parse(readFileSync(path, "utf8")).image, path)];
-  }));
-  const scanners = policies.map((file) => scannerImages.get(file));
+  const scannerCompose = readFileSync(securityComposeFile(repository), "utf8");
+  const scannerImages = new Map([...new Set(Object.values(scannerServices).flat())].map((service) =>
+    [service, requirePinned(deployedSecurityImage(service, scannerCompose), securityComposeFile(repository))]));
+  const scanners = selected.map((service) => scannerImages.get(service));
   const inactiveScanners = new Set([...scannerImages.values()].filter((image) => !scanners.includes(image)));
   const candidateImages = new Map([
     ["app", "${COURTSIDE_SECURITY_IMAGE:?required}"],

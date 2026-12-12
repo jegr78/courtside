@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { deployedSecurityImage, readRunContract, securityComposeFile } from "./security-tool-images.mjs";
 
 const require = createRequire(new URL("../frontend/package.json", import.meta.url));
 const Ajv = require("ajv/dist/2020").default;
@@ -78,6 +79,10 @@ function validateEvidence(root, toolId, evidence) {
   assertExactEvidenceLists(root, toolId, evidence);
 }
 
+const scannerServices = {
+  "passive-deployment": "zap", "authenticated-zap": "zap", "openapi-fuzzer": "schemathesis", "resource-abuse": "k6-abuse"
+};
+
 // The schemas leave list lengths open so they need no upkeep; the exact lists come from the same root.
 export function assertExactEvidenceLists(root, toolId, evidence) {
   const sorted = (values) => JSON.stringify([...values].toSorted());
@@ -93,10 +98,18 @@ export function assertExactEvidenceLists(root, toolId, evidence) {
         !== sorted((evidence.checks ?? []).map(({ id }) => id))) {
     fail("passive-deployment evidence does not cover exactly its required checks");
   }
+  const service = scannerServices[toolId];
+  const compose = securityComposeFile(root);
+  if (service !== undefined && existsSync(compose)) {
+    const image = toolId === "passive-deployment" ? evidence.zap?.image : evidence.image;
+    if (image !== deployedSecurityImage(service, readFileSync(compose, "utf8"))) {
+      fail(`${toolId} evidence names another scanner image than its tree's Compose file pins`);
+    }
+  }
 }
 
 function expectedPlan(contractPath, catalogPath, profile) {
-  const contract = JSON.parse(readFileSync(contractPath, "utf8"));
+  const contract = readRunContract(contractPath);
   const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
   const selectedTests = contract.selectedTests.filter((testId) =>
     catalog.tests.some((entry) => entry.id === testId && entry.profile === profile));

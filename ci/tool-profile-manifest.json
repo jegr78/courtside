@@ -251,6 +251,8 @@
     { "path": "tools/security-tool-acknowledgement.test.mjs", "profiles": ["tooling"], "test": true },
     { "path": "tools/security-tool-comparison.mjs", "profiles": ["full"], "test": false },
     { "path": "tools/security-tool-comparison.test.mjs", "profiles": ["tooling"], "test": true },
+    { "path": "tools/security-tool-images.mjs", "profiles": ["full"], "test": false },
+    { "path": "tools/security-tool-images.test.mjs", "profiles": ["tooling"], "test": true },
     { "path": "tools/security-triage.mjs", "profiles": ["full"], "test": false },
     { "path": "tools/security-triage.test.mjs", "profiles": ["tooling"], "test": true },
     { "path": "tools/security-trivy-database.mjs", "profiles": ["full"], "test": false },

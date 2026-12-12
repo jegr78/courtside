@@ -18,7 +18,7 @@
     },
     "tools": {
       "type": "array",
-      "items": { "$ref": "#/$defs/tool" }
+      "items": { "$ref": "#/$defs/contractTool" }
     },
     "selectedTests": {
       "type": "array",
@@ -54,6 +54,18 @@
           "uniqueItems": true,
           "items": { "type": "string", "pattern": "^CSA-[A-Z]+-[0-9]{3}$" }
         }
+      }
+    },
+    "contractTool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "testIds"],
+      "oneOf": [{ "required": ["version"] }, { "required": ["imageService"] }],
+      "properties": {
+        "id": { "$ref": "#/$defs/tool/properties/id" },
+        "version": { "$ref": "#/$defs/tool/properties/version" },
+        "imageService": { "enum": ["zap", "schemathesis", "k6-abuse"] },
+        "testIds": { "$ref": "#/$defs/tool/properties/testIds" }
       }
     }
   }

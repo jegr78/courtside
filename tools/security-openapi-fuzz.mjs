@@ -9,6 +9,7 @@ import { schemathesisConfiguration, schemathesisCredentials } from "./security-s
 import {
   admissionRefused, authorizationRequest, SecurityCookieJar, sendPacedByAdmission
 } from "./security-authorization.mjs";
+import { readSecurityPolicy } from "./security-tool-images.mjs";
 
 const methods = new Set(["get", "post", "put", "patch", "delete"]);
 const require = createRequire(new URL("../frontend/package.json", import.meta.url));
@@ -30,8 +31,7 @@ const ajv = new Ajv({ strict: true, allErrors: true });
 ajv.addSchema(lifecycleSchema);
 const validateEvidenceSchema = ajv.compile(evidenceSchema);
 
-export const openApiFuzzPolicy = Object.freeze(JSON.parse(readFileSync(
-  new URL("../security/openapi-fuzz-policy.json", import.meta.url), "utf8")));
+export const openApiFuzzPolicy = Object.freeze(readSecurityPolicy("openapi-fuzz-policy.json", "schemathesis"));
 
 // The provenance a finding carries has to name the image that produced it, so it is cut from that
 // image rather than written beside it, where the two could drift apart unnoticed.

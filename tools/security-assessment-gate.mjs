@@ -2,12 +2,15 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { readRunContract } from "./security-tool-images.mjs";
 
 const require = createRequire(new URL("../frontend/package.json", import.meta.url));
 const manifestSchema = JSON.parse(readFileSync(new URL("../security/run-manifest.schema.json", import.meta.url), "utf8"));
 const gateSchema = JSON.parse(readFileSync(new URL("../security/assessment-gate.schema.json", import.meta.url), "utf8"));
 const contractSchema = JSON.parse(readFileSync(new URL("../security/run-contract.schema.json", import.meta.url), "utf8"));
-const runContract = JSON.parse(readFileSync(new URL("../security/run-contract.json", import.meta.url), "utf8"));
+let resolvedContract;
+const runContract = () =>
+  resolvedContract ??= readRunContract(fileURLToPath(new URL("../security/run-contract.json", import.meta.url)));
 const catalog = JSON.parse(readFileSync(new URL("../security/assessment-catalog.json", import.meta.url), "utf8"));
 // Compiled on first use so that importing this module needs nothing installed; the workflows that
 // reach a validation install the dependency, the ones that only load the module do not have to.
@@ -43,13 +46,13 @@ export function assessmentGateRecord(manifestBytes, expected) {
   if (manifest.profile !== expected.profile) fail("profile differs from the required profile");
   if (subject !== expected.subject) fail("assessed image differs from the required digest");
   if (manifest.application.commit !== expected.sourceCommit) fail("source commit differs from the required commit");
-  const selectedTests = runContract.selectedTests.filter((testId) =>
+  const selectedTests = runContract().selectedTests.filter((testId) =>
     catalog.tests.some((entry) => entry.id === testId && entry.profile === manifest.profile));
   if (JSON.stringify(manifest.selectedTests) !== JSON.stringify(selectedTests)) fail("required test coverage is incomplete");
-  if (JSON.stringify(manifest.budgets) !== JSON.stringify(runContract.profiles[manifest.profile])) {
+  if (JSON.stringify(manifest.budgets) !== JSON.stringify(runContract().profiles[manifest.profile])) {
     fail("run budgets differ from the pinned contract");
   }
-  const expectedTools = runContract.tools.filter((tool) => tool.id === "target-identity"
+  const expectedTools = runContract().tools.filter((tool) => tool.id === "target-identity"
     || tool.testIds.some((testId) => selectedTests.includes(testId)));
   if (JSON.stringify(manifest.tools) !== JSON.stringify(expectedTools)) fail("tool identities differ from the pinned contract");
   if (manifest.outcome === "passed" && manifest.toolResults.some(({ outcome }) => outcome !== "passed")) {

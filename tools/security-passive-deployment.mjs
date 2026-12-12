@@ -6,6 +6,7 @@ import { join } from "node:path";
 import tls from "node:tls";
 import { createRequire } from "node:module";
 import { redactSecurityText } from "./security-runner.mjs";
+import { deployedSecurityImage, imageTag } from "./security-tool-images.mjs";
 
 const require = createRequire(new URL("../frontend/package.json", import.meta.url));
 const evidenceSchema = JSON.parse(readFileSync(new URL(
@@ -30,16 +31,10 @@ function validateEvidence(evidence) {
 
 // Dependabot bumps the deployment and nothing beside it, so the scanner's version and digest are
 // read from there rather than repeated here, where nothing would keep them in step.
-export const zapImage = deployedZapImage();
-export const zapVersion = zapImage.slice(zapImage.indexOf(":") + 1, zapImage.indexOf("@"));
+export const zapImage = deployedSecurityImage("zap");
+export const zapVersion = imageTag(zapImage);
 export const passiveScannerOrigin = "http://scanner-gateway:8090";
 
-function deployedZapImage() {
-  const compose = new URL("../deploy/compose.security.yaml", import.meta.url);
-  const found = /zaproxy\/zap-stable:[\w.]+@sha256:[a-f0-9]{64}/.exec(readFileSync(compose, "utf8"));
-  if (!found) throw new Error(`${compose.pathname} names no ZAP image pinned by digest`);
-  return found[0];
-}
 const securityHeaders = [
   "content-security-policy", "x-content-type-options", "x-frame-options", "referrer-policy", "permissions-policy"
 ];
@@ -469,6 +464,9 @@ export function assertPassiveDeploymentEvidence(evidence) {
   }
   if (JSON.stringify(evidence.checks.map(({ id }) => id).toSorted()) !== JSON.stringify(requiredPassiveCheckIds)) {
     throw new Error("The passive assessment evidence is missing required checks");
+  }
+  if (evidence.zap.image !== zapImage || evidence.zap.version !== zapVersion) {
+    throw new Error("The passive assessment evidence comes from another ZAP release than deploy/compose.security.yaml pins");
   }
   const fingerprints = new Set();
   for (const alert of evidence.zap.alerts) {
