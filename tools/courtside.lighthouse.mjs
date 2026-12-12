@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { PINNED_BROWSER_IMAGE } from "../frontend/e2e/container-images.ts";
+import { pinnedBrowserImage } from "../frontend/e2e/container-images.ts";
 import { summaryMarkdown } from "../lighthouse/pages.mjs";
 import {
   assertPerformanceSource, containerUserArguments, localRequest, performanceIdentityRequest, perfComposePlan
@@ -22,7 +22,7 @@ export function lighthouseContainerPlan({ root, output, stateFile, administrator
       "-e", "LIGHTHOUSE_ADMINISTRATOR=/run/courtside/administrator.json",
       "-v", `${join(root, "lighthouse")}:/lighthouse:ro`, "-v", `${stateFile}:/run/courtside/perf.json:ro`,
       "-v", `${administratorFile}:/run/courtside/administrator.json`,
-      "-v", `${output}:/results`, PINNED_BROWSER_IMAGE, "node", "/lighthouse/run.mjs"]
+      "-v", `${output}:/results`, pinnedBrowserImage(), "node", "/lighthouse/run.mjs"]
   };
 }
 

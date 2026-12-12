@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PINNED_BROWSER_IMAGE } from "../frontend/e2e/container-images.ts";
+import { pinnedBrowserImage } from "../frontend/e2e/container-images.ts";
 import { landingFailure, lighthousePlan, reportSummary, resolvedPath, summaryMarkdown } from "../lighthouse/pages.mjs";
 import { lighthouseContainerPlan, lighthouseOutcome, runLighthouse } from "./courtside.lighthouse.mjs";
 
@@ -90,7 +90,7 @@ test("given the Lighthouse package, when its browser is read, then it drives the
   const manifest = json("lighthouse/package.json");
   const lock = json("lighthouse/package-lock.json");
   // when
-  const imageVersion = /playwright:v([\d.]+)-/.exec(PINNED_BROWSER_IMAGE)?.[1];
+  const imageVersion = /playwright:v([\d.]+)-/.exec(pinnedBrowserImage())?.[1];
   // then
   assert.equal(manifest.dependencies["playwright-core"], imageVersion, "the driver matches the browser image");
   assert.equal(lock.packages["node_modules/playwright-core"].version, imageVersion);
@@ -103,7 +103,7 @@ test("given a verified performance target, when the Lighthouse container is plan
     stateFile: "/repo/build/perf-environment.json", administratorFile: "/repo/build/lighthouse-administrator.json",
     certificatePin: "pin=", name: "courtside-lighthouse-test", user: ["--user", "1000:1000"] });
   // then
-  assert.equal(plan.args.at(-3), PINNED_BROWSER_IMAGE);
+  assert.equal(plan.args.at(-3), pinnedBrowserImage());
   assert.deepEqual(plan.args.slice(plan.args.indexOf("--network"), plan.args.indexOf("--network") + 2),
     ["--network", "courtside-perf_load"]);
   assert.ok(plan.args.includes("/repo/lighthouse:/lighthouse:ro"), "the runner's code is mounted read-only");

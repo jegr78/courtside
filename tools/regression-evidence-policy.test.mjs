@@ -7,7 +7,7 @@ const fixtures = readFileSync(new URL("../frontend/e2e/fixtures.ts", import.meta
 const playwright = readFileSync(new URL("../frontend/playwright.config.ts", import.meta.url), "utf8");
 const eslint = readFileSync(new URL("../frontend/eslint.config.js", import.meta.url), "utf8");
 const setup = readFileSync(new URL("../frontend/e2e/global-setup.ts", import.meta.url), "utf8");
-const images = readFileSync(new URL("../frontend/e2e/container-images.ts", import.meta.url), "utf8");
+const images = readFileSync(new URL("../deploy/compose.browser.yaml", import.meta.url), "utf8");
 const snapshots = new URL("../frontend/e2e/visual-regression.spec.ts-snapshots/", import.meta.url);
 
 // The capture names come from the spec that takes them, so a surface added there needs no second list here.

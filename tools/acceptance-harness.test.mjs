@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { PINNED_BROWSER_IMAGE } from "../frontend/e2e/container-images.ts";
+import { pinnedBrowserImage } from "../frontend/e2e/container-images.ts";
 
 const json = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));
 const yaml = createRequire(new URL("../frontend/package.json", import.meta.url))("js-yaml");
@@ -2128,7 +2128,7 @@ test("given the pinned browser image, when its Playwright release is read, then 
   // given
   const acceptance = json("acceptance/package.json");
   // when
-  const release = /\/playwright:v([\d.]+)-/.exec(PINNED_BROWSER_IMAGE)?.[1];
+  const release = /\/playwright:v([\d.]+)-/.exec(pinnedBrowserImage())?.[1];
   // then
   assert.equal(release, acceptance.dependencies["@playwright/test"], "the self-test drives the browsers the image ships");
 });

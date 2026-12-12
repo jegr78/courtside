@@ -6,6 +6,7 @@ import { basename, relative, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { validateResourceCoverage, validateResourceTimeline } from "./browser-resource-observation.mjs";
+import { pinnedBrowserImage } from "../frontend/e2e/container-images.ts";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const frontend = resolve(root, "frontend");
@@ -354,13 +355,6 @@ export function compareIsolationVariants(records) {
   };
 }
 
-function readPinnedBrowserImage() {
-  const images = readFileSync(resolve(frontend, "e2e", "container-images.ts"), "utf8");
-  const image = /mcr\.microsoft\.com\/playwright:v[^"\s]+@sha256:[0-9a-f]{64}/.exec(images)?.[0];
-  if (image === undefined) throw new Error("The pinned Playwright browser image could not be read");
-  return image;
-}
-
 function journeySeedFingerprint() {
   const setup = readFileSync(resolve(frontend, "e2e", "global-setup.ts"), "utf8");
   const instant = /export const journeyInstant = "(?<value>[^"]+)"/.exec(setup)?.groups?.value;
@@ -500,7 +494,7 @@ async function runAttempt(options, updateExitCode = true) {
   const commit = sourceCommit();
   const treeState = sourceTreeState();
   const packageJson = JSON.parse(readFileSync(resolve(frontend, "package.json"), "utf8"));
-  const browserImage = readPinnedBrowserImage();
+  const browserImage = pinnedBrowserImage();
   const startedAt = new Date().toISOString();
   const attemptId = randomUUID();
   const cli = resolve(frontend, "node_modules", "@playwright", "test", "cli.js");
