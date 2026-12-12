@@ -411,7 +411,8 @@ for the instant being formatted. Club-time helpers and court-plan date labels sh
 The `lighthouse` workflow measures a published image with Lighthouse in the performance
 environment. A manual dispatch measures `ghcr.io/jegr78/courtside:booking-seed-nightly` unless it is
 given another fixtures image, and every release candidate calls it with its own booking-seed digest.
-It does not run in pull requests.
+A pull request that changes the Lighthouse runner, its tool or the pinned browser image runs it
+against the nightly booking seed, so the changed runner measures a known image.
 
 `node tools/courtside.mjs perf --fixtures-reference <image@sha256:digest>` pulls that fixtures image
 and starts the environment from it without building anything. `node tools/courtside.lighthouse.mjs

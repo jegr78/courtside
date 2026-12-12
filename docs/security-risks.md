@@ -397,7 +397,8 @@ when Stalwart retains the last valid certificate or offers an atomic reload.
 ## Active security suites do not run for every application pull request
 
 The required pull-request build runs contract, schema, source and passive checks. The active
-assessment is manually dispatched, while a weekly safe assessment runs against `main`. An
+assessment is manually dispatched, while a weekly safe assessment runs against `main` and on every
+pull request that changes the security deployment, policies or tools. An
 application-only change can reach `main` before active authorization and scanner suites exercise it.
 Reconsider when their measured runtime fits the normal gate or a scheduled active profile has an
 agreed budget.

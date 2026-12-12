@@ -203,7 +203,7 @@ test("given stable assessment suites, when scheduling them, then safe traffic is
   assert.match(scheduled, /schedule:[\s\S]+cron:/);
   assert.match(scheduled, /timeout-minutes:[^\n]+45/);
   assert.match(scheduled, /security-run "\$RUN_ID" safe/);
-  assert.match(scheduled, /github\.event_name == 'schedule' && 'safe' \|\| inputs\.profile/);
+  assert.match(scheduled, /github\.event_name == 'workflow_dispatch' && inputs\.profile \|\| 'safe'/);
   assert.match(scheduled,
     /set -o pipefail[\s\S]+security-image-inventory\.mjs "\$ASSESSMENT_PROFILE" \| xargs -n1 docker pull/);
   assert.match(scheduled, /security-assessment-gate\.mjs/);
@@ -216,7 +216,7 @@ test("given stable assessment suites, when scheduling them, then safe traffic is
 test("given a manual baseline run, when selecting active, then the isolated workflow executes the complete active profile", () => {
   // when / then
   assert.match(scheduled, /workflow_dispatch:[\s\S]+profile:[\s\S]+options:[\s\S]+- safe[\s\S]+- active/);
-  assert.match(scheduled, /github\.event_name == 'schedule' && 'safe' \|\| inputs\.profile/);
+  assert.match(scheduled, /github\.event_name == 'workflow_dispatch' && inputs\.profile \|\| 'safe'/);
   assert.match(scheduled,
     /set -o pipefail[\s\S]+security-image-inventory\.mjs "\$ASSESSMENT_PROFILE" \| xargs -n1 docker pull/);
   assert.match(scheduled, /if: env\.PROFILE != 'safe'[\s\S]+security-run "\$RUN_ID" active[\s\S]+--authorize "authorize-active-\$RUN_ID"/);
@@ -257,7 +257,7 @@ test("given evidence nobody can open, when the hosted run finishes, then it is n
   assert.doesNotMatch(scheduled, /evidence\/(?:\*|zap|raw|authenticated)/);
   assert.match(scheduled, /outputs:\s+evidence-artifact: \$\{\{ steps\.records\.outputs\.artifact-id \}\}/);
   assert.match(scheduled, /- id: records\n\s+uses: actions\/upload-artifact@/);
-  assert.match(scheduled, /attest-evidence:[\s\S]+needs: assessment[\s\S]+if: always\(\) && needs\.assessment\.outputs\.evidence-artifact != ''/);
+  assert.match(scheduled, /attest-evidence:[\s\S]+needs: assessment[\s\S]+if: always\(\) && github\.event_name != 'pull_request' && needs\.assessment\.outputs\.evidence-artifact != ''/);
   assert.match(scheduled, /subject-path: build\/security-gate\/manifest\*\.json/);
   assert.match(scheduled, /attest-evidence:[\s\S]+permissions:[\s\S]+attestations: write[\s\S]+id-token: write/);
   assert.doesNotMatch(workflowPermissions, /attestations: write|id-token: write/);
