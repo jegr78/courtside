@@ -39,7 +39,7 @@ import {
 } from "./resource-timeline";
 import { ResourceSampling } from "./resource-sampling";
 import { browserLanguage } from "./browser-language";
-import { browserSetupImages, deployedMailSinkImage, deployedPostgresImage, deployedProxyImage, PINNED_BROWSER_IMAGE } from "./container-images";
+import { browserSetupImages, deployedMailSinkImage, deployedPostgresImage, deployedProxyImage, pinnedBrowserImage } from "./container-images";
 import { prepareBrowserImages } from "./image-preparation";
 import {
   browserContainerLabels,
@@ -897,7 +897,7 @@ export async function startJourneyService(): Promise<StartedJourneyService> {
     // The peer needs a TLS client rather than a browser, and the pinned browser image is the only
     // image this harness already vouches for.
     const startSecondPeer = (): Promise<StartedTestContainer> => {
-      startingSecondPeer ??= new GenericContainer(PINNED_BROWSER_IMAGE)
+      startingSecondPeer ??= new GenericContainer(pinnedBrowserImage())
         .withNetwork(clubNetwork!)
         .withCopyContentToContainer([
           { content: rootCertificate, target: "/etc/courtside/club-authority.pem" }
@@ -962,7 +962,7 @@ export async function startJourneyService(): Promise<StartedJourneyService> {
           }));
       };
       const container = await startOwnedBrowserContainer(
-        async (created) => new ObservableGenericContainer(PINNED_BROWSER_IMAGE, created)
+        async (created) => new ObservableGenericContainer(pinnedBrowserImage(), created)
           .withLabels(browserContainerLabels(journeyId, startupId))
           .withNetwork(clubNetwork!)
           .withCopyDirectoriesToContainer([

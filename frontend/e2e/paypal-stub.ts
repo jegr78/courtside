@@ -1,5 +1,5 @@
 import { GenericContainer, Wait, type StartedNetwork, type StartedTestContainer } from "testcontainers";
-import { PINNED_BROWSER_IMAGE } from "./container-images";
+import { pinnedBrowserImage } from "./container-images";
 
 export const PAYPAL_STUB_HOST = "paypal-sandbox.test";
 const PAYPAL_STUB_PORT = 8080;
@@ -103,7 +103,7 @@ export interface StartedPayPalStub {
 
 // The pinned browser image carries Node, and it is the only image this harness already vouches for.
 export async function startPayPalStub(network: StartedNetwork): Promise<StartedPayPalStub> {
-  const container = await new GenericContainer(PINNED_BROWSER_IMAGE)
+  const container = await new GenericContainer(pinnedBrowserImage())
     .withNetwork(network)
     .withNetworkAliases(PAYPAL_STUB_HOST)
     .withCommand(["node", "-e", PAYPAL_STUB_SCRIPT, `http://${PAYPAL_STUB_HOST}:${PAYPAL_STUB_PORT}`, String(PAYPAL_STUB_PORT)])

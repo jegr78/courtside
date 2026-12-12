@@ -6,9 +6,6 @@ import { fileURLToPath } from "node:url";
 // Resolved on use, because a jsdom test that imports the setup sees no file URL here.
 const frontend = (): string => fileURLToPath(new URL("..", import.meta.url));
 
-export const PINNED_BROWSER_IMAGE =
-  "mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5";
-
 // Qualifying against something a club does not run proves nothing about what it does, so every
 // reference here is read from the deployment rather than repeated beside it.
 function deployedImage(composeFile: string, pattern: RegExp, what: string): string {
@@ -28,6 +25,10 @@ export function deployedMailSinkImage(): string {
     /axllent\/mailpit(?::[\w.-]+)?@sha256:[a-f0-9]{64}/, "Mailpit");
 }
 
+export function pinnedBrowserImage(): string {
+  return deployedImage("compose.browser.yaml", /mcr\.microsoft\.com\/playwright:v[\w.-]+@sha256:[a-f0-9]{64}/, "Playwright");
+}
+
 export function deployedProxyImage(): string {
   return deployedImage("compose.caddy.yaml", /caddy(?::[\w.-]+)?@sha256:[a-f0-9]{64}/, "Caddy");
 }
@@ -43,10 +44,10 @@ export function reaperImage(environment: NodeJS.ProcessEnv = process.env): strin
 }
 
 export function browserSetupImages(): string[] {
-  return [reaperImage(), deployedPostgresImage(), deployedMailSinkImage(), deployedProxyImage(), PINNED_BROWSER_IMAGE];
+  return [reaperImage(), deployedPostgresImage(), deployedMailSinkImage(), deployedProxyImage(), pinnedBrowserImage()];
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const images = process.argv[2] === "--browser" ? [PINNED_BROWSER_IMAGE] : browserSetupImages();
+  const images = process.argv[2] === "--browser" ? [pinnedBrowserImage()] : browserSetupImages();
   process.stdout.write(`${images.join("\n")}\n`);
 }

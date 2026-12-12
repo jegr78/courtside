@@ -177,3 +177,17 @@ test("given the list the setup module prints, when it reaches the pull as one ar
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("given the browser image, when the journeys read it, then deploy/compose.browser.yaml is its only pin", () => {
+  // given
+  const pinned = yaml.load(read("deploy/compose.browser.yaml")).services.browser.image;
+
+  // when
+  const image = images.pinnedBrowserImage();
+
+  // then
+  assert.equal(image, pinned);
+  assert.match(pinned, /^mcr\.microsoft\.com\/playwright:v[\d.]+-noble@sha256:[a-f0-9]{64}$/);
+  assert.doesNotMatch(read("frontend/e2e/container-images.ts"), /mcr\.microsoft\.com\/playwright:v/,
+    "Dependabot moves the Compose pin only, so the module must not repeat it");
+});

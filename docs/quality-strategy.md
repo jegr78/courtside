@@ -304,7 +304,8 @@ there: unsaved settings, an opening-hours impact, a retention preview, an import
 refusal, a person with a guardian, a managed appointment and a series preview.
 
 **The renderer is pinned, not the host.** Every project draws its browser from the Playwright image
-matching the installed Playwright version, addressed by digest, started as a browser server by the
+matching the installed Playwright version, addressed by the digest `deploy/compose.browser.yaml` pins
+so that Dependabot moves it with the Playwright packages, started as a browser server by the
 journey service and reached over `connect`. Nothing installs a browser on the runner, so no gate
 waits on distribution packages. The digest addresses a multi-architecture image index, however;
 Docker selects an architecture-specific image beneath it. GitHub's x64 runner is therefore the
