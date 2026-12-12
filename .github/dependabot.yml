@@ -5,6 +5,9 @@ multi-ecosystem-groups:
       interval: weekly
     commit-message:
       prefix: fix
+    update-types:
+      - minor
+      - patch
 
 updates:
   - package-ecosystem: maven
