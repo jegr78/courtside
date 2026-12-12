@@ -19,16 +19,12 @@ export function validateDependabot(candidate) {
   assert.ok(Array.isArray(candidate.updates));
   const locations = candidate.updates.map((update) => {
     assert.deepEqual(Object.keys(update).sort(), Object.keys(update).filter((key) =>
-      ["directory", "multi-ecosystem-group", "open-pull-requests-limit", "package-ecosystem", "patterns"].includes(key)).sort(),
-      "schedule and commit message belong to the group, and no ecosystem ignores or regroups its updates");
+      ["directory", "multi-ecosystem-group", "package-ecosystem", "patterns"].includes(key)).sort(),
+      "Dependabot refuses the whole file when a group-only option such as a schedule, prefix or pull request limit sits on an entry");
     assert.equal(typeof update["package-ecosystem"], "string");
     assert.equal(typeof update.directory, "string");
     assert.equal(update["multi-ecosystem-group"], GROUP, `${update["package-ecosystem"]}:${update.directory} joins the weekly group`);
     assert.deepEqual(update.patterns, ["*"], `${update["package-ecosystem"]}:${update.directory} brings every dependency`);
-    if (update["open-pull-requests-limit"] !== undefined) {
-      assert.ok(Number.isInteger(update["open-pull-requests-limit"]));
-      assert.ok(update["open-pull-requests-limit"] >= 1 && update["open-pull-requests-limit"] <= 100);
-    }
     return `${update["package-ecosystem"]}:${update.directory}`;
   });
   assert.deepEqual(locations.sort(), LOCATIONS);
@@ -88,7 +84,7 @@ test("given the weekly group drifts, when validating, then every update stays in
     (update) => { update["commit-message"] = { prefix: "ci" }; },
     (update) => { update.groups = { routine: { patterns: ["*"] } }; },
     (update) => { update.ignore = [{ "dependency-name": "*", "update-types": ["version-update:semver-patch"] }]; },
-    (update) => { update["open-pull-requests-limit"] = "five"; }
+    (update) => { update["open-pull-requests-limit"] = 5; }
   ];
 
   // when / then

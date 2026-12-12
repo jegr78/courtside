@@ -9,7 +9,6 @@ multi-ecosystem-groups:
 updates:
   - package-ecosystem: maven
     directory: "/"
-    open-pull-requests-limit: 5
     patterns: ["*"]
     multi-ecosystem-group: dependencies
 
