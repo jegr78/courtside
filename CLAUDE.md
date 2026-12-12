@@ -368,6 +368,9 @@ is now public enough to need.
   that subject into the squashed body, and release-please reads it as a second change with its own
   release-note entry. A single-commit branch therefore carries the pull request title as its commit
   subject, and `PR Title Lint` refuses the pull request otherwise.
+  Dependabot's weekly pull request is the one exception: its single commit concatenates one `fix:`
+  header per ecosystem, so each ecosystem gets its own release-note entry under the title's, and the
+  lint checks only its title.
 
   Choose the type from what the change does to a **consumer of the API**, not from how the diff
   looks. A branch that is mostly refactoring but ends up correcting a response a member sees is a

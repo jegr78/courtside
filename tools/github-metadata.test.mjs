@@ -14,8 +14,8 @@ export function validateDependabot(candidate) {
   assert.deepEqual(Object.keys(candidate).sort(), ["multi-ecosystem-groups", "updates", "version"]);
   assert.equal(candidate.version, 2);
   assert.deepEqual(candidate["multi-ecosystem-groups"], {
-    [GROUP]: { schedule: { interval: "weekly" }, "commit-message": { prefix: "fix" } }
-  }, "one weekly pull request carries every update, majors included, so none is silently left out");
+    [GROUP]: { schedule: { interval: "weekly" }, "commit-message": { prefix: "fix" }, "update-types": ["minor", "patch"] }
+  }, "one weekly pull request carries every minor and patch update; a breaking major must not hold the rest back");
   assert.ok(Array.isArray(candidate.updates));
   const locations = candidate.updates.map((update) => {
     assert.deepEqual(Object.keys(update).sort(), Object.keys(update).filter((key) =>
@@ -30,6 +30,9 @@ export function validateDependabot(candidate) {
   assert.deepEqual(locations.sort(), LOCATIONS);
 }
 
+const STRICT = "github.event.pull_request.user.login != 'dependabot[bot]'";
+const DEPENDABOT = "github.event.pull_request.user.login == 'dependabot[bot]'";
+
 export function validatePullRequestTitleWorkflow(candidate) {
   assert.deepEqual(Object.keys(candidate).sort(), ["jobs", "name", "on", "permissions"]);
   assert.deepEqual(candidate.on, { pull_request: { types: ["opened", "edited", "reopened", "synchronize"] } },
@@ -39,12 +42,19 @@ export function validatePullRequestTitleWorkflow(candidate) {
   const title = candidate.jobs.title;
   assert.deepEqual(Object.keys(title).sort(), ["name", "runs-on", "steps"]);
   assert.equal(title["runs-on"], "ubuntu-latest");
-  assert.equal(title.steps.length, 1);
-  assert.match(title.steps[0].uses, /^amannn\/action-semantic-pull-request@[a-f0-9]{40}$/);
-  assert.deepEqual(Object.keys(title.steps[0]).sort(), ["env", "uses", "with"]);
-  assert.deepEqual(title.steps[0].env, { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" });
-  assert.deepEqual(title.steps[0].with, { validateSingleCommit: true, validateSingleCommitMatchesPrTitle: true },
+  assert.equal(title.steps.length, 2);
+  for (const step of title.steps) {
+    assert.match(step.uses, /^amannn\/action-semantic-pull-request@[a-f0-9]{40}$/);
+    assert.deepEqual(Object.keys(step).sort(), ["env", "if", "uses", "with"]);
+    assert.deepEqual(step.env, { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" });
+  }
+  const [strict, dependabot] = title.steps;
+  assert.equal(strict.if, STRICT);
+  assert.deepEqual(strict.with, { validateSingleCommit: true, validateSingleCommitMatchesPrTitle: true },
     "a single commit whose subject differs from the title lands in the squash body and release-please lists it a second time");
+  assert.equal(dependabot.if, DEPENDABOT);
+  assert.deepEqual(dependabot.with, { validateSingleCommit: false },
+    "Dependabot's grouped commit holds one header per ecosystem, so only its title is checked");
 }
 
 test("given Dependabot metadata, when validating it, then every ecosystem joins one weekly group", () => {
@@ -67,11 +77,12 @@ test("given Dependabot metadata loses an ecosystem or gains an unknown root fiel
   assert.throws(() => validateDependabot(open));
 });
 
-test("given the weekly group drifts, when validating, then every update stays in it", () => {
+test("given the weekly group drifts, when validating, then every minor and patch update stays in it", () => {
   // given
   const source = parse(readFileSync(new URL("../.github/dependabot.yml", import.meta.url), "utf8"));
   const groupMutations = [
-    (group) => { group["update-types"] = ["minor", "patch"]; },
+    (group) => { group["update-types"].push("major"); },
+    (group) => { delete group["update-types"]; },
     (group) => { group["commit-message"] = { prefix: "ci" }; },
     (group) => { group.schedule = { interval: "daily" }; },
     (group) => { group.labels = ["dependencies"]; }
@@ -114,7 +125,15 @@ test("given the PR title workflow gains code execution or a floating action, whe
   const executable = structuredClone(source);
   executable.jobs.title.steps.push({ run: "echo unsafe" });
   const floating = structuredClone(source);
-  floating.jobs.title.steps[0].uses = "amannn/action-semantic-pull-request@v6";
+  floating.jobs.title.steps[1].uses = "amannn/action-semantic-pull-request@v6";
+  const everyoneExempt = structuredClone(source);
+  everyoneExempt.jobs.title.steps[0].if = "false";
+  const exemptionWidened = structuredClone(source);
+  exemptionWidened.jobs.title.steps[1].if = "always()";
+  const strictStepLoosened = structuredClone(source);
+  strictStepLoosened.jobs.title.steps[0].with = { validateSingleCommit: true };
+  const dependabotMatched = structuredClone(source);
+  dependabotMatched.jobs.title.steps[1].with = { validateSingleCommit: true, validateSingleCommitMatchesPrTitle: true };
   const baseAuthority = structuredClone(source);
   baseAuthority.on = { pull_request_target: source.on.pull_request };
 
@@ -122,6 +141,10 @@ test("given the PR title workflow gains code execution or a floating action, whe
   assert.throws(() => validatePullRequestTitleWorkflow(executable));
   assert.throws(() => validatePullRequestTitleWorkflow(floating));
   assert.throws(() => validatePullRequestTitleWorkflow(baseAuthority));
+  assert.throws(() => validatePullRequestTitleWorkflow(everyoneExempt));
+  assert.throws(() => validatePullRequestTitleWorkflow(exemptionWidened));
+  assert.throws(() => validatePullRequestTitleWorkflow(strictStepLoosened), /release-please lists it a second time/);
+  assert.throws(() => validatePullRequestTitleWorkflow(dependabotMatched), /only its title is checked/);
 });
 
 export function validateCodeOwners(source) {
