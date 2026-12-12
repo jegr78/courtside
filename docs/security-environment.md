@@ -210,7 +210,8 @@ without a host-bound token fails closed. Deliberate missing-CSRF probes do not a
 a token, and a refresh never signs an actor in or restores a revoked session.
 
 Scheduled safe assessments are defined in
-[`security-assessment.yml`](../.github/workflows/security-assessment.yml). The active assessment a
+[`security-assessment.yml`](../.github/workflows/security-assessment.yml). A pull request that changes the
+security deployment, its policies or the security tools runs the same safe profile there. The active assessment a
 release requires is defined in [`release-gates.yml`](../.github/workflows/release-gates.yml), which
 both the release and the nightly `build` call. Destructive execution is never scheduled and has
 no remote workflow. Run it through the local CLI with the exact digest, source commit and

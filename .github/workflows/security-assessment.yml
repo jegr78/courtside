@@ -1,6 +1,13 @@
 name: security assessment
 
 on:
+  pull_request:
+    paths:
+      - 'deploy/compose.security.yaml'
+      - 'deploy/Caddyfile.security*'
+      - 'security/**'
+      - 'tools/security-*'
+      - '.github/workflows/security-assessment.yml'
   schedule:
     - cron: '23 2 * * 3'
   workflow_dispatch:
@@ -16,7 +23,7 @@ on:
           - baseline
 
 concurrency:
-  group: scheduled-security-assessment
+  group: ${{ github.event_name == 'pull_request' && format('security-assessment-{0}', github.ref) || 'scheduled-security-assessment' }}
   cancel-in-progress: false
 
 permissions: {}
@@ -30,7 +37,7 @@ jobs:
     outputs:
       evidence-artifact: ${{ steps.records.outputs.artifact-id }}
     env:
-      PROFILE: ${{ github.event_name == 'schedule' && 'safe' || inputs.profile }}
+      PROFILE: ${{ github.event_name == 'workflow_dispatch' && inputs.profile || 'safe' }}
       RUN_ID: assessment-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -193,7 +200,7 @@ jobs:
 
   attest-evidence:
     needs: assessment
-    if: always() && needs.assessment.outputs.evidence-artifact != ''
+    if: always() && github.event_name != 'pull_request' && needs.assessment.outputs.evidence-artifact != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

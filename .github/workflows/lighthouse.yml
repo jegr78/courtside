@@ -1,6 +1,12 @@
 name: lighthouse
 
 on:
+  pull_request:
+    paths:
+      - 'lighthouse/**'
+      - 'tools/courtside.lighthouse.mjs'
+      - 'deploy/compose.browser.yaml'
+      - '.github/workflows/lighthouse.yml'
   workflow_dispatch:
     inputs:
       fixtures-image:
@@ -44,7 +50,7 @@ jobs:
       - id: fixtures
         name: Resolve the fixtures image to its digest
         env:
-          FIXTURES_IMAGE: ${{ inputs.fixtures-image }}
+          FIXTURES_IMAGE: ${{ inputs.fixtures-image || 'ghcr.io/jegr78/courtside:booking-seed-nightly' }}
         run: |
           node tools/pull-images.mjs "$FIXTURES_IMAGE"
           echo "reference=$(docker image inspect --format '{{index .RepoDigests 0}}' "$FIXTURES_IMAGE")" >> "$GITHUB_OUTPUT"
