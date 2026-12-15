@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.6.0-rc.4](https://github.com/jegr78/courtside/compare/v0.6.0-rc.3...v0.6.0-rc.4) (2026-12-15)
+
+
+### Bug fixes
+
+* Bump the "dependencies" group with 5 updates across multiple ecosystems ([#2135](https://github.com/jegr78/courtside/issues/2135)) ([0d2a93e](https://github.com/jegr78/courtside/commit/0d2a93ef00392c309f719d87dd715e89741ec56c))
+* bump the deployment images, frontend packages, Lighthouse, Maven and the release-please action ([#2121](https://github.com/jegr78/courtside/issues/2121)) ([79199b5](https://github.com/jegr78/courtside/commit/79199b52c8fc72b199e12aab315f4a19e7260a90))
+* pin the Playwright browser image where Dependabot moves it ([#2129](https://github.com/jegr78/courtside/issues/2129)) ([561cd17](https://github.com/jegr78/courtside/commit/561cd1788074d3ae27ef5477744186815544aa8a))
+* read the security scanner images from the Compose file alone ([#2128](https://github.com/jegr78/courtside/issues/2128)) ([a7e8c2b](https://github.com/jegr78/courtside/commit/a7e8c2b84cfd6400410e2c0edefa71bb20aae266))
+* store a mailed code before the relay can deliver it ([#2136](https://github.com/jegr78/courtside/issues/2136)) ([9ecb94b](https://github.com/jegr78/courtside/commit/9ecb94bc9c2fd1a8426771871e6dd90b105c18df)), closes [#2081](https://github.com/jegr78/courtside/issues/2081)
+
+
+### Build and dependencies
+
+* **deps-dev:** bump protobufjs from 7.6.5 to 7.6.6 in /frontend ([#2123](https://github.com/jegr78/courtside/issues/2123)) ([83720cd](https://github.com/jegr78/courtside/commit/83720cd46cfd652a14e6522814b08a1bbd0821ac))
+
 ## 0.6.0 (2026-11-30)
 
 ### Features
