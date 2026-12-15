@@ -13,6 +13,9 @@ import { createHash } from "node:crypto";
 
 const repositoryRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
+const BREACH_STUB = Object.freeze({ COMPOSE_PROFILES: "breach-stub",
+  COURTSIDE_UAT_PASSWORD_BREACH_ENDPOINT: "http://password-breach:8080/range/" });
+
 function bounded(value, limit) {
   const text = String(value ?? "");
   return text.length > limit ? `${text.slice(0, limit)}...` : text;
@@ -37,7 +40,8 @@ export async function runUatSmoke({ args = process.argv.slice(2), environment = 
     }
     return response;
   };
-  const selectedEnvironment = immutable ? { ...environment, COURTSIDE_UAT_PROJECT: immutable.project } : environment;
+  const selectedEnvironment = immutable ? { ...environment, COURTSIDE_UAT_PROJECT: immutable.project }
+    : { ...environment, ...BREACH_STUB };
   const confirmation = args;
   const instance = uatInstance(selectedEnvironment);
   const compose = ["compose", "-p", instance.project, "-f", join(root, "deploy", "compose.uat.yaml")];
@@ -231,6 +235,7 @@ export async function runUatSmoke({ args = process.argv.slice(2), environment = 
       lifecycle.start(password);
       lifecycle.assertCandidate();
     } else {
+      composeRun("up", "-d", "password-breach");
       cli(startArguments, { ...smokeEnvironment, COURTSIDE_UAT_BOOTSTRAP_PASSWORD: password });
     }
     const appBefore = composeRun("ps", "-q", "app");

@@ -568,6 +568,34 @@ test("given a refusal that echoes the session cookie, when immutable smoke recor
   }
 });
 
+test("given the legacy UAT smoke, when it starts the candidate, then the breach check answers from the stub and not from the internet", async () => {
+  // given
+  const { runUatSmoke } = await import("./courtside.uat-smoke.mjs");
+  const root = mkdtempSync(join(tmpdir(), "legacy-breach-stub-"));
+  const calls = [];
+  const execute = (command, commandArgs, options) => {
+    calls.push({ command, args: commandArgs, env: options.env });
+    if (command !== process.execPath && commandArgs.includes("ps")) return { status: 1, stdout: "", stderr: "stop here" };
+    return { status: 0, stdout: "", stderr: "" };
+  };
+  try {
+    // when
+    await assert.rejects(runUatSmoke({ args: ["--confirm", "courtside-uat"], environment: {}, repository: root,
+      execute, request: smokeRequest(), platform: "linux", architecture: "x64" }));
+    // then
+    const start = calls.findIndex(({ command, args: commandArgs }) => command === process.execPath && commandArgs[1] === "uat");
+    const stub = calls.findIndex(({ args: commandArgs }) => commandArgs.at(-1) === "password-breach" && commandArgs.includes("up"));
+    assert.ok(stub >= 0 && stub < start, "the stub runs before the candidate sets its first password");
+    for (const index of [stub, start]) {
+      assert.equal(calls[index].env.COMPOSE_PROFILES, "breach-stub", "Compose renders the stub");
+      assert.equal(calls[index].env.COURTSIDE_UAT_PASSWORD_BREACH_ENDPOINT, "http://password-breach:8080/range/",
+        "the candidate asks the stub");
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("given a legacy UAT smoke that fails after start, when it stops, then the receipt says failed and the lifecycle output is kept", async () => {
   // given
   const { runUatSmoke } = await import("./courtside.uat-smoke.mjs");

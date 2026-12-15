@@ -194,6 +194,12 @@ records `status: "failed"` and the redacted failure. It keeps the redacted outpu
 `uat-reset` in `lifecycle.log`. The local release gates and the passive security assessment
 accept only a receipt with `status: "passed"`.
 
+The legacy smoke answers the candidate's password breach checks itself. It starts the
+`password-breach` service of the `breach-stub` Compose profile before the candidate and points
+`COURTSIDE_UAT_PASSWORD_BREACH_ENDPOINT` at it, so a slow `api.pwnedpasswords.com` cannot refuse a
+password and fail the qualification. The stub reports no password as breached. A UAT started
+without that profile, and every deployment from `deploy/compose.yaml`, asks the real service.
+
 ### Immutable PERFORMANCE and SECURITY reuse
 
 Select two distinct, locally imported engine-native IDs and the exact full source commit.
