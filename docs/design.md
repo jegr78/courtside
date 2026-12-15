@@ -1700,7 +1700,10 @@ message is not the one announcing that, a series message finds no occurrence lef
 reminder, its booking has already started by the time it is due. Every outcome stays on the row with
 its reason, and the message statistics count the messages that needed a retry. Credential creation
 and handover share a transaction, so a credential the relay never accepted does not replace the
-stored one, and no plaintext credential waits in the outbox. Credential issuance takes its account
+stored one, and no plaintext credential waits in the outbox. A reset, recovery or registration code
+is different: its recipient can type it in the moment the relay accepts the mail. Its issuer
+therefore commits it in a transaction of its own before the handover, and the outbox holds no lock
+on the account while it talks to the relay. Credential issuance takes its account
 lock after relay handover and password encoding. It checks controlled recovery before handover and
 again under that lock, and replaces the credential only while the stored password hash still matches
 the one read before handover. A password change during handover fails that credential job
@@ -1711,9 +1714,11 @@ password-reset-code jobs. The rescue message's retained queue sequence binds thi
 redemption as well, so an older job's first delivery or retry cannot issue new credentials.
 Credential and ordinary reset-code requests hold the account lock through queue creation and refuse
 or silently omit requests while recovery is pending. Explicit requests after redemption remain
-allowed. Before settling a successful handover, the same transaction checks the recovery boundary
-again while the issuer still holds the account lock. A later recovery rolls back that old job's
-credential or reset-token write. The outbox continues to serialize credential messages for one
+allowed. A reset-code job checks the recovery boundary under the account lock before its token
+commits. A credential job checks it again before settling a successful handover, while the issuer
+still holds the account lock, and a later recovery rolls back that job's credential write. A reset
+token that committed before recovery started is void, because starting recovery moves the account's
+security epoch. The outbox continues to serialize credential messages for one
 account.
 
 Every message addressed to an account also becomes an entry in that account's notification centre,

@@ -109,13 +109,13 @@ class ControlledAccountRecoveryTest extends AbstractIntegrationTest {
     @Test
     void givenPendingRecovery_whenNormalResetOrCredentialIssuanceRuns_thenNeitherInvalidatesTheRecovery() {
         // given
-        String oldCode = reset.issueFor(account).code();
+        String oldCode = reset.issueFor(account, () -> { }).code();
         UUID request = recovery.initiateFromMaintenance(account, true);
         String code = recovery.issueFor(account, request).code();
         long epoch = accounts.findById(account).orElseThrow().getSecurityEpoch();
         // when / then
         assertThatThrownBy(() -> reset.redeem(oldCode, "another-unusual-password")).isInstanceOf(ResetCodeInvalidException.class);
-        assertThatThrownBy(() -> reset.issueFor(account)).isInstanceOf(ResetCodeInvalidException.class);
+        assertThatThrownBy(() -> reset.issueFor(account, () -> { })).isInstanceOf(ResetCodeInvalidException.class);
         assertThatThrownBy(() -> credentials.issueFor(account, java.time.Instant.now().plusSeconds(300), issued -> {
             throw new AssertionError("A temporary credential must not be mailed during recovery");
         })).isInstanceOf(ResetCodeInvalidException.class);
@@ -452,12 +452,13 @@ class ControlledAccountRecoveryTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void givenAnOldResetCodeJobWaitingForTheAccount_whenRecoveryCommits_thenItsIssuedTokenRollsBack() throws Exception {
+    void givenAnOldResetCodeJobWaitingForTheAccount_whenRecoveryCommits_thenItIssuesNoToken() throws Exception {
         // given
         var passes = retainDeliveryPasses();
         ordinaryRecovery.mailAResetCode(username, "198.51.100.55");
         UUID message = jdbc.sql("SELECT id FROM message_record WHERE account_id = :id AND kind = 'ACCOUNT_PASSWORD_RESET_CODE'")
                 .param("id", account).query(UUID.class).single();
+        Runnable resetDelivery = passes.getLast();
         var delivery = new java.util.concurrent.atomic.AtomicReference<java.util.concurrent.Future<?>>();
         var transaction = new org.springframework.transaction.support.TransactionTemplate(transactions);
         try (var pool = Executors.newSingleThreadExecutor()) {
@@ -465,9 +466,16 @@ class ControlledAccountRecoveryTest extends AbstractIntegrationTest {
             transaction.executeWithoutResult(status -> {
                 jdbc.sql("SELECT id FROM user_account WHERE id = :id FOR UPDATE")
                         .param("id", account).query(UUID.class).single();
-                delivery.set(pool.submit(passes.getLast()));
+                delivery.set(pool.submit(resetDelivery));
                 awaitAccountWait();
-                completeRecovery();
+                recovery.initiateFromMaintenance(account, true);
+                String rescue = "RESCUE-CODE-HELD-BY-TEST";
+                jdbc.sql("UPDATE account_mfa_recovery SET code_hash = :hash, expires_at = :expires WHERE account_id = :id")
+                        .param("hash", ResetCodes.fingerprint("MFA_ACCOUNT_RESCUE:" + rescue))
+                        .param("expires", clock.instant().plusSeconds(600).atOffset(java.time.ZoneOffset.UTC))
+                        .param("id", account).update();
+                assertThat(recovery.redeem(username, rescue, "another-unusual-password", "198.51.100.2"))
+                        .isEqualTo(ControlledAccountRecovery.Redemption.ACCEPTED);
             });
             delivery.get().get(10, java.util.concurrent.TimeUnit.SECONDS);
             // then
@@ -476,7 +484,52 @@ class ControlledAccountRecoveryTest extends AbstractIntegrationTest {
             assertThat(messageReason(message)).isEqualTo("CredentialSupersededByRecovery");
             assertThat(messageCounter(message, "retries")).isZero();
             assertThat(jdbc.sql("SELECT count(*) FROM password_reset_token WHERE account_id = :id")
-                    .param("id", account).query(Integer.class).single()).isZero();
+                    .param("id", account).query(Integer.class).single())
+                    .as("a job the recovery superseded must not leave a code behind it")
+                    .isZero();
+        }
+    }
+
+    @Test
+    void givenAHolderWhoTypesTheRecoveryCodeTheMomentItArrives_whenTheyRedeemIt_thenNothingWaitsForTheHandover()
+            throws Exception {
+        // given
+        var passes = retainDeliveryPasses();
+        var redemption = new java.util.concurrent.atomic.AtomicReference<java.util.concurrent.Future<ControlledAccountRecovery.Redemption>>();
+        var accountFreeWhileHandingOver = new java.util.concurrent.atomic.AtomicReference<Boolean>();
+        try (var holder = Executors.newSingleThreadExecutor(); var probe = Executors.newSingleThreadExecutor()) {
+            org.mockito.Mockito.doAnswer(invocation -> {
+                invocation.callRealMethod();
+                jakarta.mail.internet.MimeMessage mail = invocation.getArgument(0);
+                var code = java.util.regex.Pattern.compile("permanent password:\\s+(\\S+)").matcher(textOf(mail.getContent()));
+                if (code.find()) {
+                    accountFreeWhileHandingOver.set(probe.submit(this::accountRowIsFree).get(10, java.util.concurrent.TimeUnit.SECONDS));
+                    redemption.set(holder.submit(() -> recovery.redeem(username, code.group(1),
+                            "another-unusual-password", "198.51.100.7")));
+                }
+                return null;
+            }).when(sender).send(org.mockito.ArgumentMatchers.any(jakarta.mail.internet.MimeMessage.class));
+            recovery.initiateFromMaintenance(account, true);
+
+            // when
+            passes.forEach(Runnable::run);
+
+            // then
+            assertThat(accountFreeWhileHandingOver.get())
+                    .as("a handover that holds the account row makes every redemption wait for the relay")
+                    .isTrue();
+            assertThat(redemption.get().get(30, java.util.concurrent.TimeUnit.SECONDS))
+                    .isEqualTo(ControlledAccountRecovery.Redemption.ACCEPTED);
+        }
+    }
+
+    private boolean accountRowIsFree() {
+        try {
+            return new org.springframework.transaction.support.TransactionTemplate(transactions).execute(status ->
+                    jdbc.sql("SELECT id FROM user_account WHERE id = :id FOR UPDATE NOWAIT")
+                            .param("id", account).query(UUID.class).optional().isPresent());
+        } catch (org.springframework.dao.DataAccessException locked) {
+            return false;
         }
     }
 
@@ -657,7 +710,7 @@ class ControlledAccountRecoveryTest extends AbstractIntegrationTest {
     @Test
     void givenMfaAndNormalPasswordReset_whenRedeemed_thenMfaRemainsEnabled() {
         // given
-        String code = reset.issueFor(account).code();
+        String code = reset.issueFor(account, () -> { }).code();
         // when
         reset.redeem(code, "another-unusual-password");
         // then
@@ -834,6 +887,11 @@ class ControlledAccountRecoveryTest extends AbstractIntegrationTest {
         assertThat(passwords.matches("another-unusual-password", updated.getPasswordHash())).isTrue();
         assertThat(updated.isPasswordChangeRequired()).isFalse();
         assertThat(pending()).isFalse();
+    }
+
+    private static String textOf(Object content) throws Exception {
+        return content instanceof jakarta.mail.Multipart multipart
+                ? textOf(multipart.getBodyPart(0).getContent()) : String.valueOf(content);
     }
 
     private static String mailedCredential(jakarta.mail.internet.MimeMessage message) throws Exception {

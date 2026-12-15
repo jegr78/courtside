@@ -105,7 +105,7 @@ class BreachCheckAvailabilityTest extends AbstractIntegrationTest {
     void givenAnUnavailableBreachService_whenAResetCodeIsRedeemed_thenTheCodeIsNotSpent()
             throws Exception {
         // given
-        String code = resetCodes.issueFor(account.getId()).code();
+        String code = resetCodes.issueFor(account.getId(), () -> { }).code();
 
         // when / then
         mockMvc.perform(post("/api/account-recovery/password/redemption").with(csrf())

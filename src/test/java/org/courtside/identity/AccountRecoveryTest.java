@@ -247,7 +247,7 @@ class AccountRecoveryTest extends AbstractIntegrationTest {
         // given
         UUID account = account("doe.jane", "jane.doe@example.org");
         UserAccount before = accounts.findById(account).orElseThrow();
-        IssuedResetCode issued = codes.issueFor(account);
+        IssuedResetCode issued = codes.issueFor(account, () -> { });
 
         // when
         redeem(issued.code(), "a-password-nobody-guessed").andExpect(status().isNoContent());
@@ -269,7 +269,7 @@ class AccountRecoveryTest extends AbstractIntegrationTest {
             throws Exception {
         // given
         UUID account = account("doe.jane", "jane.doe@example.org");
-        IssuedResetCode issued = codes.issueFor(account);
+        IssuedResetCode issued = codes.issueFor(account, () -> { });
         int before = globalAttempts();
 
         // when
@@ -288,7 +288,7 @@ class AccountRecoveryTest extends AbstractIntegrationTest {
             throws Exception {
         // given
         UUID account = account("doe.jane", "jane.doe@example.org");
-        IssuedResetCode issued = codes.issueFor(account);
+        IssuedResetCode issued = codes.issueFor(account, () -> { });
         redeem(issued.code(), "a-password-nobody-guessed").andExpect(status().isNoContent());
 
         // when / then
@@ -302,7 +302,7 @@ class AccountRecoveryTest extends AbstractIntegrationTest {
     void givenAPasswordTheRulesRefuse_whenItIsSubmitted_thenTheCodeIsStillGood() throws Exception {
         // given
         UUID account = account("doe.jane", "jane.doe@example.org");
-        IssuedResetCode issued = codes.issueFor(account);
+        IssuedResetCode issued = codes.issueFor(account, () -> { });
 
         // when — the username is a context term, so the rules refuse this one
         redeem(issued.code(), "doe.jane-doe.jane")
@@ -330,10 +330,10 @@ class AccountRecoveryTest extends AbstractIntegrationTest {
     void givenASecondRequest_whenItIsMade_thenTheCodeFromTheFirstStopsWorking() throws Exception {
         // given
         UUID account = account("doe.jane", "jane.doe@example.org");
-        IssuedResetCode first = codes.issueFor(account);
+        IssuedResetCode first = codes.issueFor(account, () -> { });
 
         // when
-        IssuedResetCode second = codes.issueFor(account);
+        IssuedResetCode second = codes.issueFor(account, () -> { });
 
         // then
         redeem(first.code(), "a-password-nobody-guessed")
@@ -347,7 +347,7 @@ class AccountRecoveryTest extends AbstractIntegrationTest {
     void givenACodeAndThenAChangedAddress_whenItIsRedeemed_thenItIsRefused() throws Exception {
         // given
         UUID account = account("doe.jane", "jane.doe@example.org");
-        IssuedResetCode issued = codes.issueFor(account);
+        IssuedResetCode issued = codes.issueFor(account, () -> { });
 
         // when — a message already sent cannot be recalled from a mailbox that was never theirs
         UserAccount held = accounts.findById(account).orElseThrow();
@@ -365,7 +365,7 @@ class AccountRecoveryTest extends AbstractIntegrationTest {
     void givenACodeAndThenABoardIssuedCredential_whenItIsRedeemed_thenItIsRefused() throws Exception {
         // given
         UUID account = account("doe.jane", "jane.doe@example.org");
-        IssuedResetCode issued = codes.issueFor(account);
+        IssuedResetCode issued = codes.issueFor(account, () -> { });
 
         // when — anything that changed the way into the account withdraws what was outstanding
         UserAccount held = accounts.findById(account).orElseThrow();
@@ -385,7 +385,7 @@ class AccountRecoveryTest extends AbstractIntegrationTest {
             throws Exception {
         // given
         UUID account = account("doe.jane", "jane.doe@example.org");
-        IssuedResetCode issued = codes.issueFor(account);
+        IssuedResetCode issued = codes.issueFor(account, () -> { });
 
         // when
         expire(account);
@@ -407,7 +407,7 @@ class AccountRecoveryTest extends AbstractIntegrationTest {
             throws Exception {
         // given
         UUID account = account("doe.jane", "jane.doe@example.org");
-        IssuedResetCode issued = codes.issueFor(account);
+        IssuedResetCode issued = codes.issueFor(account, () -> { });
 
         // when / then
         try (LoginVerificationCapacity.Permit ignored = credentialCapacity.tryAcquire().orElseThrow()) {
@@ -427,7 +427,7 @@ class AccountRecoveryTest extends AbstractIntegrationTest {
             throws Exception {
         // given
         UUID account = account("doe.jane", "jane.doe@example.org");
-        IssuedResetCode issued = codes.issueFor(account);
+        IssuedResetCode issued = codes.issueFor(account, () -> { });
 
         // when — three wrong codes is the configured address budget for this test
         for (int guess = 0; guess < 3; guess++) {
@@ -448,7 +448,7 @@ class AccountRecoveryTest extends AbstractIntegrationTest {
     void givenACodeAndThenADeactivation_whenItIsRedeemed_thenItIsRefused() throws Exception {
         // given
         UUID account = account("doe.jane", "jane.doe@example.org");
-        IssuedResetCode issued = codes.issueFor(account);
+        IssuedResetCode issued = codes.issueFor(account, () -> { });
 
         // when
         UserAccount held = accounts.findById(account).orElseThrow();
@@ -467,7 +467,7 @@ class AccountRecoveryTest extends AbstractIntegrationTest {
             throws Exception {
         // given
         UUID account = account("doe.jane", "jane.doe@example.org");
-        IssuedResetCode issued = codes.issueFor(account);
+        IssuedResetCode issued = codes.issueFor(account, () -> { });
 
         // when / then — a stolen code must not become a way to read the password it replaces
         redeem(issued.code(), "a-password-they-forgot")
@@ -489,7 +489,7 @@ class AccountRecoveryTest extends AbstractIntegrationTest {
         assertThat(loggedSubjects("identity.account.passwordResetRedeemed")).isEmpty();
 
         // then — the mailed code is stored only as a hash, so redemption needs one this test holds
-        redeem(codes.issueFor(account).code(), "a-password-nobody-guessed")
+        redeem(codes.issueFor(account, () -> { }).code(), "a-password-nobody-guessed")
                 .andExpect(status().isNoContent());
         assertThat(loggedSubjects("identity.account.passwordResetRedeemed")).containsExactly(account);
     }

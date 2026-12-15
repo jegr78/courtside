@@ -42,7 +42,7 @@ class PasswordResetRefusalDiagnosticsTest extends AbstractIntegrationTest {
     void givenADisabledAccount_whenItsCodeIsRedeemed_thenTheRefusalNamesTheAccountAndTheReason(CapturedOutput output) {
         // given
         UUID account = account();
-        String code = tokens.issueFor(account).code();
+        String code = tokens.issueFor(account, () -> { }).code();
         jdbc.sql("UPDATE user_account SET enabled = false WHERE id = :id").param("id", account).update();
 
         // when / then
@@ -53,7 +53,7 @@ class PasswordResetRefusalDiagnosticsTest extends AbstractIntegrationTest {
     void givenASecurityChangeAfterMailing_whenTheCodeIsRedeemed_thenTheRefusalNamesBothEpochs(CapturedOutput output) {
         // given
         UUID account = account();
-        String code = tokens.issueFor(account).code();
+        String code = tokens.issueFor(account, () -> { }).code();
         long issued = epochOf(account);
         jdbc.sql("UPDATE user_account SET security_epoch = security_epoch + 1 WHERE id = :id")
                 .param("id", account).update();
@@ -67,7 +67,7 @@ class PasswordResetRefusalDiagnosticsTest extends AbstractIntegrationTest {
     void givenACorrectedAddress_whenTheCodeIsRedeemed_thenTheRefusalSaysTheAddressChanged(CapturedOutput output) {
         // given
         UUID account = account();
-        String code = tokens.issueFor(account).code();
+        String code = tokens.issueFor(account, () -> { }).code();
         jdbc.sql("UPDATE person SET email = :email WHERE id = :id")
                 .param("id", account).param("email", "corrected." + account + "@example.org").update();
 
@@ -79,7 +79,7 @@ class PasswordResetRefusalDiagnosticsTest extends AbstractIntegrationTest {
     void givenAPendingMfaRecovery_whenTheCodeIsRedeemed_thenTheRefusalNamesIt(CapturedOutput output) {
         // given
         UUID account = account();
-        String code = tokens.issueFor(account).code();
+        String code = tokens.issueFor(account, () -> { }).code();
         jdbc.sql("INSERT INTO account_mfa (account_id, recovery_pending) VALUES (:id, true)")
                 .param("id", account).update();
 
@@ -92,7 +92,7 @@ class PasswordResetRefusalDiagnosticsTest extends AbstractIntegrationTest {
             CapturedOutput output) {
         // given
         UUID account = account();
-        String code = tokens.issueFor(account).code();
+        String code = tokens.issueFor(account, () -> { }).code();
         long issued = epochOf(account);
         when(breachedPasswords.isBreached(anyString())).thenAnswer(invocation -> {
             jdbc.sql("UPDATE user_account SET security_epoch = security_epoch + 1 WHERE id = :id")
@@ -109,7 +109,7 @@ class PasswordResetRefusalDiagnosticsTest extends AbstractIntegrationTest {
     void givenAnExpiredCode_whenItIsRedeemed_thenTheRefusalSaysWhenItExpired(CapturedOutput output) {
         // given
         UUID account = account();
-        String code = tokens.issueFor(account).code();
+        String code = tokens.issueFor(account, () -> { }).code();
         jdbc.sql("""
                         UPDATE password_reset_token
                         SET created_at = TIMESTAMPTZ '2020-01-01 10:00:00Z', expires_at = TIMESTAMPTZ '2020-01-01 10:15:00Z'

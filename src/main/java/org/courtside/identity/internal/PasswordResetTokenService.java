@@ -15,6 +15,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -40,9 +41,10 @@ class PasswordResetTokenService implements PasswordResetCodeIssuer {
     private final RecoveryAccountGuard recoveryGuard;
 
     @Override
-    @Transactional
-    public IssuedResetCode issueFor(UUID accountId) {
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public IssuedResetCode issueFor(UUID accountId, Runnable stillWanted) {
         recoveryGuard.lockAndRequireAvailable(accountId);
+        stillWanted.run();
         UserAccount account = accounts.findById(accountId).orElseThrow(() ->
                 new IllegalStateException("No account to mail a reset code for: " + accountId));
         String address = account.getPerson().getEmail();

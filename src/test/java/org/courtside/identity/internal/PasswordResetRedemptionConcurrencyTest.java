@@ -54,7 +54,7 @@ class PasswordResetRedemptionConcurrencyTest extends AbstractIntegrationTest {
             throws Exception {
         // given
         UUID account = account();
-        String code = tokens.issueFor(account).code();
+        String code = tokens.issueFor(account, () -> { }).code();
 
         // when
         Future<Boolean> second;
@@ -81,7 +81,7 @@ class PasswordResetRedemptionConcurrencyTest extends AbstractIntegrationTest {
             throws Exception {
         // given
         UUID account = account();
-        String replaced = tokens.issueFor(account).code();
+        String replaced = tokens.issueFor(account, () -> { }).code();
         CountDownLatch insideTheLookup = new CountDownLatch(1);
         CountDownLatch replacementCommitted = new CountDownLatch(1);
         when(breachedPasswords.isBreached(anyString())).thenAnswer(invocation -> {
@@ -100,7 +100,7 @@ class PasswordResetRedemptionConcurrencyTest extends AbstractIntegrationTest {
             assertThat(insideTheLookup.await(20, TimeUnit.SECONDS))
                     .as("the redemption reached the lookup it is meant to sit in")
                     .isTrue();
-            fresh = tokens.issueFor(account).code();
+            fresh = tokens.issueFor(account, () -> { }).code();
             replacementCommitted.countDown();
         }
         boolean olderSucceeded = PostgresDiagnostics.await(
@@ -124,7 +124,7 @@ class PasswordResetRedemptionConcurrencyTest extends AbstractIntegrationTest {
             throws Exception {
         // given
         UUID account = account();
-        String code = tokens.issueFor(account).code();
+        String code = tokens.issueFor(account, () -> { }).code();
 
         // when
         Future<Boolean> redemption;

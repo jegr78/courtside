@@ -31,10 +31,16 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeast;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -445,6 +451,32 @@ class RegistrationTest extends AbstractIntegrationTest {
         assertThat(response.getStatus()).isEqualTo(400);
         assertThat(typeOf(response)).isEqualTo("urn:courtside:error:username-reserved");
         assertThat(accounts.findByUsername("anonymised-roe.john")).isEmpty();
+    }
+
+    @Test
+    void givenARegistrantWhoOpensTheLinkTheMomentItArrives_whenTheyVerify_thenTheCodeIsAccepted() throws Exception {
+        // given
+        AtomicReference<Integer> answeredWhileHandingOver = new AtomicReference<>();
+        try (ExecutorService registrant = Executors.newSingleThreadExecutor()) {
+            doAnswer(invocation -> {
+                invocation.callRealMethod();
+                MimeMessage mail = invocation.getArgument(0);
+                Matcher link = Pattern.compile("registration/verify#(\\S+)").matcher(mail.getContent().toString());
+                if (link.find()) {
+                    answeredWhileHandingOver.set(registrant.submit(() -> verify(link.group(1)).getStatus())
+                            .get(30, TimeUnit.SECONDS));
+                }
+                return null;
+            }).when(sender).send(any(MimeMessage.class));
+
+            // when
+            register("roe.john", "john.roe@example.org", "10.0.0.1");
+        }
+
+        // then
+        assertThat(answeredWhileHandingOver.get())
+                .as("a link the relay has accepted is one the registrant can already open, so it must already verify")
+                .isEqualTo(204);
     }
 
     private MockHttpServletResponse register(String username, String email, String address) throws Exception {
