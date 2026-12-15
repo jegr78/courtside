@@ -42,7 +42,8 @@ class PasswordResetCodeMailerTest {
     private final List<OutgoingMail> handedOver = new ArrayList<>();
 
     private final PasswordResetCodeMailer mailer = new PasswordResetCodeMailer(codes, accounts, club,
-            new MailTemplates(mock(MessageTemplateOverrides.class)), new InstanceLinks(""), outbox);
+            new MailTemplates(mock(MessageTemplateOverrides.class)), new InstanceLinks(""), outbox,
+            mock(CredentialRecoveryBoundary.class));
 
     @Test
     void givenAMemberWrittenToInEnglish_whenTheirCodeIsSent_thenTheMessageCarriesItAndItsDeadline() {
@@ -98,7 +99,7 @@ class PasswordResetCodeMailerTest {
 
         // then
         verify(outbox).queue(eq(ACCOUNT), eq(MessageKind.ACCOUNT_PASSWORD_RESET_CODE), eq(Map.of()));
-        verify(codes, never()).issueFor(any());
+        verify(codes, never()).issueFor(any(), any());
         assertThat(MessageKind.ACCOUNT_PASSWORD_RESET_CODE.templateKey())
                 .isEqualTo("account.passwordResetCode");
         assertThat(MessageKind.ACCOUNT_PASSWORD_RESET_CODE.isDeclinable())
@@ -134,7 +135,7 @@ class PasswordResetCodeMailerTest {
                 .isInstanceOf(MessageUndeliverableException.class)
                 .satisfies(failure -> assertThat(((MessageUndeliverableException) failure).reason())
                         .isEqualTo("RecipientUnreachable"));
-        verify(codes, never()).issueFor(any());
+        verify(codes, never()).issueFor(any(), any());
     }
 
     private void reachable(boolean enabled, String address) {
@@ -154,7 +155,7 @@ class PasswordResetCodeMailerTest {
 
     private void issues(String recipientLocale) {
         reachable(true, ADDRESS);
-        when(codes.issueFor(ACCOUNT)).thenReturn(new IssuedResetCode(
+        when(codes.issueFor(eq(ACCOUNT), any())).thenReturn(new IssuedResetCode(
                 ADDRESS, "Jane", recipientLocale, "doe.jane", CODE, EXPIRES_AT));
     }
 }

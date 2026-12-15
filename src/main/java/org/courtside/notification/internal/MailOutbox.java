@@ -59,12 +59,13 @@ class MailOutbox {
     private final MailHandover handover;
     private final MessageLog messages;
     private final MailPace pace;
+    private final CredentialRecoveryBoundary recoveryBoundary;
     private final Clock clock;
 
     MailOutbox(@Qualifier("mailOutboxExecutor") TaskExecutor executor,
                PlatformTransactionManager transactionManager, JdbcClient jdbc, MessageRecordRepository records,
                ObjectProvider<MessageComposer> composers, MailDispatch dispatch, MailHandover handover,
-               MessageLog messages, MailPace pace, Clock clock) {
+               MessageLog messages, MailPace pace, CredentialRecoveryBoundary recoveryBoundary, Clock clock) {
         this.executor = executor;
         this.transactions = new TransactionTemplate(transactionManager);
         this.transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -75,6 +76,7 @@ class MailOutbox {
         this.handover = handover;
         this.messages = messages;
         this.pace = pace;
+        this.recoveryBoundary = recoveryBoundary;
         this.clock = clock;
     }
 
@@ -190,7 +192,7 @@ class MailOutbox {
             return;
         }
         QueuedMessage message = new QueuedMessage(claimed.accountId(), kind.get(), claimed.parameters(),
-                claimed.previousAddress());
+                claimed.previousAddress(), claimed.id());
         try {
             transactions.executeWithoutResult(status -> handOverAndSettle(claimed, message));
         } catch (MessageUndeliverableException undeliverable) {
@@ -231,8 +233,8 @@ class MailOutbox {
         }
     }
 
-    // One transaction holds the row, whatever composing stores and the outcome, so a credential the
-    // relay accepted is never stored without its row saying so.
+    // One transaction holds the row and the outcome. A code the recipient types back commits before the
+    // handover, while a generated credential is stored only once the relay accepted it.
     private void handOverAndSettle(Claimed claimed, QueuedMessage message) {
         Optional<MessageRecord> held = heldBy(claimed);
         if (held.isEmpty()) {
@@ -270,15 +272,7 @@ class MailOutbox {
                 && !MessageKind.ACCOUNT_PASSWORD_RESET_CODE.name().equals(claimed.kind())) {
             return false;
         }
-        return jdbc.sql("""
-                SELECT EXISTS (
-                    SELECT 1 FROM message_record credential
-                    JOIN message_record recovery ON recovery.account_id = credential.account_id
-                    WHERE credential.id = :id AND credential.account_id = :account
-                      AND recovery.kind = 'ACCOUNT_MFA_RECOVERY_CODE'
-                      AND recovery.queued_seq > credential.queued_seq)
-                """).param("id", claimed.id()).param("account", claimed.accountId())
-                .query(Boolean.class).single();
+        return recoveryBoundary.crossed(claimed.id(), claimed.accountId());
     }
 
     // A pass whose lease ran out may find its row taken over, and then it neither sends nor writes.

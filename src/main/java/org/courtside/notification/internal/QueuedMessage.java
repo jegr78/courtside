@@ -11,7 +11,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-record QueuedMessage(UUID accountId, MessageKind kind, Map<String, String> parameters, String previousAddress) {
+record QueuedMessage(UUID accountId, MessageKind kind, Map<String, String> parameters, String previousAddress,
+                     UUID recordId) {
 
     static final String BOOKING = "bookingId";
     static final String CLOSURE = "closure";
@@ -30,7 +31,11 @@ record QueuedMessage(UUID accountId, MessageKind kind, Map<String, String> param
     }
 
     QueuedMessage(UUID accountId, MessageKind kind, Map<String, String> parameters) {
-        this(accountId, kind, parameters, null);
+        this(accountId, kind, parameters, null, null);
+    }
+
+    QueuedMessage(UUID accountId, MessageKind kind, Map<String, String> parameters, String previousAddress) {
+        this(accountId, kind, parameters, previousAddress, null);
     }
 
     UUID booking() {
