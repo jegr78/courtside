@@ -5,7 +5,7 @@ import { config, persona } from "../lib/context";
 import { discovery, openSlot, projectName, submitBooking } from "../lib/journey";
 import { lanePlan } from "../lib/lanes";
 import { recordCreated } from "../lib/ledger";
-import { holdersWithEmail } from "../lib/core.mjs";
+import { answers, holdersWithEmail } from "../lib/core.mjs";
 import { approveAtPayPal, creditOf, externalCard, type Credit } from "../lib/paypal";
 import { precondition } from "../lib/precondition";
 import { openAs, reauthenticateIfAsked } from "../lib/session";
@@ -51,7 +51,10 @@ test("given an external player and the club's PayPal sandbox, when the player pa
       await capture(page, "paypal-booking-dialog");
       const booking = await submitBooking(page, "external");
       expect(booking.status, `product: the booking that waits for PayPal is accepted (${JSON.stringify(booking.body)})`).toBeLessThan(300);
+      // The approval at PayPal can outlast the default wait, so the test timeout bounds this one.
+      const captured = page.waitForResponse(answers("POST", /^\/api\/payments\/paypal\/orders\/[^/]+\/capture$/), { timeout: 0 });
       await offSite(page, () => approveAtPayPal(page, origin, config.paypal!));
+      expect((await captured).status(), "product: PayPal's capture is answered").toBeLessThan(300);
       await expect(page.getByTestId("paypal-outcome"), "product: the return from PayPal confirms the booking").toHaveAttribute("data-outcome", "CONFIRMED");
       await capture(page, "paypal-return");
       return booking.id!;
@@ -105,8 +108,15 @@ test("given an external player and the club's PayPal sandbox, when the player pa
       const payment = treasurer!.locator('[data-testid="credit-entry"][data-kind="PAYPAL_PAYMENT"]').filter({ has: treasurer!.getByTestId("paypal-refund") }).first();
       await expect(payment, "product: the paid and cancelled booking offers a return through PayPal").toBeVisible();
       await payment.getByTestId("paypal-refund").click();
+      const asked = treasurer!.waitForResponse(answers("POST", "/api/treasury/paypal/refunds"));
       await treasurer!.getByTestId("paypal-refund-confirm").click();
-      await reauthenticateIfAsked(treasurer!);
+      let returned = await asked;
+      if (returned.status() === 403) {
+        const retried = treasurer!.waitForResponse(answers("POST", "/api/treasury/paypal/refunds"));
+        await reauthenticateIfAsked(treasurer!);
+        returned = await retried;
+      }
+      expect(returned.status(), "product: PayPal's return is answered").toBeLessThan(300);
       await expect(treasurer!.getByTestId("paypal-refund-outcome"), "product: the treasurer sees the outcome of the return").toBeVisible();
       await capture(treasurer!, "paypal-refund");
     });
