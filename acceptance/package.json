@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@playwright/test": "1.65.2"
+    "@playwright/test": "1.66.0"
   },
   "overrides": {
     "@axe-core/playwright": {
@@ -17,7 +17,7 @@
     }
   },
   "devDependencies": {
-    "@types/node": "26.2.0",
+    "@types/node": "26.6.12",
     "typescript": "5.9.3"
   }
 }
