@@ -10,6 +10,11 @@
 
 ### Bug fixes
 
+* Bump the "dependencies" group with 5 updates across multiple ecosystems ([#2135](https://github.com/jegr78/courtside/issues/2135)) ([0d2a93e](https://github.com/jegr78/courtside/commit/0d2a93ef00392c309f719d87dd715e89741ec56c))
+* bump the deployment images, frontend packages, Lighthouse, Maven and the release-please action ([#2121](https://github.com/jegr78/courtside/issues/2121)) ([79199b5](https://github.com/jegr78/courtside/commit/79199b52c8fc72b199e12aab315f4a19e7260a90))
+* pin the Playwright browser image where Dependabot moves it ([#2129](https://github.com/jegr78/courtside/issues/2129)) ([561cd17](https://github.com/jegr78/courtside/commit/561cd1788074d3ae27ef5477744186815544aa8a))
+* read the security scanner images from the Compose file alone ([#2128](https://github.com/jegr78/courtside/issues/2128)) ([a7e8c2b](https://github.com/jegr78/courtside/commit/a7e8c2b84cfd6400410e2c0edefa71bb20aae266))
+* store a mailed code before the relay can deliver it ([#2136](https://github.com/jegr78/courtside/issues/2136)) ([9ecb94b](https://github.com/jegr78/courtside/commit/9ecb94bc9c2fd1a8426771871e6dd90b105c18df)), closes [#2081](https://github.com/jegr78/courtside/issues/2081)
 * keep the selected day in view on the narrowest phones under reduced motion ([#2113](https://github.com/jegr78/courtside/issues/2113)) ([87442c7](https://github.com/jegr78/courtside/commit/87442c7fb77413857c73ab3b0ff87a1363d668fa)), closes [#2108](https://github.com/jegr78/courtside/issues/2108)
 * show the booking confirmation above the sticky day strip on phones ([#2114](https://github.com/jegr78/courtside/issues/2114)) ([09598b7](https://github.com/jegr78/courtside/commit/09598b7e05de54ee299b86e9732dde07b74ac8a3)), closes [#2109](https://github.com/jegr78/courtside/issues/2109)
 * bump the deployment images, Playwright, frontend packages and CI actions ([#2104](https://github.com/jegr78/courtside/issues/2104)) ([0b5fde5](https://github.com/jegr78/courtside/commit/0b5fde558d3f2f41bd681975a03770de413945c8))
@@ -26,6 +31,10 @@
 * bump the frontend minor and patch group ([#2073](https://github.com/jegr78/courtside/issues/2073)) ([918a891](https://github.com/jegr78/courtside/commit/918a891bd65251f352b2e8e753b523dd4aac9461))
 * keep the fuzzer within its request share under Schemathesis 4.34 ([#2075](https://github.com/jegr78/courtside/issues/2075)) ([dbf8120](https://github.com/jegr78/courtside/commit/dbf8120405bf8b171de3174bfdb1ac9307389ae0))
 * read Schemathesis findings from its report instead of patching it ([#2070](https://github.com/jegr78/courtside/issues/2070)) ([a478d1e](https://github.com/jegr78/courtside/commit/a478d1e328e7c320dd7bcc673ceabc4a0a65cc75))
+
+### Build and dependencies
+
+* **deps-dev:** bump protobufjs from 7.6.5 to 7.6.6 in /frontend ([#2123](https://github.com/jegr78/courtside/issues/2123)) ([83720cd](https://github.com/jegr78/courtside/commit/83720cd46cfd652a14e6522814b08a1bbd0821ac))
 
 ### Chores
 
