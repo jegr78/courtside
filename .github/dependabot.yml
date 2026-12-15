@@ -3,6 +3,9 @@ multi-ecosystem-groups:
   dependencies:
     schedule:
       interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: Europe/Berlin
     commit-message:
       prefix: fix
     update-types:

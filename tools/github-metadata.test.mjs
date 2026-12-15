@@ -14,8 +14,12 @@ export function validateDependabot(candidate) {
   assert.deepEqual(Object.keys(candidate).sort(), ["multi-ecosystem-groups", "updates", "version"]);
   assert.equal(candidate.version, 2);
   assert.deepEqual(candidate["multi-ecosystem-groups"], {
-    [GROUP]: { schedule: { interval: "weekly" }, "commit-message": { prefix: "fix" }, "update-types": ["minor", "patch"] }
-  }, "one weekly pull request carries every minor and patch update; a breaking major must not hold the rest back");
+    [GROUP]: {
+      schedule: { interval: "weekly", day: "monday", time: "05:00", timezone: "Europe/Berlin" },
+      "commit-message": { prefix: "fix" },
+      "update-types": ["minor", "patch"]
+    }
+  }, "one pull request every Monday morning carries every minor and patch update; a breaking major must not hold the rest back");
   assert.ok(Array.isArray(candidate.updates));
   const locations = candidate.updates.map((update) => {
     assert.deepEqual(Object.keys(update).sort(), Object.keys(update).filter((key) =>
@@ -102,7 +106,7 @@ test("given the weekly group drifts, when validating, then every minor and patch
   for (const mutate of groupMutations) {
     const candidate = structuredClone(source);
     mutate(candidate["multi-ecosystem-groups"].dependencies);
-    assert.throws(() => validateDependabot(candidate), /one weekly pull request/);
+    assert.throws(() => validateDependabot(candidate), /one pull request every Monday morning/);
   }
   for (const mutate of updateMutations) {
     const candidate = structuredClone(source);
