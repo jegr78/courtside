@@ -709,18 +709,35 @@ test("given the same rule reports something else, when building evidence, then t
     assert.equal(evidence.outcome, "incomplete");
   });
 
-test("given a scanner other than the one a record names, when it is matched, then it covers nothing", () => {
-  // given — a bump of the pinned image changes what a rule reports, so a record does not carry over
+test("given a recorded disposition, when it is matched, then no scanner release decides whether it covers", () => {
+  // given
   const record = dispositions.dispositions.find(({ pluginId, routeTemplate }) =>
     pluginId === "10112" && routeTemplate === "/robots.txt");
   const alert = { pluginId: record.pluginId, method: record.method, routeTemplate: record.routeTemplate,
     riskCode: record.riskCode, confidence: record.confidence, count: 1,
     fingerprint: record.fingerprint, ruleEvidence: { kind: "session-signal", tokenNames: ["session"] } };
 
-  // when / then
+  // when
+  const bound = dispositions.dispositions.filter((entry) => "scannerVersion" in entry)
+    .map(({ fingerprint }) => fingerprint);
+
+  // then
   assert.equal(recordCovers(record, alert), true);
-  assert.equal(recordCovers({ ...record, scannerVersion: "2.16.0" }, alert), false);
-  assert.ok(dispositions.dispositions.every((entry) => entry.scannerVersion === zapVersion));
+  assert.deepEqual(bound, [], "a Dependabot update of ZAP is reviewed in its pull request, not by editing each record");
+});
+
+test("given a disposition bound to a scanner release, when the schema reads it, then it is refused", () => {
+  // given
+  const validate = new Ajv({ strict: true, allErrors: true }).compile(JSON.parse(readFileSync(
+    new URL("../security/passive-alert-dispositions.schema.json", import.meta.url))));
+  const bound = { ...dispositions, dispositions: [{ ...dispositions.dispositions[0], scannerVersion: "2.17.1" }] };
+
+  // when
+  const valid = validate(bound);
+
+  // then
+  assert.equal(valid, false, "a record that names a scanner release has no field to hold it");
+  assert.deepEqual(validate.errors.map(({ params }) => params.additionalProperty), ["scannerVersion"]);
 });
 
 test("given an alert no record covers, when it is validated, then no record bounds the day it was read",

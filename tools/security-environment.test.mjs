@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { zapVersion } from "./security-passive-deployment.mjs";
 import { deployedSecurityImage, imageTag } from "./security-tool-images.mjs";
 import { readFileSync, writeFileSync, symlinkSync, realpathSync, mkdtempSync, mkdirSync, chmodSync, lstatSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1752,19 +1751,6 @@ test("given the deployed scanner images, when the security record is read, then 
           `security/${name} repeats ${copy}; deploy/compose.security.yaml is the only pin Dependabot moves`);
       }
     }
-  }
-});
-
-test("given the passive alert dispositions, when ZAP is updated, then the pull request asks for their review", () => {
-  // given
-  const dispositions = JSON.parse(readFileSync(new URL("../security/passive-alert-dispositions.json", import.meta.url), "utf8"));
-  const records = Object.values(dispositions).filter(Array.isArray).flat();
-
-  // then
-  assert.ok(records.length > 0);
-  for (const record of records) {
-    assert.equal(record.scannerVersion, zapVersion,
-      "a disposition holds only for the ZAP release it was reviewed against; review them for the deployed release");
   }
 });
 
