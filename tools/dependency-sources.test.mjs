@@ -94,7 +94,7 @@ test("given the Java release, when the pom, .java-version and the image base are
   const image = readFileSync(join(repository, "Dockerfile"), "utf8").match(/^FROM eclipse-temurin:(\d+)[-@]/m)?.[1];
 
   // when
-  const majors = { ".java-version": file.split(".")[0], "pom.xml": pom?.split(".")[0], Dockerfile: image };
+  const majors = { ".java-version": file, "pom.xml": pom?.split(".")[0], Dockerfile: image };
 
   // then
   assert.match(file, /^\d+$/, ".java-version holds a bare major, so setup-java resolves its newest patch");
