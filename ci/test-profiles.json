@@ -6,6 +6,7 @@
         ".dockerignore",
         ".gitattributes",
         ".gitignore",
+        ".java-version",
         ".release-please-manifest.json",
         "Dockerfile",
         "Dockerfile.fixtures",
