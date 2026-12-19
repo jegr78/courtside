@@ -1,17 +1,5 @@
 # Changelog
 
-## [0.6.0-rc.5](https://github.com/jegr78/courtside/compare/v0.6.0-rc.4...v0.6.0-rc.5) (2026-12-19)
-
-
-### Bug fixes
-
-* Bump the "dependencies" group with 3 updates across multiple ecosystems ([#2140](https://github.com/jegr78/courtside/issues/2140)) ([f5baad4](https://github.com/jegr78/courtside/commit/f5baad4e8fd47c0631e8cdf6d0ad34ceb7f87d47))
-
-
-### Documentation
-
-* move the tracker rules from CLAUDE.md into docs/tracker.md ([b9eef4d](https://github.com/jegr78/courtside/commit/b9eef4d8c9cc6ded7bb8d70bd46a8262868502cd))
-
 ## 0.6.0 (2026-11-30)
 
 ### Features
@@ -22,6 +10,7 @@
 
 ### Bug fixes
 
+* Bump the "dependencies" group with 3 updates across multiple ecosystems ([#2140](https://github.com/jegr78/courtside/issues/2140)) ([f5baad4](https://github.com/jegr78/courtside/commit/f5baad4e8fd47c0631e8cdf6d0ad34ceb7f87d47))
 * Bump the "dependencies" group with 5 updates across multiple ecosystems ([#2135](https://github.com/jegr78/courtside/issues/2135)) ([0d2a93e](https://github.com/jegr78/courtside/commit/0d2a93ef00392c309f719d87dd715e89741ec56c))
 * bump the deployment images, frontend packages, Lighthouse, Maven and the release-please action ([#2121](https://github.com/jegr78/courtside/issues/2121)) ([79199b5](https://github.com/jegr78/courtside/commit/79199b52c8fc72b199e12aab315f4a19e7260a90))
 * pin the Playwright browser image where Dependabot moves it ([#2129](https://github.com/jegr78/courtside/issues/2129)) ([561cd17](https://github.com/jegr78/courtside/commit/561cd1788074d3ae27ef5477744186815544aa8a))
@@ -43,6 +32,10 @@
 * bump the frontend minor and patch group ([#2073](https://github.com/jegr78/courtside/issues/2073)) ([918a891](https://github.com/jegr78/courtside/commit/918a891bd65251f352b2e8e753b523dd4aac9461))
 * keep the fuzzer within its request share under Schemathesis 4.34 ([#2075](https://github.com/jegr78/courtside/issues/2075)) ([dbf8120](https://github.com/jegr78/courtside/commit/dbf8120405bf8b171de3174bfdb1ac9307389ae0))
 * read Schemathesis findings from its report instead of patching it ([#2070](https://github.com/jegr78/courtside/issues/2070)) ([a478d1e](https://github.com/jegr78/courtside/commit/a478d1e328e7c320dd7bcc673ceabc4a0a65cc75))
+
+### Documentation
+
+* move the tracker rules from CLAUDE.md into docs/tracker.md ([b9eef4d](https://github.com/jegr78/courtside/commit/b9eef4d8c9cc6ded7bb8d70bd46a8262868502cd))
 
 ### Build and dependencies
 
