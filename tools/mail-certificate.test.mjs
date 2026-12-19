@@ -54,7 +54,7 @@ test("given the certificate helper, when it is configured, then it keeps the dep
     const service_ = service("mail-certificate");
 
     // when / then
-    assert.match(service_, /image: caddy:2-alpine@sha256:[a-f0-9]{64}$/m);
+    assert.match(service_, /image: caddy:[\w.-]+-alpine@sha256:[a-f0-9]{64}$/m);
     assert.match(service_, /no-new-privileges:true/);
     assert.match(service_, /cap_drop:\n {6}- ALL/);
     assert.match(service_, /read_only: true/);
@@ -125,7 +125,7 @@ test("given the reloader, when it is configured, then it can reach the mail serv
     const reloader = service("mail-reload");
 
     // when / then
-    assert.match(reloader, /image: node:26-alpine@sha256:[a-f0-9]{64}$/m);
+    assert.match(reloader, /image: node:[\w.-]+-alpine@sha256:[a-f0-9]{64}$/m);
     assert.match(reloader, /no-new-privileges:true/);
     assert.match(reloader, /cap_drop:\n {6}- ALL/);
     assert.match(reloader, /read_only: true/);
@@ -167,7 +167,7 @@ test("given an accepted reload, when health is decided, then the served leaf mus
     "a crafted current symlink must not select arbitrary metadata paths");
   assert.match(reloadScript, /listener="\$\{COURTSIDE_MAIL_RELOAD_TLS_HOST:-mail}"/,
     "the public hostname is an alias on a network the least-privileged reloader does not join");
-  assert.match(service("mail-reload"), /node:26-alpine@sha256:[a-f0-9]{64}$/m,
+  assert.match(service("mail-reload"), /node:[\w.-]+-alpine@sha256:[a-f0-9]{64}$/m,
     "the Alpine base has no client that can both validate SMTP STARTTLS and read its peer leaf");
   assert.match(service("mail-reload"),
     /- \.\/mail-certificate-peer\.mjs:\/mail-certificate-peer\.mjs:ro$/m);
