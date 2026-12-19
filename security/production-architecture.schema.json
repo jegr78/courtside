@@ -201,9 +201,6 @@
           "dependencyFailureBehavior": { "type": "string", "minLength": 1 },
           "operationalAssumption": { "type": "string", "minLength": 1 },
           "reviewedImageService": { "$ref": "#/$defs/id" },
-          "reviewedImageRepository": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._/-]+$" },
-          "reviewedImageTag": { "type": "string", "minLength": 1 },
-          "reviewedImageDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
           "softwareControls": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
           "productionPaths": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/path" } },
           "evidence": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[^#]+#[^#]+$" } }

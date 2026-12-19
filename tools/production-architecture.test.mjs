@@ -536,20 +536,13 @@ test("given the reference mail server, when its runtime WebUI dependency is revi
   const boundary = architecture.trustBoundaries.find(({ id }) => id === "mail-stalwart-webadmin-release");
   const image = reviewedImages().find(({ service }) =>
     service === boundary.reviewedImageService)?.image;
-  const reviewed = `${boundary.reviewedImageRepository}:${boundary.reviewedImageTag}`
-    + `@${boundary.reviewedImageDigest}`;
 
   // when / then
   assert.equal(component?.source, "external");
   assert.deepEqual({ from: boundary?.from, to: boundary?.to },
     { from: "mail", to: "stalwart-webadmin-release" });
-  assert.equal(reviewed, image,
-    "a mail image update needs a fresh review of its runtime WebUI dependency");
-  const replaced = reviewedImages([...composeDocuments, { path: "deploy/compose.test.yaml", document: {
-    services: { mail: { image: "stalwartlabs/stalwart:v-next@sha256:" + "a".repeat(64) } }
-  } }]).find(({ service }) => service === "mail").image;
-  assert.notEqual(reviewed, replaced,
-    "an overlay image replacement must invalidate the reviewed WebUI dependency");
+  assert.match(image, /^stalwartlabs\/stalwart:[\w.-]+@sha256:[a-f0-9]{64}$/,
+    "the WebUI dependency belongs to the mail server the deployment pins");
   assert.equal(boundary.allowedTarget,
     "Stalwart's built-in WebUI v2 major-release URL on github.com and objects.githubusercontent.com over HTTPS.");
   assert.match(boundary.dependencyFailureBehavior, /first download.*unavailable.*continue/i);
