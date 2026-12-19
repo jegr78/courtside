@@ -419,7 +419,6 @@ export function recordCovers(record, alert) {
     && record.pluginId === alert.pluginId && record.method === alert.method
     && record.routeTemplate === alert.routeTemplate
     && record.riskCode === alert.riskCode && record.confidence === alert.confidence
-    && record.scannerVersion === zapVersion
     && canonical(record.observed) === canonical(alertDiscriminator(alert.ruleEvidence));
 }
 
