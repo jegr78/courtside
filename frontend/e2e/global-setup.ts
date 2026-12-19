@@ -758,7 +758,8 @@ export async function startJourneyService(): Promise<StartedJourneyService> {
     const diagnosticsDirectory = resolve("test-results", "browser-diagnostics");
     mkdirSync(diagnosticsDirectory, { recursive: true });
     const timing = applicationTimingRecording(diagnosticsDirectory);
-    const retainedApplicationLog = applicationLogFile(resolve(diagnosticsDirectory, "application.log"));
+    const applicationLogPath = resolve(diagnosticsDirectory, "application.log");
+    const retainedApplicationLog = [applicationLogFile(applicationLogPath), applicationLogFile(applicationLogPath)];
     const applicationEnvironment = {
       ...process.env,
       ...timing.environment,
@@ -791,10 +792,10 @@ export async function startJourneyService(): Promise<StartedJourneyService> {
         env: applicationEnvironment,
         stdio: ["ignore", "pipe", "pipe"]
       });
-      for (const stream of [application.stdout, application.stderr]) {
+      for (const [index, stream] of [application.stdout, application.stderr].entries()) {
         stream?.on("data", (chunk: Buffer) => {
           applicationLog.append(chunk);
-          retainedApplicationLog.append(chunk);
+          retainedApplicationLog[index].append(chunk);
           if (process.env.COURTSIDE_VERBOSE_TEST_LOGS === "true") process.stdout.write(chunk);
         });
       }
@@ -807,7 +808,7 @@ export async function startJourneyService(): Promise<StartedJourneyService> {
       applicationLifecycle.stopping();
       application.kill();
       await stopped;
-      retainedApplicationLog.close();
+      for (const log of retainedApplicationLog) log.close();
     };
     const executeSql = async (sql: string) => {
       const result = await postgres!.exec([
