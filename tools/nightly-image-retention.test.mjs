@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   applyDeletionPlan,
+  describedFetch,
   planNightlyImageRetention,
   validateRetentionSnapshot,
 } from "./nightly-image-retention.mjs";
@@ -599,4 +600,22 @@ test("given run-unique candidate tags past the promotion window, when retention 
 
   // then
   assert.deepEqual(plan.deleteVersionIds, [1, 2], "candidate tags must not accumulate forever");
+});
+
+test("given a registry request that fails below HTTP, when it is sent, then the error names the request and the network cause but not the token", async () => {
+  // given
+  const failing = async () => {
+    throw new TypeError("fetch failed", { cause: Object.assign(new Error("Connect Timeout Error"), { code: "UND_ERR_CONNECT_TIMEOUT" }) });
+  };
+  const init = { method: "DELETE", headers: { Authorization: "Bearer secret-token" } };
+
+  // when / then
+  await assert.rejects(
+    describedFetch("https://api.github.com/users/example/packages/container/courtside/versions/42?per_page=100", init, failing),
+    (error) => {
+      assert.equal(error.message,
+        "DELETE api.github.com/users/example/packages/container/courtside/versions/42 failed: UND_ERR_CONNECT_TIMEOUT");
+      assert.doesNotMatch(error.message, /secret-token/, "the token stays out of the job log");
+      return true;
+    });
 });

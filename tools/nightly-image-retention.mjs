@@ -154,6 +154,16 @@ function argumentsOf(args) {
   return options;
 }
 
+export async function describedFetch(url, init = {}, fetcher = fetch) {
+  try {
+    return await fetcher(url, init);
+  } catch (error) {
+    const { host, pathname } = new URL(url);
+    const reason = error?.cause?.code ?? error?.cause?.message ?? error?.message;
+    throw new Error(`${init.method ?? "GET"} ${host}${pathname} failed: ${reason}`, { cause: error });
+  }
+}
+
 function githubHeaders(token) {
   return { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`,
     "X-GitHub-Api-Version": "2022-11-28" };
@@ -176,7 +186,7 @@ function versionOf(record) {
 
 async function packageVersionPage({ token, page, ...target }) {
   const endpoint = `${packageEndpoint(target)}/versions?per_page=100&page=${page}`;
-  const records = await responseJson(await fetch(endpoint, { headers: githubHeaders(token) }),
+  const records = await responseJson(await describedFetch(endpoint, { headers: githubHeaders(token) }),
     "GitHub package versions");
   if (!Array.isArray(records)) throw new Error("GitHub package versions are invalid");
   return records.map(versionOf);
@@ -192,14 +202,14 @@ async function packageVersions(target) {
 }
 
 async function packageVersionCount({ token, ...target }) {
-  const record = await responseJson(await fetch(packageEndpoint(target), { headers: githubHeaders(token) }),
+  const record = await responseJson(await describedFetch(packageEndpoint(target), { headers: githubHeaders(token) }),
     "GitHub package");
   if (!Number.isSafeInteger(record.version_count)) throw new Error("GitHub package version count is invalid");
   return record.version_count;
 }
 
 async function packageVersion({ token, id, ...target }) {
-  const response = await fetch(`${packageEndpoint(target)}/versions/${id}`, { headers: githubHeaders(token) });
+  const response = await describedFetch(`${packageEndpoint(target)}/versions/${id}`, { headers: githubHeaders(token) });
   if (response.status === 404) return null;
   const record = await responseJson(response, `GitHub package version ${id}`);
   return record.deleted_at ? null : versionOf(record);
@@ -209,7 +219,7 @@ async function registryBearer({ owner, packageName, actor, token }) {
   const endpoint = "https://ghcr.io/token?service=ghcr.io&scope="
     + encodeURIComponent(`repository:${owner}/${packageName}:pull`);
   const authorization = Buffer.from(`${actor}:${token}`, "utf8").toString("base64");
-  const response = await responseJson(await fetch(endpoint,
+  const response = await responseJson(await describedFetch(endpoint,
     { headers: { Authorization: `Basic ${authorization}` } }), "GHCR token request");
   if (typeof response.token !== "string" || response.token.length === 0) {
     throw new Error("GHCR token response is invalid");
@@ -224,7 +234,7 @@ async function registryManifests({ owner, packageName, versions, bearer }) {
     "application/vnd.docker.distribution.manifest.v2+json"].join(", ");
   for (const { digest } of versions) {
     const endpoint = `https://ghcr.io/v2/${owner}/${packageName}/manifests/${digest}`;
-    const manifest = await responseJson(await fetch(endpoint,
+    const manifest = await responseJson(await describedFetch(endpoint,
       { headers: { Accept: accept, Authorization: `Bearer ${bearer}` } }), `GHCR manifest ${digest}`);
     result[digest] = {
       children: (manifest.manifests ?? []).map(({ digest: child }) => child),
@@ -287,7 +297,7 @@ export async function applyDeletionPlan({ expectedVersions, deleteVersionIds, lo
 
 async function deleteVersions({ token, versions, ids, ...target }) {
   const deleteVersion = async (id) => {
-    const response = await fetch(`${packageEndpoint(target)}/versions/${id}`,
+    const response = await describedFetch(`${packageEndpoint(target)}/versions/${id}`,
       { method: "DELETE", headers: githubHeaders(token) });
     if (response.status !== 204) throw new Error(`deleting package version ${id} returned ${response.status}`);
   };
@@ -316,7 +326,7 @@ async function main(args) {
   const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN;
   if (!token) throw new Error("GH_TOKEN or GITHUB_TOKEN is required");
   const actor = process.env.GITHUB_ACTOR ?? owner;
-  const ownerRecord = await responseJson(await fetch(`https://api.github.com/users/${encodeURIComponent(owner)}`,
+  const ownerRecord = await responseJson(await describedFetch(`https://api.github.com/users/${encodeURIComponent(owner)}`,
     { headers: githubHeaders(token) }), "GitHub owner");
   const ownerKind = ownerRecord.type === "Organization" ? "orgs" : "users";
   const versions = await packageVersions({ owner, ownerKind, packageName, token });
