@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -56,4 +57,47 @@ test("given the images deploy/ and the Dockerfiles pin, when every other tracked
 
   // then
   assert.deepEqual(copies, [], "Dependabot moves only the pin in deploy/ or the Dockerfile, so every other file reads it from there");
+});
+
+const workflowDirectory = new URL("../.github/workflows/", import.meta.url);
+const workflowYaml = createRequire(new URL("../frontend/package.json", import.meta.url))("js-yaml");
+
+function javaSetups() {
+  return readdirSync(workflowDirectory).filter((file) => file.endsWith(".yml")).flatMap((file) => {
+    const workflow = workflowYaml.load(readFileSync(new URL(file, workflowDirectory), "utf8"));
+    return Object.entries(workflow.jobs ?? {}).flatMap(([job, { steps = [] }]) => steps
+      .map((step, index) => ({ at: `${file} ${job} step ${index}`, step, before: steps.slice(0, index) }))
+      .filter(({ step }) => step.uses?.startsWith("actions/setup-java@")));
+  });
+}
+
+test("given every workflow that sets up Java, when its version is read, then it comes from .java-version in the checkout", () => {
+  // given
+  const setups = javaSetups();
+
+  // when
+  const literal = setups.filter(({ step }) => step.with?.["java-version"] !== undefined
+    || step.with?.["java-version-file"] !== ".java-version").map(({ at }) => at);
+  const unreadable = setups.filter(({ before }) => !before.some((step) =>
+    step.uses?.startsWith("actions/checkout@") && step.with?.path === undefined)).map(({ at }) => at);
+
+  // then
+  assert.ok(setups.length > 1, "the workflows set up Java");
+  assert.deepEqual(literal, [], "a workflow names the Java release only through java-version-file: .java-version");
+  assert.deepEqual(unreadable, [], "a job checks the repository out at its root before setup-java reads .java-version");
+});
+
+test("given the Java release, when the pom, .java-version and the image base are read, then all name the same major", () => {
+  // given
+  const file = readFileSync(join(repository, ".java-version"), "utf8").trim();
+  const pom = readFileSync(join(repository, "pom.xml"), "utf8").match(/<java\.version>([^<]+)<\/java\.version>/)?.[1];
+  const image = readFileSync(join(repository, "Dockerfile"), "utf8").match(/^FROM eclipse-temurin:(\d+)[-@]/m)?.[1];
+
+  // when
+  const majors = { ".java-version": file.split(".")[0], "pom.xml": pom?.split(".")[0], Dockerfile: image };
+
+  // then
+  assert.match(file, /^\d+$/, ".java-version holds a bare major, so setup-java resolves its newest patch");
+  assert.deepEqual(majors, { ".java-version": file, "pom.xml": file, Dockerfile: file },
+    "the pom compiles for, and the image runs, the release the workflows build with");
 });

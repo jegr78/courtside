@@ -292,7 +292,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
-          java-version: '25'
+          java-version-file: .java-version
           distribution: temurin
           cache: maven
           cache-dependency-path: |
@@ -460,7 +460,7 @@ jobs:
       - id: java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
-          java-version: '25'
+          java-version-file: .java-version
           distribution: 'temurin'
           cache: maven
           cache-dependency-path: |
@@ -519,7 +519,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
-          java-version: '25'
+          java-version-file: .java-version
           distribution: 'temurin'
           cache: maven
           cache-dependency-path: |
@@ -560,7 +560,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
-          java-version: '25'
+          java-version-file: .java-version
           distribution: 'temurin'
           cache: maven
           cache-dependency-path: |
@@ -616,7 +616,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
-          java-version: '25'
+          java-version-file: .java-version
           distribution: 'temurin'
       - uses: ./.github/actions/tool-dependencies
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -676,7 +676,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
-          java-version: '25'
+          java-version-file: .java-version
           distribution: 'temurin'
       - uses: ./.github/actions/tool-dependencies
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -722,7 +722,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
-          java-version: '25'
+          java-version-file: .java-version
           distribution: 'temurin'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
@@ -761,7 +761,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
-          java-version: '25'
+          java-version-file: .java-version
           distribution: temurin
           cache: maven
           cache-dependency-path: |
@@ -868,7 +868,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
-          java-version: '25'
+          java-version-file: .java-version
           distribution: 'temurin'
           cache: maven
           cache-dependency-path: |
@@ -925,7 +925,7 @@ jobs:
           config-file: ./.github/codeql/codeql-config.yml
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
-          java-version: '25'
+          java-version-file: .java-version
           distribution: 'temurin'
           cache: maven
           cache-dependency-path: |
