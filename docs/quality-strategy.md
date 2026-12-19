@@ -361,10 +361,11 @@ both of its streams with their timestamps, since Caddy and PostgreSQL write to s
 JSON files the run keeps `application-access.log`, which holds each request's arrival and end at
 Tomcat by path without its query, and one `application-jvm-<pid>.log` of garbage collection and
 safepoint pauses per application process. Together they tell a request held before the application,
-inside it and by a stopped JVM apart. Neither file carries a value that needs redaction. The application log is
-kept in memory rather than streamed during a successful run; `COURTSIDE_VERBOSE_TEST_LOGS=true`
-enables live output for an explicit diagnosis. Retained logs pass the same redaction a container
-log does before they are written: URLs lose their path and query, a value behind a password, token, cookie or
+inside it and by a stopped JVM apart. Neither file carries a value that needs redaction. Every line
+the application writes goes to `application.log` in the same directory, so a lock or a background
+job that held requests up can be named after any run, green or red. The console stays quiet during
+a run; `COURTSIDE_VERBOSE_TEST_LOGS=true` enables live output for an explicit diagnosis. Retained
+logs pass the same redaction a container log does before they are written: URLs lose their path and query, a value behind a password, token, cookie or
 authorization key is replaced, and any opaque run of 24 characters or more goes. That covers what
 the application itself prints, not every shape a browser harness can quote, the suite signs in with
 fixtures this repository publishes, so what it types is not a secret to begin with. A run that goes
