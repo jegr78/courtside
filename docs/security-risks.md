@@ -406,9 +406,12 @@ agreed budget.
 ## Passive scanner dispositions depend on review
 
 A checked-in disposition can classify a passive scanner observation. It matches rule, route,
-method, risk, confidence, scanner version and observation text. Changed input fails closed. The
+method, risk, confidence and observation text. Changed input fails closed. The
 mechanism proves that the record matches, not that its conclusion is correct. Changes under
-`security/` therefore require explicit review.
+`security/` therefore require explicit review. A record names no scanner release, so it carries
+over a ZAP update whose rule reports the same observation for another reason. The Dependabot pull
+request that moves ZAP is where its release notes are read against the records. Reconsider when an
+update changes what a recorded rule means without changing what it reports.
 
 ## Leftover-file probes cover anonymous access only
 
