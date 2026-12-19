@@ -13,7 +13,7 @@
   },
   "overrides": {
     "@axe-core/playwright": {
-      "playwright-core": "1.66.0"
+      "playwright-core": "$@playwright/test"
     }
   },
   "devDependencies": {

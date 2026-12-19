@@ -7,11 +7,8 @@
     "node": ">=24.0.0"
   },
   "overrides": {
-    "glob": "14.0.7",
-    "@redocly/openapi-core": {
-      "js-yaml": "4.3.2"
-    },
-    "minimatch": "11.0.10"
+    "glob": "$glob",
+    "minimatch": "$minimatch"
   },
   "allowScripts": {
     "cpu-features": false,
@@ -66,10 +63,12 @@
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.8",
+    "glob": "14.0.7",
     "globals": "17.15.0",
     "js-yaml": "5.6.0",
     "jsdom": "31.3.0",
     "jsqr": "1.4.0",
+    "minimatch": "11.0.10",
     "msw": "3.0.11",
     "openapi-typescript": "7.13.0",
     "tailwindcss": "4.3.5",

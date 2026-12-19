@@ -50,8 +50,7 @@ test("given the two locales, when the site is configured, then German is the one
       "a project page is served under the repository name, and every asset resolves against it");
   });
 
-// VitePress asks for a Vite whose development server carries published advisories. The frontend
-// pins a version that audits clean, and the override is what keeps the site on it.
+// VitePress asks for a Vite whose development server carries published advisories.
 test("given the site's dependencies, when Vite is resolved, then it is the version the frontend pins",
   () => {
     // given
@@ -59,7 +58,8 @@ test("given the site's dependencies, when Vite is resolved, then it is the versi
 
     // when / then
     assert.ok(pinned, "the frontend no longer pins Vite, so the site has nothing to follow");
-    assert.equal(sitePackage.overrides?.vite, pinned);
+    assert.equal(sitePackage.devDependencies.vite, pinned);
+    assert.equal(sitePackage.overrides?.vite, "$vite", "VitePress resolves the Vite the site declares");
     assert.ok(sitePackage.devDependencies.esbuild,
       "that Vite no longer bundles the transform VitePress calls, so esbuild is declared here");
   });
