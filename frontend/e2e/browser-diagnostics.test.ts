@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { EventEmitter } from "node:events";
-import { rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { DockerDiagnosticCommand } from "./browser-diagnostics";
 import {
   applicationLogBuffer,
+  applicationLogFile,
   applicationTimingRecording,
   classifyBrowserFailure,
   collectBrowserDiagnostics,
@@ -383,6 +386,31 @@ describe("browser diagnostics", () => {
     } finally {
       for (const path of new Set([first, second])) rmSync(path);
       vi.restoreAllMocks();
+    }
+  });
+
+  it("given an application that logs, when its output arrives in pieces, then every line is kept on disk without secrets", () => {
+    // given
+    const directory = mkdtempSync(join(tmpdir(), "courtside-application-log-"));
+    const path = join(directory, "application.log");
+    const log = applicationLogFile(path);
+
+    try {
+      // when
+      log.append(Buffer.from("first line\nsession lock wait for GET https://courtside.test/api/sess"));
+      log.append(Buffer.from("ion?token=query-secret\npassword=hunter2-and-then-some\nlast without newline"));
+      log.close();
+
+      // then
+      expect(readFileSync(path, "utf8")).toBe([
+        "first line",
+        "session lock wait for GET https://courtside.test/<redacted>",
+        "password=\"<redacted>\"",
+        "last without newline",
+        ""
+      ].join("\n"));
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
     }
   });
 

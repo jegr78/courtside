@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { freemem, loadavg, totalmem } from "node:os";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
@@ -173,12 +173,15 @@ const dockerCommand = dockerDiagnosticCommand((args, signal) =>
   executeFile("docker", args, { maxBuffer: 1024 * 1024, signal }));
 
 function safeLogs(value: string): string {
+  return redacted(value).slice(-16_384);
+}
+
+function redacted(value: string): string {
   return value
     .replaceAll(/((?:https?|wss?):\/\/[^\s/?#]+)[^\s]*/gi, "$1/<redacted>")
     .replaceAll(/(["']?(?:authorization|proxy-authorization|cookie|set-cookie|password|passwd|csrf(?:-token)?|xsrf(?:-token)?|token|secret|api[-_]?key)["']?\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^,}\r\n]+)/gi,
       "$1\"<redacted>\"")
-    .replaceAll(/\b[A-Za-z0-9_-]{24,}\b/g, "<redacted>")
-    .slice(-16_384);
+    .replaceAll(/\b[A-Za-z0-9_-]{24,}\b/g, "<redacted>");
 }
 
 async function capture(command: DockerDiagnosticCommand, args: string[], errors: string[], timeoutMs: number): Promise<string | undefined> {
@@ -303,6 +306,30 @@ export function applicationLogBuffer(limit: number): ApplicationLogBuffer {
       }
     },
     text: () => lines.join("\n")
+  };
+}
+
+export interface ApplicationLogFile {
+  append(chunk: Buffer | string): void;
+  close(): void;
+}
+
+export function applicationLogFile(path: string): ApplicationLogFile {
+  let pending = "";
+  const write = (lines: string[]) => {
+    if (lines.length > 0) appendFileSync(path, lines.map((line) => `${redacted(line)}\n`).join(""));
+  };
+  return {
+    append(chunk) {
+      pending += chunk.toString();
+      const complete = pending.split("\n");
+      pending = complete.pop() ?? "";
+      write(complete);
+    },
+    close() {
+      write(pending === "" ? [] : [pending]);
+      pending = "";
+    }
   };
 }
 

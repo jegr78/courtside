@@ -14,6 +14,7 @@ import { awaitReadiness } from "./application-readiness";
 import { requireBuiltAfterItsSources } from "./build-freshness";
 import {
   applicationLogBuffer,
+  applicationLogFile,
   applicationTimingRecording,
   collectBrowserDiagnostics,
   retainBrowserDiagnostics,
@@ -757,6 +758,7 @@ export async function startJourneyService(): Promise<StartedJourneyService> {
     const diagnosticsDirectory = resolve("test-results", "browser-diagnostics");
     mkdirSync(diagnosticsDirectory, { recursive: true });
     const timing = applicationTimingRecording(diagnosticsDirectory);
+    const retainedApplicationLog = applicationLogFile(resolve(diagnosticsDirectory, "application.log"));
     const applicationEnvironment = {
       ...process.env,
       ...timing.environment,
@@ -792,6 +794,7 @@ export async function startJourneyService(): Promise<StartedJourneyService> {
       for (const stream of [application.stdout, application.stderr]) {
         stream?.on("data", (chunk: Buffer) => {
           applicationLog.append(chunk);
+          retainedApplicationLog.append(chunk);
           if (process.env.COURTSIDE_VERBOSE_TEST_LOGS === "true") process.stdout.write(chunk);
         });
       }
@@ -804,6 +807,7 @@ export async function startJourneyService(): Promise<StartedJourneyService> {
       applicationLifecycle.stopping();
       application.kill();
       await stopped;
+      retainedApplicationLog.close();
     };
     const executeSql = async (sql: string) => {
       const result = await postgres!.exec([
