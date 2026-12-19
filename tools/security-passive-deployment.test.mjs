@@ -709,7 +709,7 @@ test("given the same rule reports something else, when building evidence, then t
     assert.equal(evidence.outcome, "incomplete");
   });
 
-test("given a recorded disposition, when the scanner release moves, then the record still covers its observation", () => {
+test("given a recorded disposition, when it is matched, then no scanner release decides whether it covers", () => {
   // given
   const record = dispositions.dispositions.find(({ pluginId, routeTemplate }) =>
     pluginId === "10112" && routeTemplate === "/robots.txt");
@@ -718,7 +718,8 @@ test("given a recorded disposition, when the scanner release moves, then the rec
     fingerprint: record.fingerprint, ruleEvidence: { kind: "session-signal", tokenNames: ["session"] } };
 
   // when
-  const bound = dispositions.dispositions.filter((entry) => "scannerVersion" in entry).map(({ fingerprint }) => fingerprint);
+  const bound = dispositions.dispositions.filter((entry) => "scannerVersion" in entry)
+    .map(({ fingerprint }) => fingerprint);
 
   // then
   assert.equal(recordCovers(record, alert), true);
@@ -731,8 +732,12 @@ test("given a disposition bound to a scanner release, when the schema reads it, 
     new URL("../security/passive-alert-dispositions.schema.json", import.meta.url))));
   const bound = { ...dispositions, dispositions: [{ ...dispositions.dispositions[0], scannerVersion: "2.17.1" }] };
 
-  // when / then
-  assert.equal(validate(bound), false, "a record that names a scanner release has no field to hold it");
+  // when
+  const valid = validate(bound);
+
+  // then
+  assert.equal(valid, false, "a record that names a scanner release has no field to hold it");
+  assert.deepEqual(validate.errors.map(({ params }) => params.additionalProperty), ["scannerVersion"]);
 });
 
 test("given an alert no record covers, when it is validated, then no record bounds the day it was read",
