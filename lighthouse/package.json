@@ -5,9 +5,5 @@
   "dependencies": {
     "lighthouse": "13.8.0",
     "playwright-core": "1.66.0"
-  },
-  "overrides": {
-    "glob": "14.0.7",
-    "minimatch": "11.0.10"
   }
 }

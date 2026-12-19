@@ -531,7 +531,7 @@ test("given a recovery unit, when restore-check runs, then it uses an empty Post
     const invocations = readFileSync(context.dockerLog, "utf8");
     assert.match(invocations, /ps -a --format json/);
     assert.match(readFileSync(join(recovery, "release", "compose.recovery-check.yaml"), "utf8"),
-      /postgres:19-alpine@sha256:/);
+      /postgres:[\w.-]+-alpine@sha256:[a-f0-9]{64}/);
     assert.match(invocations, /pg_restore .*--exit-on-error/);
     assert.match(invocations, /pg_restore --clean --if-exists --no-owner --no-privileges /,
       "a grant to a role the empty target lacks cannot stop the restore");

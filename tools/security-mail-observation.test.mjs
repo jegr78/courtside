@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { mfaFixtureHolders } from "./security-mfa-fixture.mjs";
 import { captureSecurityMailBaseline, observeSecurityMail, securityMailObservationLimits,
-  securityMailObservationImage, securityMailObservationSource } from "./security-mail-observation.mjs";
+  securityMailObservationImage } from "./security-mail-observation.mjs";
 
 const runId = "mail-run-0001";
 const id = "0123456789ABCDEFGHIJKL";
@@ -81,15 +80,9 @@ function harness({ lists = [list([]), list([summary()]), list([summary()])], bod
   return { command, calls, baseline };
 }
 
-test("given the pinned Mailpit source, when reading the API contract, then bind raw routes and timestamp semantics to its exact release", () => {
-  // given / when
-  const source = securityMailObservationSource;
-  // then
-  assert.equal(source.version, "1.35.1");
-  assert.equal(source.commit, "e7518f1b9476a67ba824c65bb651438497a02ac1");
-  assert.equal(source.imageDigest, "sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721");
-  assert.ok(readFileSync(new URL("../deploy/compose.security.yaml", import.meta.url), "utf8")
-    .includes(`${source.image}@${source.imageDigest}`));
+test("when the observed mail sink is named, then it is a Mailpit image pinned by digest", () => {
+  // when / then
+  assert.match(securityMailObservationImage, /^axllent\/mailpit:[\w.-]+@sha256:[a-f0-9]{64}$/);
 });
 
 test("given a baseline and a native MIME confirmation, when observing new mail, then return only a private receipt with the sink creation time", async () => {

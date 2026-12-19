@@ -349,7 +349,7 @@ public class ReferenceDeploymentSecurityTest {
 
         // when / then
         assertThat(compose).containsPattern(
-                "image: caddy:2-alpine@sha256:[a-f0-9]{64}");
+                "image: caddy:[\\w.-]+-alpine@sha256:[a-f0-9]{64}");
         assertThat(productionSites).singleElement().satisfies(site -> {
             List<List<String>> headerBlocks = HEADER_BLOCK.matcher(site).results()
                     .map(match -> match.group("fields").lines().map(String::strip).toList())

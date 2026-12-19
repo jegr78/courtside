@@ -1,12 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
-export const securityMailObservationSource = Object.freeze({
-  image: "axllent/mailpit:v1.35",
-  version: "1.35.1",
-  commit: "e7518f1b9476a67ba824c65bb651438497a02ac1",
-  imageDigest: "sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721"
-});
 import { failureCode } from "./failure-reason.mjs";
 import { isMfaFixtureHolder } from "./security-mfa-fixture.mjs";
+import { deployedSecurityImage } from "./security-tool-images.mjs";
 
 export const securityMailObservationLimits = Object.freeze({
   messages: 100, rawBytes: 262144, totalRawBytes: 4 * 1024 * 1024,
@@ -20,8 +15,7 @@ const listUrl = "http://mail:8025/api/v1/messages?start=0&limit=100";
 const limits = securityMailObservationLimits;
 const addresses = entries => Array.isArray(entries) ? entries.map(entry => entry?.Address) : undefined;
 const copiedAddresses = entries => entries === null ? [] : addresses(entries);
-export const securityMailObservationImage =
-  `${securityMailObservationSource.image}@${securityMailObservationSource.imageDigest}`;
+export const securityMailObservationImage = deployedSecurityImage("mail");
 const dockerId = /^[a-f0-9]{64}$/;
 const digest = /^sha256:[a-f0-9]{64}$/;
 
