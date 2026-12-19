@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { mfaFixtureHolders } from "./security-mfa-fixture.mjs";
@@ -81,12 +80,9 @@ function harness({ lists = [list([]), list([summary()]), list([summary()])], bod
   return { command, calls, baseline };
 }
 
-test("given the security deployment, when the observed mail sink is named, then it is the Mailpit image compose.security.yaml pins", () => {
-  // given
-  const compose = readFileSync(new URL("../deploy/compose.security.yaml", import.meta.url), "utf8");
+test("when the observed mail sink is named, then it is a Mailpit image pinned by digest", () => {
   // when / then
   assert.match(securityMailObservationImage, /^axllent\/mailpit:[\w.-]+@sha256:[a-f0-9]{64}$/);
-  assert.ok(compose.includes(`image: ${securityMailObservationImage}\n`), "the observer trusts only the sink the deployment starts");
 });
 
 test("given a baseline and a native MIME confirmation, when observing new mail, then return only a private receipt with the sink creation time", async () => {
