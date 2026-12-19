@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0-rc.5](https://github.com/jegr78/courtside/compare/v0.6.0-rc.4...v0.6.0-rc.5) (2026-12-19)
+
+
+### Bug fixes
+
+* Bump the "dependencies" group with 3 updates across multiple ecosystems ([#2140](https://github.com/jegr78/courtside/issues/2140)) ([f5baad4](https://github.com/jegr78/courtside/commit/f5baad4e8fd47c0631e8cdf6d0ad34ceb7f87d47))
+
+
+### Documentation
+
+* move the tracker rules from CLAUDE.md into docs/tracker.md ([b9eef4d](https://github.com/jegr78/courtside/commit/b9eef4d8c9cc6ded7bb8d70bd46a8262868502cd))
+
 ## 0.6.0 (2026-11-30)
 
 ### Features
