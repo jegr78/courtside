@@ -85,9 +85,9 @@ test("given the pinned Mailpit source, when reading the API contract, then bind 
   // given / when
   const source = securityMailObservationSource;
   // then
-  assert.equal(source.version, "1.34.1");
-  assert.equal(source.commit, "6d9f86af4c85ff65a144f76d8d724e83fd1a723e");
-  assert.equal(source.imageDigest, "sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d");
+  assert.equal(source.version, "1.35.1");
+  assert.equal(source.commit, "e7518f1b9476a67ba824c65bb651438497a02ac1");
+  assert.equal(source.imageDigest, "sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721");
   assert.ok(readFileSync(new URL("../deploy/compose.security.yaml", import.meta.url), "utf8")
     .includes(`${source.image}@${source.imageDigest}`));
 });

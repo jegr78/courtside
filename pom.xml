@@ -46,7 +46,7 @@
         <npm.version>11.17.0</npm.version>
         <commons-csv.version>1.14.1</commons-csv.version>
         <jacoco.version>0.8.16</jacoco.version>
-        <pitest.version>1.30.2</pitest.version>
+        <pitest.version>1.31.0</pitest.version>
         <pitest-junit5.version>1.2.3</pitest-junit5.version>
         <quicktheories.version>0.26</quicktheories.version>
         <jgit.version>7.8.1.202611041320-r</jgit.version>

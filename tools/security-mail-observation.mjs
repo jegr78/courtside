@@ -1,9 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
 export const securityMailObservationSource = Object.freeze({
-  image: "axllent/mailpit:v1.34",
-  version: "1.34.1",
-  commit: "6d9f86af4c85ff65a144f76d8d724e83fd1a723e",
-  imageDigest: "sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d"
+  image: "axllent/mailpit:v1.35",
+  version: "1.35.1",
+  commit: "e7518f1b9476a67ba824c65bb651438497a02ac1",
+  imageDigest: "sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721"
 });
 import { failureCode } from "./failure-reason.mjs";
 import { isMfaFixtureHolder } from "./security-mfa-fixture.mjs";
