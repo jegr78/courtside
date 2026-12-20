@@ -151,6 +151,7 @@ public class SecurityConfiguration {
         return http
                 .securityMatcher(sessionFreeReads())
                 .authorizeHttpRequests(auth -> auth.requestMatchers(sessionFreeReads()).permitAll())
+                .requestCache(cache -> cache.requestCache(new NullRequestCache()))
                 .headers(SecurityConfiguration::applicationHeaders)
                 .build();
     }

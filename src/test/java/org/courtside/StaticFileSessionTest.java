@@ -2,16 +2,12 @@ package org.courtside;
 
 import org.courtside.identity.Role;
 import org.courtside.identity.testfixture.IdentityTestFixture;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
 import javax.sql.DataSource;
 import java.io.IOException;
@@ -25,7 +21,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.time.Duration;
@@ -35,13 +30,10 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class StaticFileSessionTest extends AbstractIntegrationTest {
+class StaticFileSessionTest extends ServedBuildIntegrationTest {
 
     private static final String USERNAME = "mary.major";
     private static final String PASSWORD = "correct-horse-battery-staple";
-
-    private static final Path BUILD = TestApplicationBuild.create();
 
     private final HttpClient browser = HttpClient.newBuilder()
             .cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL))
@@ -63,16 +55,6 @@ class StaticFileSessionTest extends AbstractIntegrationTest {
     @Autowired
     private DataSource dataSource;
 
-    @DynamicPropertySource
-    static void serveTheBuild(DynamicPropertyRegistry registry) {
-        registry.add(TestApplicationBuild.STATIC_LOCATIONS, () -> BUILD.toUri().toString());
-    }
-
-    @AfterAll
-    static void removeTheBuild() {
-        TestApplicationBuild.delete(BUILD);
-    }
-
     @BeforeEach
     void signIn() throws Exception {
         identity.createEnabledAccount(identity.createPerson("Mary", "Major"), USERNAME,
@@ -93,6 +75,9 @@ class StaticFileSessionTest extends AbstractIntegrationTest {
         for (String file : files) {
             assertThat(send("GET", file, null).statusCode()).as("GET %s is served", file).isEqualTo(200);
         }
+        assertThat(send("GET", "/assets/probe.js?continue", null).statusCode())
+                .as("a saved-request marker does not turn a file into a session read").isEqualTo(200);
+        settled();
 
         // then
         assertThat(lastAccess())
