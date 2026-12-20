@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api, type ClubConfig } from "../api/client";
+import { api, ApiError, type ClubConfig } from "../api/client";
 import i18n from "../i18n";
 import { parseMinor } from "../money";
 import { ClubConfigurationProvider } from "./ClubConfigurationProvider";
@@ -138,5 +138,39 @@ describe("ClubConfiguration", () => {
     // then
     await waitFor(() => expect(screen.getByTestId("second")).toHaveTextContent("Pacific/Auckland"));
     expect(asked).toHaveBeenCalledTimes(2);
+  });
+
+  it("given the server refuses the club for a passing reason, when it answers again, then the club arrives without another view asking", async () => {
+    // given
+    vi.useFakeTimers();
+    const asked = vi.spyOn(api, "config")
+      .mockRejectedValueOnce(new ApiError(503, { type: "urn:courtside:error:database-lock-unavailable", title: "Busy", status: 503 }, 1))
+      .mockResolvedValue(club);
+    show(<Zone testId="first" />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    // when
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+
+    // then
+    expect(screen.getByTestId("first"), "the repeated read replaces the refusal").toHaveTextContent("Pacific/Auckland");
+    expect(asked).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it("given a pending repeat, when the provider goes away, then the club is not asked for again", async () => {
+    // given
+    vi.useFakeTimers();
+    const asked = vi.spyOn(api, "config").mockRejectedValue(new ApiError(503));
+    const { unmount } = show(<Zone testId="first" />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    // when
+    unmount();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+    // then
+    expect(asked, "a repeat for a provider that is gone answers nobody").toHaveBeenCalledOnce();
+    vi.useRealTimers();
   });
 });

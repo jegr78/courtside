@@ -30,6 +30,7 @@ import { clearRecoveryCodes } from "./security/recoveryCodes";
 import { MfaProofContext, ProofOwnerContext, WebauthnProofContext } from "./security/reauthentication";
 import { RecoveryCodesNotice } from "./components/RecoveryCodesNotice";
 import { warnAbout } from "./api/failureWarning";
+import { retryTransient } from "./api/transientRetry";
 
 const DEFAULT_DOCUMENTATION_URL = "https://jegr78.github.io/courtside/";
 const IDENTITY_PATIENCE_MS = 3_000;
@@ -204,18 +205,26 @@ export function App() {
   const [source, setSource] = useState<SourceOffer>();
   const [identityStatus, setIdentityStatus] = useState<"loading" | "available" | "unavailable">("loading");
   const [offline, setOffline] = useState(() => !navigator.onLine);
+  const [sessionSlow, setSessionSlow] = useState(false);
   const [identityPatienceOver, setIdentityPatienceOver] = useState(false);
   const [pageQuiet, setPageQuiet] = useState(false);
   const [offlineClub, setOfflineClub] = useState<string>();
   const [passwordChanged, setPasswordChanged] = useState(false);
   const sessionInvalidations = useRef(0);
 
-  const identify = useCallback(() => api.source()
+  const identify = useCallback((signal?: AbortSignal) => retryTransient(() => api.source(), {
+    signal,
+    refused: (failure) => {
+      warnAbout("Build identity unavailable", failure);
+      setIdentityStatus("unavailable");
+    }
+  })
     .then((value) => {
       setSource(value);
       setIdentityStatus("available");
     })
     .catch((failure: unknown) => {
+      if (signal?.aborted) return;
       warnAbout("Build identity unavailable", failure);
       setIdentityStatus("unavailable");
     }), []);
@@ -256,32 +265,45 @@ export function App() {
       void navigate(currentSignInPath());
     };
     const startupInvalidations = sessionInvalidations.current;
+    const startup = new AbortController();
+    const current = () => !startup.signal.aborted && startupInvalidations === sessionInvalidations.current;
     let answered = false;
-    let settled = false;
     let restoring = false;
-    const restoreOffline = async (failure: unknown) => {
+    const restoreOffline = async (failure: unknown, onlyForAMember = false) => {
       if (restoring) return;
+      const member = onlyForAMember ? await offlineMemberState() : undefined;
+      if (restoring || answered || !current() || (onlyForAMember && !member)) return;
       restoring = true;
       warnAbout("Session refresh failed", failure);
       setOffline(true);
-      const member = await offlineMemberState();
-      if (settled || startupInvalidations !== sessionInvalidations.current) return;
-      setOfflineClub(member?.clubName);
-      setSession(member?.session ?? { authenticated: false, roles: [], passwordChangeRequired: false });
+      const restored = onlyForAMember ? member : await offlineMemberState();
+      if (answered || !current()) return;
+      setOfflineClub(restored?.clubName);
+      setSession(restored?.session ?? { authenticated: false, roles: [], passwordChangeRequired: false });
     };
-    // A request that gets no answer at all, as on a weak connection, would otherwise keep the loading
-    // screen until the network stack gives up; the request keeps running and still wins if it answers.
+    // Past the deadline a member with cached bookings sees them; anybody else keeps waiting, because
+    // a slow answer is not a missing session.
     const deadline = window.setTimeout(() => {
-      if (!answered) void restoreOffline(new Error("no answer within the startup deadline"));
+      if (answered) return;
+      setSessionSlow(true);
+      void restoreOffline(new Error("no answer within the startup deadline"), true);
     }, STARTUP_SESSION_DEADLINE_MS);
     void Promise.all([
-      refreshSession(undefined, () => { answered = true; })
-        .then(() => { settled = true; }, restoreOffline).finally(() => window.clearTimeout(deadline)),
-      identify()
+      retryTransient(() => refreshSession(undefined, () => { answered = true; }), {
+        signal: startup.signal,
+        refused: (failure) => {
+          warnAbout("Session refresh failed", failure);
+          setSessionSlow(true);
+        }
+      })
+        .then(() => setSessionSlow(false), (failure: unknown) => current() ? restoreOffline(failure) : undefined)
+        .finally(() => window.clearTimeout(deadline)),
+      identify(startup.signal)
     ]);
     const stopListeningForSessionChanges = listenForOtherClientSessionChanges(unauthenticated);
     window.addEventListener("courtside:unauthenticated", unauthenticated);
     return () => {
+      startup.abort();
       window.clearTimeout(deadline);
       stopListeningForSessionChanges();
       window.removeEventListener("courtside:unauthenticated", unauthenticated);
@@ -361,7 +383,10 @@ export function App() {
             configurationChanged(changed);
             refreshClub();
           }} offline={offline} />
-        : <LoadingStatus />}
+        : <>
+          {sessionSlow && <div data-testid="session-slow-status" className="w-full max-w-7xl"><Alert tone="info">{t("status.sessionSlow")}</Alert></div>}
+          <LoadingStatus />
+        </>}
       </div>
       </LoadingTracker>
     </main> : <div className="flex-1" />}

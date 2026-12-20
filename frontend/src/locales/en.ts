@@ -1744,6 +1744,7 @@ const en: Record<keyof typeof de, string> = {
   "error.title": "This page cannot be shown right now.",
   "error.explanation": "Courtside ran into a fault here. Saved data is not affected.",
   "error.reload": "Reload",
+  "status.sessionSlow": "The server is answering slowly. Courtside keeps trying.",
   "status.offline": "Courtside cannot be reached. Check your connection.",
   "week.offline": "The court plan cannot be refreshed offline. Your saved bookings remain available under My bookings.",
   "pwa.updateAvailable": "Courtside has been updated. Reload the page to use the new version.",

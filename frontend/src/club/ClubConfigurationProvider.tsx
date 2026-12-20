@@ -1,7 +1,8 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type ClubConfig } from "../api/client";
 import { problemMessage } from "../api/problem-message";
+import { retryTransient } from "../api/transientRetry";
 import { rememberFractionDigits } from "../money";
 import { ClubConfigurationContext } from "./registry";
 
@@ -11,6 +12,13 @@ export function ClubConfigurationProvider({ children }: { children: ReactNode })
   const [failure, setFailure] = useState<{ thrown: unknown }>();
   const held = useRef(false);
   const asking = useRef(false);
+  const mounted = useRef(new AbortController());
+
+  useEffect(() => {
+    if (mounted.current.signal.aborted) mounted.current = new AbortController();
+    const lifetime = mounted.current;
+    return () => lifetime.abort();
+  }, []);
 
   // Refs rather than state, so several views mounting within one render pass cannot each walk past
   // the guard and send the same request.
@@ -18,13 +26,17 @@ export function ClubConfigurationProvider({ children }: { children: ReactNode })
     if (held.current || asking.current) return;
     asking.current = true;
     setFailure(undefined);
-    void api.config()
+    const { signal } = mounted.current;
+    void retryTransient(() => api.config(), { signal, refused: (thrown) => setFailure({ thrown }) })
       .then((value) => {
         held.current = true;
+        setFailure(undefined);
         rememberFractionDigits(value.currency, value.currencyFractionDigits);
         setClub(value);
       })
-      .catch((thrown: unknown) => setFailure({ thrown }))
+      .catch((thrown: unknown) => {
+        if (!signal.aborted) setFailure({ thrown });
+      })
       .finally(() => {
         asking.current = false;
       });

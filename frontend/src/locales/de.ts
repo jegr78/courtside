@@ -1742,6 +1742,7 @@ const de = {
   "error.title": "Diese Seite lässt sich gerade nicht anzeigen.",
   "error.explanation": "Courtside ist an dieser Stelle auf einen Fehler gelaufen. Gespeicherte Daten sind davon nicht betroffen.",
   "error.reload": "Neu laden",
+  "status.sessionSlow": "Der Server antwortet gerade langsam. Courtside versucht es weiter.",
   "status.offline": "Courtside ist gerade nicht erreichbar. Prüfe deine Verbindung.",
   "week.offline": "Der Belegungsplan kann offline nicht aktualisiert werden. Deine gespeicherten Buchungen bleiben im Bereich Meine Buchungen verfügbar.",
   "pwa.updateAvailable": "Courtside wurde aktualisiert. Lade die Seite neu, um die neue Version zu verwenden.",
