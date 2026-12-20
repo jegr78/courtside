@@ -101,3 +101,48 @@ test("given the Java release, when the pom, .java-version and the image base are
   assert.deepEqual(majors, { ".java-version": file, "pom.xml": file, Dockerfile: file },
     "the pom compiles for, and the image runs, the release the workflows build with");
 });
+
+const lockedPlaywright = (name) => JSON.parse(readFileSync(new URL(`../${name}/package-lock.json`, import.meta.url), "utf8"))
+  .packages["node_modules/playwright-core"]?.version;
+
+test("given every package that drives a browser, when their lockfiles are read, then all resolve one Playwright release", () => {
+  // given
+  const drivers = ["frontend", "acceptance", "lighthouse"];
+
+  // when
+  const releases = Object.fromEntries(drivers.map((name) => [name, lockedPlaywright(name)]));
+
+  // then
+  assert.ok(releases.frontend, "frontend locks a playwright-core");
+  assert.deepEqual(releases, Object.fromEntries(drivers.map((name) => [name, releases.frontend])),
+    "the browsers are cached per release, so a package on another release would drive browsers it never installed");
+});
+
+const ownRelease = /(?:@playwright\/test|playwright(?:-core)?)@(?:\d+\.\d+|latest|next)|PLAYWRIGHT_VERSION|mcr\.microsoft\.com\/playwright:v[\d.]+-[a-z]+(?![a-z@])/;
+
+test("given a source naming a Playwright release, when it is scanned, then the release is found", () => {
+  // given
+  const named = ["npx -y playwright@1.66.1 install", "npm i @playwright/test@latest", "container: mcr.microsoft.com/playwright:v1.66.0-noble",
+    "ENV PLAYWRIGHT_VERSION=1.66.0"];
+  const derived = ["node tools/browser-cache.mjs --ensure node_modules", "\"@playwright/test\": \"1.66.0\"",
+    "mcr.microsoft.com/playwright:v1.66.0-noble@sha256:" + "a".repeat(64)];
+
+  // when / then
+  assert.deepEqual(named.filter((line) => !ownRelease.test(line)), [], "every literal release is caught");
+  assert.deepEqual(derived.filter((line) => ownRelease.test(line)), [], "a lockfile entry and the digest-pinned base pass");
+});
+
+test("given the tracked sources, when they install browsers, then none names a Playwright release of its own", () => {
+  // given
+  const scanned = tracked.filter((path) => (/\.(ya?ml|m?js|cjs|ts|sh|json)$/.test(path) || /(^|\/)Dockerfile/.test(path))
+    && !/(^|\/)package(-lock)?\.json$/.test(path) && !path.startsWith("docs/") && path !== "tools/dependency-sources.test.mjs");
+
+  // when
+  const literal = scanned.filter((path) => ownRelease.test(readFileSync(join(repository, path), "utf8")));
+
+  // then
+  for (const expected of [".github/workflows/build.yml", "deploy/compose.browser.yaml", "frontend/playwright.config.ts", "Dockerfile"]) {
+    assert.ok(scanned.includes(expected), `${expected} is scanned`);
+  }
+  assert.deepEqual(literal, [], "the release is read from the lockfiles, which Dependabot moves");
+});

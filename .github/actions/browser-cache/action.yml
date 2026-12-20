@@ -1,0 +1,26 @@
+name: Browser cache
+description: Restores the browsers of the Playwright release a package locks, built inside the pinned base image, and installs them on a miss.
+
+inputs:
+  modules:
+    description: The node_modules directory whose playwright-core decides the release.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - id: name
+      name: Name the browser cache
+      shell: bash
+      env:
+        MODULES: ${{ inputs.modules }}
+      run: node tools/browser-cache.mjs --github-output "$MODULES" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae
+      with:
+        path: ${{ steps.name.outputs.directory }}
+        key: ${{ steps.name.outputs.key }}
+    - name: Install the browsers the cache lacks
+      shell: bash
+      env:
+        MODULES: ${{ inputs.modules }}
+      run: node tools/browser-cache.mjs --ensure "$MODULES"

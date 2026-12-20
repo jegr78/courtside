@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const setup = readFileSync(new URL("../frontend/e2e/global-setup.ts", import.meta.url), "utf8");
-const images = readFileSync(new URL("../deploy/compose.browser.yaml", import.meta.url), "utf8");
 const frontendPackage = JSON.parse(readFileSync(new URL("../frontend/package.json", import.meta.url), "utf8"));
 const fixtures = readFileSync(new URL("../frontend/e2e/fixtures.ts", import.meta.url), "utf8");
 const playwright = readFileSync(new URL("../frontend/playwright.config.ts", import.meta.url), "utf8");
@@ -96,17 +95,6 @@ test("given a reliability browser starts, when its tests run, then resource evid
   assert.match(setup, /await captureResourceBoundary\(\);[\s\S]{0,500}browserLifecycle\.finish\(/);
 });
 
-test("given Playwright starts browsers in a container, when its package changes, then the image uses the same release", () => {
-  // given
-  const packageRelease = frontendPackage.devDependencies["@playwright/test"];
-
-  // when
-  const imageRelease = /mcr\.microsoft\.com\/playwright:v(?<release>\d+\.\d+\.\d+)-/.exec(images)?.groups?.release;
-
-  // then
-  assert.equal(imageRelease, packageRelease);
-});
-
 test("given a mutable PWA asset and database, when the next test starts, then both return to their baseline", () => {
   // The club a journey installs into and the club it books in are different starts, and both are
   // snapshots the world captured rather than states a test builds.
@@ -136,4 +124,17 @@ test("given journey data is restored while the application stays live, when the 
   assert.doesNotMatch(sessionCleanupCadence, /@Profile/);
   assert.doesNotMatch(setup, /COURTSIDE_SESSION_CLEANUP_CRON: "-"/);
   assert.match(setup, /Scheduled preview expiry ran in the shared journey world/);
+});
+
+test("given a browser server starts, when its container is built, then it runs the npm release's browsers read-only", () => {
+  // given
+  const server = /new ObservableGenericContainer\(pinnedBrowserImage\(\), created\)[\s\S]*?launch-server/.exec(setup)?.[0] ?? "";
+
+  // when
+  const mount = /\.withBindMounts\(\[\{ source: (\w+), target: "\/ms-playwright", mode: "ro" \}\]\)/.exec(server);
+
+  // then
+  assert.ok(mount, "the image's own browsers are hidden behind the cache");
+  assert.match(setup, new RegExp(`const ${mount[1]} = ensureBrowsers\\(resolve\\("node_modules"\\), \\{ image: pinnedBrowserImage\\(\\) \\}\\)`),
+    "the mounted directory holds the browsers of the frontend's own Playwright release");
 });

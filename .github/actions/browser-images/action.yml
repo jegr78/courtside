@@ -10,3 +10,6 @@ runs:
       run: |
         images="$(node e2e/container-images.ts)"
         node ../tools/pull-images.mjs "$images"
+    - uses: ./.github/actions/browser-cache
+      with:
+        modules: frontend/node_modules

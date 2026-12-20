@@ -6,6 +6,9 @@ on:
       - 'lighthouse/**'
       - 'tools/courtside.lighthouse.mjs'
       - 'deploy/compose.browser.yaml'
+      - 'tools/browser-cache.mjs'
+      - 'frontend/e2e/browser-cache.ts'
+      - '.github/actions/browser-cache/**'
       - '.github/workflows/lighthouse.yml'
   workflow_dispatch:
     inputs:
@@ -47,6 +50,9 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Pull the browser image
         run: node tools/pull-images.mjs "$(node frontend/e2e/container-images.ts --browser)"
+      - uses: ./.github/actions/browser-cache
+        with:
+          modules: lighthouse/node_modules
       - id: fixtures
         name: Resolve the fixtures image to its digest
         env:

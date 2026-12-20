@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { ensureBrowsers } from "../frontend/e2e/browser-cache.ts";
 import { pinnedBrowserImage } from "../frontend/e2e/container-images.ts";
 import { summaryMarkdown } from "../lighthouse/pages.mjs";
 import {
@@ -12,7 +13,7 @@ import {
 const repositoryRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const RUN_LIMIT_MILLISECONDS = 20 * 60 * 1000;
 
-export function lighthouseContainerPlan({ root, output, stateFile, administratorFile, certificatePin, name,
+export function lighthouseContainerPlan({ root, output, stateFile, administratorFile, certificatePin, name, browsers,
   user = containerUserArguments() }) {
   return {
     command: "docker",
@@ -22,7 +23,7 @@ export function lighthouseContainerPlan({ root, output, stateFile, administrator
       "-e", "LIGHTHOUSE_ADMINISTRATOR=/run/courtside/administrator.json",
       "-v", `${join(root, "lighthouse")}:/lighthouse:ro`, "-v", `${stateFile}:/run/courtside/perf.json:ro`,
       "-v", `${administratorFile}:/run/courtside/administrator.json`,
-      "-v", `${output}:/results`, pinnedBrowserImage(), "node", "/lighthouse/run.mjs"]
+      "-v", `${output}:/results`, "-v", `${browsers}:/ms-playwright:ro`, pinnedBrowserImage(), "node", "/lighthouse/run.mjs"]
   };
 }
 
@@ -34,7 +35,8 @@ export function lighthouseOutcome(results, run) {
 }
 
 export async function runLighthouse({ args = process.argv.slice(2), environment = process.env, root = repositoryRoot,
-  execute = spawnSync, request = localRequest } = {}) {
+  execute = spawnSync, request = localRequest,
+  browsersFor = (modules) => ensureBrowsers(modules, { image: pinnedBrowserImage() }) } = {}) {
   const image = args[0] === "--image" && args[1] ? args[1] : undefined;
   if (!image || args.length !== 2) throw new Error("Usage: node tools/courtside.lighthouse.mjs --image <reference>");
   const stateFile = join(root, "build", "perf-environment.json");
@@ -63,7 +65,9 @@ export async function runLighthouse({ args = process.argv.slice(2), environment 
     if (error.code !== "EEXIST") throw error;
   }
   const name = `courtside-lighthouse-${randomBytes(8).toString("hex")}`;
-  const plan = lighthouseContainerPlan({ root, output, stateFile, administratorFile, certificatePin: identity.certificatePin, name });
+  const browsers = browsersFor(join(root, "lighthouse", "node_modules"));
+  const plan = lighthouseContainerPlan({ root, output, stateFile, administratorFile, certificatePin: identity.certificatePin,
+    name, browsers });
   const run = execute(plan.command, plan.args, { cwd: root, stdio: "inherit", timeout: RUN_LIMIT_MILLISECONDS });
   if (run.error || run.signal) execute("docker", ["rm", "-f", name], { cwd: root, stdio: "inherit" });
   const resultsFile = join(output, "results.json");
