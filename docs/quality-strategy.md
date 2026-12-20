@@ -357,7 +357,10 @@ A failed test retains what an analysis needs after the run is over: which test f
 text rather than as the colour codes Playwright writes them in, the last lines the application
 logged, and the state of the browser, proxy and database containers, one JSON file per failure
 under `frontend/test-results/browser-diagnostics`, uploaded with the run. A container's log keeps
-both of its streams with their timestamps, since Caddy and PostgreSQL write to stderr. Beside the
+both of its streams with their timestamps, since Caddy and PostgreSQL write to stderr. The journey
+database logs every statement slower than 250 ms with its duration and every lock wait with its
+holder, and each of its lines names the process, the transaction and the client, so the holder of a
+lock can be matched with its own statements. Beside the
 JSON files the run keeps `application-access.log`, which holds each request's arrival and end at
 Tomcat by path without its query, and one `application-jvm-<pid>.log` of garbage collection and
 safepoint pauses per application process. Together they tell a request held before the application,

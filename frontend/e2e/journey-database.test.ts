@@ -20,6 +20,7 @@ describe("journeyDatabaseCommand", () => {
         "log_lock_waits=on",
         "log_checkpoints=on"
       ]));
+    expect(settings, "a logged statement never carries the member data bound to it").toContain("log_parameter_max_length=0");
   });
 
   it("given the journey setup, when its database container is built, then it starts with these settings", () => {
