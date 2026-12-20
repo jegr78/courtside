@@ -41,7 +41,7 @@ import {
 import { ResourceSampling } from "./resource-sampling";
 import { browserLanguage } from "./browser-language";
 import { browserSetupImages, deployedMailSinkImage, deployedPostgresImage, deployedProxyImage, pinnedBrowserImage } from "./container-images";
-import { journeyDatabaseCommand } from "./journey-database";
+import { type DatabaseLogRetention, journeyDatabaseCommand, retainDatabaseLog } from "./journey-database";
 import { prepareBrowserImages } from "./image-preparation";
 import {
   browserContainerLabels,
@@ -687,6 +687,7 @@ export async function startJourneyService(): Promise<StartedJourneyService> {
   let clubProxy: StartedTestContainer | undefined;
   let mailSink: StartedTestContainer | undefined;
   let payPalStub: StartedPayPalStub | undefined;
+  let databaseLog: DatabaseLogRetention | undefined;
   let secondPeer: StartedTestContainer | undefined;
   let startingSecondPeer: Promise<StartedTestContainer> | undefined;
   const stopContainers = async () => {
@@ -699,7 +700,10 @@ export async function startJourneyService(): Promise<StartedJourneyService> {
       async () => { await clubProxy?.stop(); },
       async () => { await mailSink?.stop(); },
       async () => { await payPalStub?.container.stop(); },
-      async () => { await postgres?.stop(); },
+      async () => {
+        await postgres?.stop();
+        await databaseLog?.finished;
+      },
       async () => { await clubNetwork?.stop(); }
     ]);
   };
@@ -722,6 +726,8 @@ export async function startJourneyService(): Promise<StartedJourneyService> {
       .withCommand(journeyDatabaseCommand())
       .withExposedPorts(5432)
       .start();
+    mkdirSync(resolve("test-results", "browser-diagnostics"), { recursive: true });
+    databaseLog = retainDatabaseLog(postgres, resolve("test-results", "browser-diagnostics", "postgres.log"));
     if (retainReliabilityResources) await startResourceSampling();
     const relayCertificate = selfSignedRelayCertificate();
     mailSink = await new GenericContainer(deployedMailSinkImage())
