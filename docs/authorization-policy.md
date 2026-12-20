@@ -146,11 +146,11 @@ Only explicitly public routes admit an anonymous caller; all other shipped opera
 
 Attributes: `route`, `authenticated-session`, `account-enabled`, `password-change-required`.
 
-Production: `src/main/java/org/courtside/identity/internal/SecurityConfiguration.java#filterChain`, `src/main/java/org/courtside/identity/internal/LoginAttemptFilter.java#doFilterInternal`, `src/main/java/org/courtside/identity/internal/SessionStatusController.java#getSessionStatus`.
+Production: `src/main/java/org/courtside/identity/internal/SecurityConfiguration.java#filterChain`, `src/main/java/org/courtside/identity/internal/SecurityConfiguration.java#sessionFreeFiles`, `src/main/java/org/courtside/identity/internal/LoginAttemptFilter.java#doFilterInternal`, `src/main/java/org/courtside/identity/internal/SessionStatusController.java#getSessionStatus`.
 
-Positive tests: `src/test/java/org/courtside/identity/AdminSurfaceTest.java#givenAnAnonymousCaller_whenCallingEveryAnonymousAllowedEndpoint_thenEveryOneOfThemPassesAuthorization`.
+Positive tests: `src/test/java/org/courtside/identity/AdminSurfaceTest.java#givenAnAnonymousCaller_whenCallingEveryAnonymousAllowedEndpoint_thenEveryOneOfThemPassesAuthorization`, `src/test/java/org/courtside/StaticFileSessionTest.java#givenASignedInBrowser_whenItFetchesEveryBuiltFile_thenItsSessionIsNotWritten`.
 
-Negative tests: `src/test/java/org/courtside/identity/AdminSurfaceTest.java#givenAnAnonymousCaller_whenCallingEveryAuthenticatedEndpoint_thenEveryOneOfThemIsUnauthorized`.
+Negative tests: `src/test/java/org/courtside/identity/AdminSurfaceTest.java#givenAnAnonymousCaller_whenCallingEveryAuthenticatedEndpoint_thenEveryOneOfThemIsUnauthorized`, `src/test/java/org/courtside/StaticFileSessionTest.java#givenABuiltFilePath_whenItIsWrittenTo_thenTheMainChainStillDemandsTheCsrfToken`, `src/test/java/org/courtside/identity/internal/SessionFreeFileSurfaceTest.java#whenTheSessionFreePathsAreRead_thenTheyAreExactlyTheInventoriedBuiltFiles`.
 
 ### Permanent account gate
 

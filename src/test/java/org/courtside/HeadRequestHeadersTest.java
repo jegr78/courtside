@@ -1,13 +1,9 @@
 package org.courtside;
 
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.servlet.handler.SimpleUrlHandlerMapping;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -26,12 +22,9 @@ import java.util.TreeMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class HeadRequestHeadersTest extends AbstractIntegrationTest {
+class HeadRequestHeadersTest extends ServedBuildIntegrationTest {
 
     private static final List<String> API_READS = List.of("/api/public/config", "/api/openapi.yaml");
-
-    private static final Path BUILD = TestApplicationBuild.create();
 
     private final HttpClient anonymous = HttpClient.newHttpClient();
 
@@ -41,16 +34,6 @@ class HeadRequestHeadersTest extends AbstractIntegrationTest {
     @Autowired
     @Qualifier("applicationShellMapping")
     private SimpleUrlHandlerMapping shellMapping;
-
-    @DynamicPropertySource
-    static void serveTheBuild(DynamicPropertyRegistry registry) {
-        registry.add(TestApplicationBuild.STATIC_LOCATIONS, () -> BUILD.toUri().toString());
-    }
-
-    @AfterAll
-    static void removeTheBuild() {
-        TestApplicationBuild.delete(BUILD);
-    }
 
     @Test
     void whenAClientRouteIsRequestedWithHead_thenItAnswersWithEveryHeaderOfGet() {

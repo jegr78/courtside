@@ -1542,6 +1542,11 @@ Local HTTP uses unprefixed development names.
 Inactivity and absolute lifetime both bound a session. The absolute lifetime survives application
 restart. Cleanup removes rows expired by either rule.
 
+A read of a built file (`anonymousStaticPaths` in `security/published-web-resources.json`) passes a
+security chain of its own that never loads the session, so it neither extends the inactivity window
+nor waits for a request that holds the session's row. The dispatcher keeps no flash attributes and
+publishes no request-handled event, because both read the session on every request.
+
 An account may hold a configured number of sessions. A later sign-in removes least-recently-active
 excess sessions rather than refusing access. Members can list browsers and revoke sessions.
 Administrators may revoke one account or all sessions after recent full authentication proof.

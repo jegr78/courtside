@@ -204,6 +204,9 @@ class RequestEntryPointInventoryTest extends AbstractIntegrationTest {
                             + " in, so that a name stating two values is refused before anything"
                             + " below chooses one of them",
                             List.of("getContentType", "getParameterMap"))),
+            Map.entry("org/courtside/shared/web/FlashAttributeConfiguration.java",
+                    new Boundary("the dispatcher's flash attribute hooks, answered without reading the"
+                            + " request, so that a dispatch never loads the session for them", List.of())),
             Map.entry("org/courtside/shared/web/SpaConfiguration.java",
                     new Boundary("the locale the dispatcher resolved from the Accept-Language header,"
                             + " restated as the shell's content language, which chooses a language and"

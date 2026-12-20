@@ -4,7 +4,7 @@
   "purpose": "This is the normative authorization policy for the shipped Courtside API. OpenAPI defines the transport shape; this policy defines who may perform each operation, which resource attributes narrow that permission, and which protected fields each projection may read or write.",
   "openApiFieldInventorySha256": "8d7a40ffbac5a7125dd543cbc301b753319c90eef11feb812c761dcd7ecc27c6",
   "protectedFieldInventorySha256": "b6eee19a6a1ab96a40f359d3f33c29264682efdbd4715ee1df2f885ad5aa0e97",
-  "productionAuthorizationSha256": "3f69ef74e0a31b11b0a9905037fd09b938a5265eb90ca00ab13ec04a112e654f",
+  "productionAuthorizationSha256": "e9ed25861171e093bfb5ee98134aae68b34037c8f7c6399fd85ec3124ae94496",
   "ordinaryFields": [
     "Problem.detail",
     "Problem.fieldErrors",
@@ -5424,14 +5424,18 @@
       ],
       "productionPaths": [
         "src/main/java/org/courtside/identity/internal/SecurityConfiguration.java#filterChain",
+        "src/main/java/org/courtside/identity/internal/SecurityConfiguration.java#sessionFreeFiles",
         "src/main/java/org/courtside/identity/internal/LoginAttemptFilter.java#doFilterInternal",
         "src/main/java/org/courtside/identity/internal/SessionStatusController.java#getSessionStatus"
       ],
       "positiveTests": [
-        "src/test/java/org/courtside/identity/AdminSurfaceTest.java#givenAnAnonymousCaller_whenCallingEveryAnonymousAllowedEndpoint_thenEveryOneOfThemPassesAuthorization"
+        "src/test/java/org/courtside/identity/AdminSurfaceTest.java#givenAnAnonymousCaller_whenCallingEveryAnonymousAllowedEndpoint_thenEveryOneOfThemPassesAuthorization",
+        "src/test/java/org/courtside/StaticFileSessionTest.java#givenASignedInBrowser_whenItFetchesEveryBuiltFile_thenItsSessionIsNotWritten"
       ],
       "negativeTests": [
-        "src/test/java/org/courtside/identity/AdminSurfaceTest.java#givenAnAnonymousCaller_whenCallingEveryAuthenticatedEndpoint_thenEveryOneOfThemIsUnauthorized"
+        "src/test/java/org/courtside/identity/AdminSurfaceTest.java#givenAnAnonymousCaller_whenCallingEveryAuthenticatedEndpoint_thenEveryOneOfThemIsUnauthorized",
+        "src/test/java/org/courtside/StaticFileSessionTest.java#givenABuiltFilePath_whenItIsWrittenTo_thenTheMainChainStillDemandsTheCsrfToken",
+        "src/test/java/org/courtside/identity/internal/SessionFreeFileSurfaceTest.java#whenTheSessionFreePathsAreRead_thenTheyAreExactlyTheInventoriedBuiltFiles"
       ]
     },
     {

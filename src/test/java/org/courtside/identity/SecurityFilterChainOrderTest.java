@@ -17,14 +17,8 @@ class SecurityFilterChainOrderTest extends AbstractIntegrationTest {
 
     @Test
     void whenTheChainIsBuilt_thenTheSessionFiltersRunBeforeAuthorityIsRead() {
-        // given — one chain, because positions compared across two of them mean nothing
-        List<SecurityFilterChain> chains = proxy.getFilterChains().stream()
-                .map(SecurityFilterChain.class::cast)
-                .toList();
-        assertThat(chains).hasSize(1);
-        List<String> names = chains.getFirst().getFilters().stream()
-                .map(filter -> filter.getClass().getSimpleName())
-                .toList();
+        // given
+        List<String> names = filterNames(sessionChain());
 
         // when / then — named before they are indexed: a filter that is not there answers -1, and
         // -1 comes before everything, so a missing anchor would make the order below pass by itself
@@ -35,5 +29,37 @@ class SecurityFilterChainOrderTest extends AbstractIntegrationTest {
         assertThat(names.indexOf("AbsoluteSessionLifetimeFilter"))
                 .as("authority is read after this filter has had its say")
                 .isLessThan(names.indexOf("AuthorizationFilter"));
+    }
+
+    @Test
+    void whenTheChainsAreBuilt_thenOnlyTheSessionChainReadsTheSession() {
+        // given
+        List<SecurityFilterChain> chains = chains();
+
+        // when
+        List<SecurityFilterChain> others = chains.stream().filter(chain -> chain != sessionChain()).toList();
+
+        // then
+        assertThat(chains).as("the built files have a chain of their own").hasSize(2);
+        assertThat(others).singleElement().satisfies(files -> assertThat(filterNames(files))
+                .as("a built file is served without the filters that read or extend a session")
+                .doesNotContain("SecurityEpochFilter", "AbsoluteSessionLifetimeFilter",
+                        "InvalidSessionCookieFilter", "ConcurrentSessionFilter",
+                        "UsernamePasswordAuthenticationFilter"));
+    }
+
+    private SecurityFilterChain sessionChain() {
+        return chains().stream()
+                .filter(chain -> filterNames(chain).contains("SecurityEpochFilter"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no chain reads the session"));
+    }
+
+    private List<SecurityFilterChain> chains() {
+        return proxy.getFilterChains().stream().map(SecurityFilterChain.class::cast).toList();
+    }
+
+    private static List<String> filterNames(SecurityFilterChain chain) {
+        return chain.getFilters().stream().map(filter -> filter.getClass().getSimpleName()).toList();
     }
 }

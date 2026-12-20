@@ -10,7 +10,9 @@ interface CookieFacts {
   isEmpty: boolean;
 }
 
-async function cookieFacts(response: import("@playwright/test").Response): Promise<CookieFacts[]> {
+type SetCookieAnswer = { headersArray(): { name: string; value: string }[] | Promise<{ name: string; value: string }[]> };
+
+async function cookieFacts(response: SetCookieAnswer): Promise<CookieFacts[]> {
   return (await response.headersArray())
     .filter((header) => header.name.toLowerCase() === "set-cookie")
     .map((header) => {
@@ -404,20 +406,15 @@ test("an expired session cannot turn a supported browser back into an authentica
   expect((await page.context().cookies()).some((cookie) => cookie.name === sessionName)).toBe(true);
   await journeyService.executeSql(
     "UPDATE spring_session SET last_access_time = 0, max_inactive_interval = 1, expiry_time = 1");
-  const sessionResponse = page.waitForResponse((response) =>
-    response.url().endsWith("/api/session") && response.request().method() === "GET");
-  // A page the service worker controls never sees Set-Cookie, so the clearing answer is read where the worker's fetches are reported too.
-  const expiryResponse = page.context().waitForEvent("response", async (response) =>
-    (await cookieFacts(response)).some((cookie) => cookie.name === sessionName
-      && cookie.isEmpty && cookie.maxAge === "0"));
 
   // when
+  // Asked past the service worker, whose forwarded answers never show the page a Set-Cookie.
+  const answer = await page.request.get("/api/session", { ignoreHTTPSErrors: true });
   await page.reload();
 
   // then
-  const response = await sessionResponse;
-  const expiryCookies = await cookieFacts(await expiryResponse);
-  expect(await response.json()).toMatchObject({ authenticated: false });
+  const expiryCookies = await cookieFacts(answer);
+  expect(await answer.json()).toMatchObject({ authenticated: false });
   await expect(page.getByTestId("sign-in-link").or(page.getByTestId("login-submit"))).toBeVisible();
   expect(expiryCookies).toContainEqual({ name: sessionName, path: "/", sameSite: "Lax", secure,
     httpOnly: true, maxAge: "0", isEmpty: true });

@@ -18,7 +18,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpMethod;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.session.config.SessionRepositoryCustomizer;
 import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
@@ -56,6 +59,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({BootstrapAdminProperties.class, CredentialIssueProperties.class,
@@ -98,6 +102,17 @@ public class SecurityConfiguration {
                 || resetRedemption.matches(request);
     }
 
+    static final List<String> SESSION_FREE_FILES = List.of("/index.html", "/assets/**", "/font-licenses.txt",
+            "/icon.svg", "/sw.js", "/workbox-*.js");
+
+    private static RequestMatcher sessionFreeReads() {
+        List<RequestMatcher> reads = SESSION_FREE_FILES.stream()
+                .flatMap(path -> Stream.of(HttpMethod.GET, HttpMethod.HEAD)
+                        .<RequestMatcher>map(method -> PathPatternRequestMatcher.withDefaults().matcher(method, path)))
+                .toList();
+        return request -> reads.stream().anyMatch(read -> read.matches(request));
+    }
+
     private static RequestMatcher loginEndpoint() {
         return PathPatternRequestMatcher.withDefaults()
                 .matcher(HttpMethod.POST, LOGIN_PROCESSING_URL);
@@ -127,6 +142,18 @@ public class SecurityConfiguration {
                 endpoint,
                 properties.breachTimeout(), properties.breachCacheEntries(),
                 properties.breachCacheLifetime(), clock);
+    }
+
+    // A built file needs no session, and one that reads it queues behind whichever request holds its row.
+    @Bean
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+    SecurityFilterChain sessionFreeFiles(HttpSecurity http) throws Exception {
+        return http
+                .securityMatcher(sessionFreeReads())
+                .authorizeHttpRequests(auth -> auth.requestMatchers(sessionFreeReads()).permitAll())
+                .requestCache(cache -> cache.requestCache(new NullRequestCache()))
+                .headers(SecurityConfiguration::applicationHeaders)
+                .build();
     }
 
     @Bean
@@ -323,16 +350,20 @@ public class SecurityConfiguration {
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfTokenRepository(secureCookies))
                         .csrfTokenRequestHandler(new SessionCsrfTokenRequestHandler()))
-                .headers(headers -> headers
-                        .contentSecurityPolicy(csp -> csp.policyDirectives(
-                                "default-src 'self'; object-src 'none'; img-src 'self' https:; "
-                                        + "style-src 'self'; script-src 'self'; connect-src 'self'; "
-                                        + "manifest-src 'self'; worker-src 'self'; "
-                                + "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"))
-                        .frameOptions(frame -> frame.deny())
-                        .referrerPolicy(referrer -> referrer.policy(
-                                ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)))
+                .headers(SecurityConfiguration::applicationHeaders)
                 .build();
+    }
+
+    private static void applicationHeaders(HeadersConfigurer<HttpSecurity> headers) {
+        headers
+                .contentSecurityPolicy(csp -> csp.policyDirectives(
+                        "default-src 'self'; object-src 'none'; img-src 'self' https:; "
+                                + "style-src 'self'; script-src 'self'; connect-src 'self'; "
+                                + "manifest-src 'self'; worker-src 'self'; "
+                                + "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"))
+                .frameOptions(frame -> frame.deny())
+                .referrerPolicy(referrer -> referrer.policy(
+                        ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN));
     }
 
     @Bean("loginVerificationCapacity")
