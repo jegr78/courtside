@@ -102,7 +102,7 @@ describe("retryTransient", () => {
     vi.useFakeTimers();
     const attempt = vi.fn().mockRejectedValue(busy(1));
     const controller = new AbortController();
-    const result = retryTransient(attempt, { signal: controller.signal });
+    const outcome = retryTransient(attempt, { signal: controller.signal }).catch((reason: unknown) => reason);
     await vi.advanceTimersByTimeAsync(0);
 
     // when
@@ -110,7 +110,7 @@ describe("retryTransient", () => {
     await vi.advanceTimersByTimeAsync(60_000);
 
     // then
-    await expect(result).rejects.toThrow();
+    expect((await outcome as Error).name, "the caller learns that it gave up").toBe("AbortError");
     expect(attempt, "a retry for a caller that left would answer nobody").toHaveBeenCalledOnce();
   });
 
