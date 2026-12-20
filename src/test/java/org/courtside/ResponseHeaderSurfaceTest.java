@@ -89,7 +89,8 @@ class ResponseHeaderSurfaceTest extends AbstractIntegrationTest {
             Map.entry("org/courtside/identity/internal/SecurityRequestObservationFilter.java "
                     + "X-Courtside-Observed-Scheme", "the scheme the request arrived on"),
             Map.entry("org/courtside/shared/web/ContainerErrorController.java Allow",
-                    "only server-registered mapping method names for the original resource path"));
+                    "only server-registered mapping method names for the original resource path"),
+            Map.entry("org/courtside/shared/web/SharedExceptionHandler.java RETRY_AFTER", "a constant"));
 
     @LocalServerPort
     private int port;
