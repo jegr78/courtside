@@ -25,9 +25,9 @@ describe("retryTransient", () => {
     await vi.advanceTimersByTimeAsync(1);
 
     // then
-    await expect(result).resolves.toBe("answer");
     expect(attemptsBeforeTheWait, "nothing is asked again before the server's wait is over").toBe(1);
     expect(attempt, "the server's own wait decides when to ask again").toHaveBeenCalledTimes(2);
+    await expect(result).resolves.toBe("answer");
     expect(refused).toHaveBeenCalledOnce();
   });
 
