@@ -35,9 +35,9 @@ const LIFECYCLE = ["validate", "initialize", "generate-sources", "process-source
 
 function frontendBuild() {
   const pom = read("pom.xml");
-  const plugin = /<artifactId>frontend-maven-plugin<\/artifactId>[\s\S]*?<\/plugin>/.exec(pom)[0];
+  const plugin = /<artifactId>exec-maven-plugin<\/artifactId>[\s\S]*?<\/plugin>/.exec(pom)[0];
   const npmPhases = [...plugin.matchAll(/<execution>([\s\S]*?)<\/execution>/g)]
-    .filter(([, execution]) => /<goal>npm<\/goal>/.test(execution))
+    .filter(([, execution]) => /<executable>npm<\/executable>/.test(execution))
     .map(([, execution]) => LIFECYCLE.indexOf(/<phase>([^<]+)<\/phase>/.exec(execution)[1]));
   const skippingProfiles = [...pom.matchAll(/<profile>\s*<id>([^<]+)<\/id>([\s\S]*?)<\/profile>/g)]
     .filter(([, , body]) => /<frontend\.skip>true<\/frontend\.skip>/.test(body))
@@ -55,7 +55,6 @@ function mavenReachesNpm(command, { firstNpmPhase, skippingProfiles }) {
   if (tokens.some((token) => /^-Dfrontend\.skip(=true)?$/.test(token))) return false;
   const profiles = tokens.filter((token) => token.startsWith("-P")).flatMap((token) => token.slice(2).split(","));
   if (profiles.some((profile) => skippingProfiles.includes(profile))) return false;
-  if (tokens.some((token) => /frontend-maven-plugin:npm(@|$)/.test(token))) return true;
   return tokens.some((token) => LIFECYCLE.indexOf(token) >= firstNpmPhase);
 }
 
@@ -117,8 +116,6 @@ test("the frontend build is found in the pom and the java-only profile skips it"
   assert.equal(LIFECYCLE[frontend.firstNpmPhase], "prepare-package", "npm must run in the lifecycle the scan reads");
   assert.ok(frontend.skippingProfiles.includes("java-only"), "java-only must be recognised as skipping npm");
   assert.ok(mavenReachesNpm("./mvnw -B package -DskipTests", frontend), "a package build runs npm ci");
-  assert.ok(mavenReachesNpm("./mvnw -B com.github.eirslett:frontend-maven-plugin:npm@npm-ci", frontend),
-    "the explicit npm goal runs npm ci");
   assert.ok(!mavenReachesNpm("./mvnw -B test -Pjava-only", frontend), "a test build stops before npm");
   assert.ok(!mavenReachesNpm("./mvnw -B package -Pjava-only", frontend), "java-only skips npm");
   assert.ok(!mavenReachesNpm("./mvnw -B package -Dfrontend.skip=true", frontend), "frontend.skip skips npm");

@@ -47,7 +47,8 @@ pull request is an expensive place to discover that the disagreement was about t
 
 ## Setting up
 
-JDK 25 (Eclipse Temurin), Node.js 24 or later, Docker, which Testcontainers needs for PostgreSQL
+JDK 25 (Eclipse Temurin), Node.js of the major release the `node:` image in `deploy/compose.stalwart.yaml`
+names, on `PATH`, Docker, which Testcontainers needs for PostgreSQL
 17, and the `actionlint` version recorded in `ci/actionlint.json`. Install that linter through its
 [documented platform package or release binary](https://github.com/rhysd/actionlint/blob/main/docs/install.md).
 Point Maven at the right JDK and start the development stack:

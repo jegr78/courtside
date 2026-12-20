@@ -97,6 +97,7 @@
   "activeSecurity": {
     "exact": [
       ".github/actions/gate-image/action.yml",
+      ".github/actions/leading-node/action.yml",
       ".github/actions/tool-dependencies/action.yml",
       ".github/workflows/release-gates.yml",
       "Dockerfile",

@@ -25,6 +25,10 @@ export JAVA_HOME=/path/to/temurin-25
 
 Docker must be running for Testcontainers.
 
+Maven builds the frontend with the Node on `PATH` and stops when its major differs from the release
+the `node:` image in `deploy/compose.stalwart.yaml` pins. That tag is the one place the Node release
+is written; Dependabot moves it, and CI installs exactly it through `.github/actions/leading-node`.
+
 The application reads `build-info.properties` and `git.properties`, both written by Maven, so it
 starts only after a Maven build has run — an IDE that compiles on its own produces a context that
 fails on the missing `BuildProperties` bean.

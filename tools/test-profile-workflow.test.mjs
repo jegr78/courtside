@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const workflow = readFileSync(new URL("../.github/workflows/build.yml", import.meta.url), "utf8");
 const pom = readFileSync(new URL("../pom.xml", import.meta.url), "utf8");
+const leadingNode = readFileSync(new URL("../.github/actions/leading-node/action.yml", import.meta.url), "utf8");
 const toolDependencies = readFileSync(
   new URL("../.github/actions/tool-dependencies/action.yml", import.meta.url), "utf8");
 
@@ -32,7 +33,7 @@ test("given profile classification, when the pull request runs, then selected qu
   assert.match(workflow,
     /docs:\n\s+needs: test-profile-plan\n\s+if: \$\{\{ !cancelled\(\) && \(github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch' \|\| needs\.test-profile-plan\.outputs\.docs == 'true'\)/);
   assert.match(workflow,
-    /frontend:[\s\S]+name: Verify frontend[\s\S]+npm-cli\.js run lint[\s\S]+npm-cli\.js run test:frontend[\s\S]+npm-cli\.js run build/);
+    /frontend:[\s\S]+name: Verify frontend[\s\S]+npm run lint[\s\S]+npm run test:frontend[\s\S]+npm run build/);
   assert.doesNotMatch(workflow, /frontend:[\s\S]+name: Run browser journeys/);
   assert.match(workflow,
     /browser_visual:[\s\S]+COURTSIDE_BROWSER_GROUP: visual[\s\S]+npm run test:e2e/);
@@ -40,14 +41,17 @@ test("given profile classification, when the pull request runs, then selected qu
     /browser:[\s\S]+include:\n(?:\s+- \{ label: [a-z0-9-]+, group: [a-z-]+, shard: [^}]+\}\n)+[\s\S]+COURTSIDE_BROWSER_GROUP: \$\{\{ matrix\.group \}\}\n\s+COURTSIDE_BROWSER_SHARD: \$\{\{ matrix\.shard \}\}/);
   assert.match(workflow,
     /deployment:[\s\S]+name: Exercise Compose wait with a fresh immutable image[\s\S]+node tools\/compose-wait-smoke\.mjs/);
-  assert.doesNotMatch(workflow, /npm-cli\.js audit/);
+  assert.doesNotMatch(workflow, /\bnpm audit(?! evidence)/);
   assert.match(workflow, /security:[\s\S]+github\/codeql-action\/init@[a-f0-9]{40}/);
   assert.match(workflow, /tooling:[\s\S]+name: Verify repository tooling[\s\S]+npm run test:tools/);
   assert.match(workflow, /tooling:[\s\S]+apt-get install --yes --no-install-recommends imagemagick fonts-dejavu-core[\s\S]+name: Verify repository tooling\n\s+working-directory: frontend\n\s+env:\n\s+COURTSIDE_SHEET_RENDERER: required\n\s+run: npm run test:tools/,
     "the tooling job installs ImageMagick and a font and requires them for the contact sheet tests");
   assert.match(workflow, /tooling:[\s\S]+uses: \.\/\.github\/actions\/tool-dependencies/);
   assert.match(toolDependencies,
-    /node tools\/node-toolchain\.mjs --github-output "\$GITHUB_OUTPUT"[\s\S]+node-version: \$\{\{ steps\.toolchain\.outputs\.node \}\}[\s\S]+NPM_VERSION: \$\{\{ steps\.toolchain\.outputs\.npm \}\}[\s\S]+npm install --global "npm@\$NPM_VERSION"[\s\S]+test "\$\(node --version\)" = "v\$NODE_VERSION"[\s\S]+test "\$\(npm --version\)" = "\$NPM_VERSION"[\s\S]+working-directory: frontend\n\s+run: npm ci/);
+    /uses: \.\/\.github\/actions\/npm-network\n\s+- uses: \.\/\.github\/actions\/leading-node\n[\s\S]+working-directory: frontend\n\s+run: npm ci/);
+  assert.match(leadingNode,
+    /node tools\/node-toolchain\.mjs --github-output "\$GITHUB_OUTPUT"[\s\S]+node-version: \$\{\{ steps\.release\.outputs\.node \}\}[\s\S]+node tools\/node-toolchain\.mjs --check --exact/,
+    "CI installs exactly the release the deployment's Node image pins and proves it");
 });
 
 test("given the visual baselines, when the browser shards are scheduled, then they start beside them and the gate still needs both", () => {
@@ -121,8 +125,9 @@ test("given backend and security jobs, when they build java, then maven skips ev
   // when / then
   assert.match(pom, /<frontend\.skip>false<\/frontend\.skip>/);
   assert.match(pom, /<frontend\.test\.skip>\$\{skipTests}<\/frontend\.test\.skip>/);
-  assert.match(pom,
-    /<artifactId>frontend-maven-plugin<\/artifactId>[\s\S]+<skip>\$\{frontend\.skip}<\/skip>/);
+  for (const id of ["node-release", "npm-ci", "npm-lint", "npm-build"]) {
+    assert.match(pom, new RegExp(`<id>${id}</id>[\\s\\S]{0,400}?<skip>\\$\\{frontend\\.skip}</skip>`), `${id} follows frontend.skip`);
+  }
   assert.match(pom,
     /<id>copy-web-client<\/id>[\s\S]+<skip>\$\{frontend\.skip}<\/skip>/);
   assert.match(pom,
@@ -135,7 +140,7 @@ test("given backend and security jobs, when they build java, then maven skips ev
 test("given remote npm audit is scheduled separately, when dependencies are installed, then regular builds do not call it", () => {
   // when / then
   assert.match(pom,
-    /<id>npm-ci<\/id>[\s\S]+?<arguments>ci --no-audit<\/arguments>/);
+    /<id>npm-ci<\/id>[\s\S]+?<arguments><argument>ci<\/argument><argument>--no-audit<\/argument><\/arguments>/);
   assert.doesNotMatch(pom, /<id>npm-audit<\/id>/);
 });
 
@@ -153,7 +158,7 @@ test("given split coverage artifacts, when the aggregate downloads them, then it
 test("given security finding tools need node modules, when the security job runs, then it installs locked dependencies", () => {
   // when / then
   assert.match(workflow,
-    /security:[\s\S]+name: Install security toolchain[\s\S]+com\.github\.eirslett:frontend-maven-plugin:install-node-and-npm\s+com\.github\.eirslett:frontend-maven-plugin:npm@npm-ci[\s\S]+tools\/security-findings\.mjs/);
+    /security:[\s\S]+uses: \.\/\.github\/actions\/leading-node\n\s+- name: Install security toolchain\n\s+working-directory: frontend\n\s+run: npm ci --no-audit[\s\S]+tools\/security-findings\.mjs/);
 });
 
 test("given maven downloads fail transiently, when any wrapper command runs, then resolver retries stay bounded", () => {
@@ -183,16 +188,29 @@ test("given a maven resolution failure, when any wrapper command fails, then its
   assert.match(mavenConfig, /^-e$/m, "maven.config must print the exception chain of a failed build");
 });
 
-test("given workflow jobs invoke the frontend plugin, when maven resolves it, then no prefix lookup is needed", () => {
-  // when / then
-  assert.doesNotMatch(workflow, /(?:^|\s)frontend:(?:install-node-and-npm|npm@npm-ci)/);
-  assert.match(workflow, /com\.github\.eirslett:frontend-maven-plugin:install-node-and-npm/);
+test("given every workflow and action, when they prepare Node, then only the leading-node action installs it", () => {
+  // given
+  const files = [".github/workflows", ...readdirSync(new URL("../.github/actions/", import.meta.url))
+    .map((name) => `.github/actions/${name}`)].flatMap((directory) => readdirSync(new URL(`../${directory}/`, import.meta.url))
+    .filter((name) => /\.ya?ml$/.test(name)).map((name) => `${directory}/${name}`));
+
+  // when
+  const offenders = files.flatMap((file) => {
+    const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+    const maven = /frontend-maven-plugin|install-node-and-npm|node\/node\b|npm-cli\.js/.test(text);
+    const setup = /actions\/setup-node@/.test(text) && file !== ".github/actions/leading-node/action.yml";
+    return maven || setup ? [file] : [];
+  });
+
+  // then
+  assert.ok(files.includes(".github/workflows/release-gates.yml"), "every workflow is scanned");
+  assert.deepEqual(offenders, [], "Node comes from the leading-node action, never from Maven or a second setup-node");
 });
 
 test("given the aggregate only evaluates coverage, when node is prepared, then it does not contact maven central", () => {
   // when / then
   assert.match(workflow,
-    /name: Install coverage toolchain[\s\S]+uses: actions\/setup-node@[a-f0-9]{40}[\s\S]+node-version: '26'/);
+    /name: Install coverage toolchain\n[^\n]*\n\s+uses: \.\/\.github\/actions\/leading-node/);
   assert.doesNotMatch(workflow,
     /name: Install coverage toolchain[\s\S]{0,300}run: \.\/mvnw/);
   assert.match(workflow, /node tools\/coverage-diff\.mjs/);

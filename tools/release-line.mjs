@@ -49,8 +49,10 @@ export function releasableTypes(config) {
 }
 
 export function releaseToolingPaths(workflowTexts) {
-  return [...new Set(workflowTexts.flatMap((text) => [...text.matchAll(/(?<![\w./-])tools\/[\w.-]+\.mjs\b/g)]
-    .map(([path]) => path)))].toSorted();
+  return [...new Set(workflowTexts.flatMap((text) => [
+    ...[...text.matchAll(/(?<![\w./-])tools\/[\w.-]+\.mjs\b/g)].map(([path]) => path),
+    ...[...text.matchAll(/uses:\s*\.\/(\.github\/actions\/[\w.-]+)/g)].map(([, path]) => path)
+  ]))].toSorted();
 }
 
 function recordedVersion(git, revision) {

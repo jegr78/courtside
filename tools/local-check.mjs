@@ -5,8 +5,9 @@ import {
   writeFileSync
 } from "node:fs";
 import { arch, platform, release, tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { checkNodeRelease, repositoryNodeRelease } from "./node-toolchain.mjs";
 import { remoteRefOf, targetBranch } from "./release-line.mjs";
 import { loadProfileContract, localTasksForProfiles } from "./test-profile-contract.mjs";
 
@@ -116,12 +117,30 @@ function collectLocalState(git, baseCommit, fallbackReason, base) {
   };
 }
 
+// A Node that was installed by a package manager links npm on PATH rather than beside its binary.
+export function hostNpmCli(node, platform = process.platform, { exists = existsSync, realpath = realpathSync,
+  environment = process.env } = {}) {
+  const beside = platform === "win32"
+    ? join(dirname(node), "node_modules", "npm", "bin", "npm-cli.js")
+    : join(dirname(dirname(node)), "lib", "node_modules", "npm", "bin", "npm-cli.js");
+  if (exists(beside)) return beside;
+  const separator = platform === "win32" ? ";" : ":";
+  for (const directory of (environment.PATH ?? environment.Path ?? "").split(separator).filter((entry) => isAbsolute(entry))) {
+    if (platform === "win32") {
+      const cli = join(directory, "node_modules", "npm", "bin", "npm-cli.js");
+      if (exists(join(directory, "npm.cmd")) && exists(cli)) return cli;
+    } else if (exists(join(directory, "npm"))) {
+      const cli = realpath(join(directory, "npm"));
+      if (cli.endsWith("npm-cli.js")) return cli;
+    }
+  }
+  throw new Error(`npm is installed neither beside ${node} nor on PATH`);
+}
+
 export function localVerificationPlans(tasks, platform = process.platform, root = repository,
-    hostNode = null) {
-  const frontend = join(root, "frontend");
-  const npmCli = join(frontend, "node", "node_modules", "npm", "bin", "npm-cli.js");
-  const node = join(frontend, "node", platform === "win32" ? "node.exe" : "node");
-  const directories = { repository: root, frontend };
+    hostNode = process.execPath, npmCli = undefined) {
+  const directories = { repository: root, frontend: join(root, "frontend") };
+  let npm = npmCli;
   return tasks.map((task) => {
     if (!Object.hasOwn(directories, task.workingDirectory)) {
       throw new Error(`${task.label} names no known working directory: ${task.workingDirectory}`);
@@ -130,7 +149,7 @@ export function localVerificationPlans(tasks, platform = process.platform, root 
     if (task.executable === "node") {
       return {
         label: task.label,
-        command: hostNode ?? node,
+        command: hostNode,
         arguments: task.arguments,
         workingDirectory,
         shell: false
@@ -139,8 +158,8 @@ export function localVerificationPlans(tasks, platform = process.platform, root 
     if (task.executable === "npm") {
       return {
         label: task.label,
-        command: node,
-        arguments: [npmCli, ...task.arguments],
+        command: hostNode,
+        arguments: [npm ??= hostNpmCli(hostNode, platform), ...task.arguments],
         workingDirectory,
         shell: false
       };
@@ -223,8 +242,9 @@ export async function executeLocalCheck(options, runtime = {}) {
       ?? registerVerificationSignalCleanup)(pinned.release);
     let taskFailure;
     try {
+      checkNodeRelease(runtime.nodeVersion ?? process.version, repositoryNodeRelease(), { exact: false });
       for (const processPlan of localVerificationPlans(plan.tasks, runtime.platform, pinned.path,
-        runtime.hostNode ?? process.execPath)) {
+        runtime.hostNode ?? process.execPath, runtime.npmCli)) {
         output.write(`Running local check: ${processPlan.label}\n`);
         execute(processPlan);
       }

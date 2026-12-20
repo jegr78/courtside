@@ -1,21 +1,61 @@
 {
   "schemaVersion": 1,
-  "profileOrder": ["docs", "backend", "frontend", "tooling", "security-tooling", "full"],
+  "profileOrder": [
+    "docs",
+    "backend",
+    "frontend",
+    "tooling",
+    "security-tooling",
+    "full"
+  ],
   "ciJobOrder": [
-    "docs", "backend", "frontend", "browser_visual", "browser", "deployment", "tooling", "security", "gates",
+    "docs",
+    "backend",
+    "frontend",
+    "browser_visual",
+    "browser",
+    "deployment",
+    "tooling",
+    "security",
+    "gates",
     "clock_shift"
   ],
   "profiles": {
     "docs": {
-      "ciJobs": ["docs", "tooling"],
-      "localTasks": ["frontend-toolchain", "docs-check", "site-install", "site-build", "tooling-test"]
+      "ciJobs": [
+        "docs",
+        "tooling"
+      ],
+      "localTasks": [
+        "frontend-toolchain",
+        "docs-check",
+        "site-install",
+        "site-build",
+        "tooling-test"
+      ]
     },
     "backend": {
-      "ciJobs": ["backend", "tooling", "security", "gates"],
-      "localTasks": ["frontend-toolchain", "backend", "tooling-test"]
+      "ciJobs": [
+        "backend",
+        "tooling",
+        "security",
+        "gates"
+      ],
+      "localTasks": [
+        "frontend-toolchain",
+        "backend",
+        "tooling-test"
+      ]
     },
     "frontend": {
-      "ciJobs": ["frontend", "browser_visual", "browser", "tooling", "security", "gates"],
+      "ciJobs": [
+        "frontend",
+        "browser_visual",
+        "browser",
+        "tooling",
+        "security",
+        "gates"
+      ],
       "localTasks": [
         "frontend-toolchain",
         "frontend-lint",
@@ -27,11 +67,23 @@
       ]
     },
     "tooling": {
-      "ciJobs": ["tooling", "security", "clock_shift"],
-      "localTasks": ["frontend-toolchain", "tooling-test"]
+      "ciJobs": [
+        "tooling",
+        "security",
+        "clock_shift"
+      ],
+      "localTasks": [
+        "frontend-toolchain",
+        "tooling-test"
+      ]
     },
     "security-tooling": {
-      "ciJobs": ["tooling", "security", "gates", "clock_shift"],
+      "ciJobs": [
+        "tooling",
+        "security",
+        "gates",
+        "clock_shift"
+      ],
       "localTasks": [
         "frontend-toolchain",
         "frontend-build",
@@ -43,7 +95,15 @@
     },
     "full": {
       "ciJobs": [
-        "docs", "backend", "frontend", "browser_visual", "browser", "deployment", "tooling", "security", "gates",
+        "docs",
+        "backend",
+        "frontend",
+        "browser_visual",
+        "browser",
+        "deployment",
+        "tooling",
+        "security",
+        "gates",
         "clock_shift"
       ],
       "localTasks": [
@@ -65,12 +125,18 @@
     "workflow-lint": {
       "workingDirectory": "repository",
       "executable": "node",
-      "arguments": ["tools/workflow-lint.mjs", "--check"]
+      "arguments": [
+        "tools/workflow-lint.mjs",
+        "--check"
+      ]
     },
     "docs-check": {
       "workingDirectory": "repository",
       "executable": "node",
-      "arguments": ["tools/docs-check.mjs", "--check"]
+      "arguments": [
+        "tools/docs-check.mjs",
+        "--check"
+      ]
     },
     "backend": {
       "workingDirectory": "repository",
@@ -83,52 +149,80 @@
       ]
     },
     "frontend-toolchain": {
-      "workingDirectory": "repository",
-      "executable": "maven",
+      "workingDirectory": "frontend",
+      "executable": "npm",
       "arguments": [
-        "com.github.eirslett:frontend-maven-plugin:install-node-and-npm",
-        "com.github.eirslett:frontend-maven-plugin:npm@npm-ci"
+        "ci",
+        "--no-audit"
       ]
     },
     "frontend-lint": {
       "workingDirectory": "frontend",
       "executable": "npm",
-      "arguments": ["run", "lint"]
+      "arguments": [
+        "run",
+        "lint"
+      ]
     },
     "frontend-test": {
       "workingDirectory": "frontend",
       "executable": "npm",
-      "arguments": ["run", "test:frontend"]
+      "arguments": [
+        "run",
+        "test:frontend"
+      ]
     },
     "frontend-build": {
       "workingDirectory": "frontend",
       "executable": "npm",
-      "arguments": ["run", "build"]
+      "arguments": [
+        "run",
+        "build"
+      ]
     },
     "frontend-package": {
       "workingDirectory": "repository",
       "executable": "maven",
-      "arguments": ["package", "-DskipTests", "-Pjava-only"]
+      "arguments": [
+        "package",
+        "-DskipTests",
+        "-Pjava-only"
+      ]
     },
     "frontend-e2e": {
       "workingDirectory": "frontend",
       "executable": "npm",
-      "arguments": ["run", "test:e2e"]
+      "arguments": [
+        "run",
+        "test:e2e"
+      ]
     },
     "site-install": {
       "workingDirectory": "repository",
       "executable": "npm",
-      "arguments": ["--prefix", "site", "ci"]
+      "arguments": [
+        "--prefix",
+        "site",
+        "ci"
+      ]
     },
     "site-build": {
       "workingDirectory": "repository",
       "executable": "npm",
-      "arguments": ["--prefix", "site", "run", "build"]
+      "arguments": [
+        "--prefix",
+        "site",
+        "run",
+        "build"
+      ]
     },
     "tooling-test": {
       "workingDirectory": "frontend",
       "executable": "npm",
-      "arguments": ["run", "test:tools"]
+      "arguments": [
+        "run",
+        "test:tools"
+      ]
     },
     "full-without-browser": {
       "workingDirectory": "repository",
@@ -143,37 +237,60 @@
     "compose-wait-smoke": {
       "workingDirectory": "repository",
       "executable": "node",
-      "arguments": ["tools/compose-wait-smoke.mjs"]
+      "arguments": [
+        "tools/compose-wait-smoke.mjs"
+      ]
     },
     "webkit-reliability": {
       "workingDirectory": "frontend",
       "executable": "npm",
-      "arguments": ["run", "reliability:webkit", "--", "--order", "configured"]
+      "arguments": [
+        "run",
+        "reliability:webkit",
+        "--",
+        "--order",
+        "configured"
+      ]
     },
     "gate-uat": {
       "workingDirectory": "repository",
       "executable": "node",
-      "arguments": ["tools/local-release-gates.mjs", "uat"]
+      "arguments": [
+        "tools/local-release-gates.mjs",
+        "uat"
+      ]
     },
     "gate-mail": {
       "workingDirectory": "repository",
       "executable": "node",
-      "arguments": ["tools/local-release-gates.mjs", "mail"]
+      "arguments": [
+        "tools/local-release-gates.mjs",
+        "mail"
+      ]
     },
     "gate-restore": {
       "workingDirectory": "repository",
       "executable": "node",
-      "arguments": ["tools/local-release-gates.mjs", "restore"]
+      "arguments": [
+        "tools/local-release-gates.mjs",
+        "restore"
+      ]
     },
     "gate-upgrade": {
       "workingDirectory": "repository",
       "executable": "node",
-      "arguments": ["tools/local-release-gates.mjs", "upgrade"]
+      "arguments": [
+        "tools/local-release-gates.mjs",
+        "upgrade"
+      ]
     },
     "gate-active-security": {
       "workingDirectory": "repository",
       "executable": "node",
-      "arguments": ["tools/local-release-gates.mjs", "active-security"]
+      "arguments": [
+        "tools/local-release-gates.mjs",
+        "active-security"
+      ]
     }
   },
   "coverageDifferences": [

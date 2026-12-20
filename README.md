@@ -12,7 +12,7 @@ expects a published image, so run Courtside from source until the first release.
 ## Requirements
 
 - JDK 25 (Eclipse Temurin)
-- Node.js 24 or later
+- Node.js of the major release the `node:` image in `deploy/compose.stalwart.yaml` names, on `PATH`
 - Docker for PostgreSQL and the Testcontainers test suite
 - PostgreSQL 19. The non-overlap guarantee is a GiST exclusion constraint; no other database
   will do.

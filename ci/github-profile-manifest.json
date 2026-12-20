@@ -92,6 +92,13 @@
       "validators": []
     },
     {
+      "path": ".github/actions/leading-node/action.yml",
+      "profiles": [
+        "full"
+      ],
+      "validators": []
+    },
+    {
       "path": ".github/actions/maven-plugins/action.yml",
       "profiles": [
         "full"

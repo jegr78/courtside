@@ -106,8 +106,8 @@ Documentation changes run the bounded documentation job and the tooling job. The
 with all three because the policies under `tools/` read `src/`, `frontend/` and `docs/`, and a rule
 this repository enforces with a test has to run for the change that could break it. The
 documentation check itself validates Markdown, internal references and maintained quality contracts;
-the tool tests beside it install the locked Node toolchain through Maven, so a documentation-only
-check no longer avoids Maven, and it still starts no Java integration test, Vitest or Playwright. Build, workflow, security, deployment, migration, OpenAPI, and
+the tool tests beside it install the Node release the deployment's Node image pins, without Maven,
+and it still starts no Java integration test, Vitest or Playwright. Build, workflow, security, deployment, migration, OpenAPI, and
 shared test-infrastructure changes select `full`. Added files follow the same closed path rules as
 modified files. Playwright specifications and their reviewed visual baselines select `frontend`;
 E2E process, container, network and journey orchestration remains `full`. Unknown paths and every

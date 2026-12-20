@@ -241,24 +241,6 @@ test("given an artifact another release job downloads, when it is uploaded, then
   }
 });
 
-test("given a job that runs the Maven-pinned node, when it starts, then an earlier step installed it", () => {
-  // given
-  const installs = /mvnw[^\n]*(?:\binstall-node-and-npm\b|\b(?:package|verify|install)\b)/;
-  const offenders = readdirSync(fileURLToPath(new URL(WORKFLOWS, import.meta.url)))
-    .filter((file) => file.endsWith(".yml"))
-    .flatMap((file) => Object.entries(yaml.load(sourceOf(`${WORKFLOWS}/${file}`)).jobs ?? {})
-      .flatMap(([job, { steps = [] }]) => {
-        const runs = steps.map((step) => String(step.run ?? "").replace(/\\\n\s*/g, " "));
-        const firstUse = runs.findIndex((run) => /(?:^|[\s"(])(?:\.\/|frontend\/)node\/node\b/.test(run));
-        const firstInstall = runs.findIndex((run) => installs.test(run));
-        return firstUse >= 0 && (firstInstall < 0 || firstInstall > firstUse) ? [`${file}:${job}`] : [];
-      }));
-
-  // then
-  assert.deepEqual(offenders, [],
-    "these jobs call frontend/node/node, which only a Maven build or install-node-and-npm puts there");
-});
-
 test("given no release passes upgrade origins, when the gates run at night, then they upgrade from a retained "
   + "nightly", () => {
   // given
