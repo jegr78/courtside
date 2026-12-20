@@ -1,3 +1,4 @@
+import { abortReason } from "./abortable";
 import { ApiError } from "./client";
 
 const PASSING_STATUSES = new Set([429, 502, 503, 504]);
@@ -38,7 +39,7 @@ function wait(milliseconds: number, signal?: AbortSignal): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     const cancel = () => {
       clearTimeout(timer);
-      reject(signal?.reason);
+      if (signal) reject(abortReason(signal));
     };
     const timer = setTimeout(() => {
       signal?.removeEventListener("abort", cancel);
@@ -58,7 +59,7 @@ function visible(signal?: AbortSignal): Promise<void> {
     };
     const cancel = () => {
       stop();
-      reject(signal?.reason);
+      if (signal) reject(abortReason(signal));
     };
     const stop = () => {
       document.removeEventListener("visibilitychange", shown);
