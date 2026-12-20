@@ -435,6 +435,10 @@ test.describe("a slow session check", () => {
     test.setTimeout(90_000);
     // given
     await signIn(page, "doe.jane");
+    const addresses: string[] = [];
+    page.on("framenavigated", (frame) => {
+      if (frame === page.mainFrame()) addresses.push(new URL(frame.url()).pathname);
+    });
     const answers: string[] = [];
     await page.route("**/api/session", async (route) => {
       if (route.request().method() !== "GET") return route.fallback();
@@ -451,21 +455,20 @@ test.describe("a slow session check", () => {
     });
 
     // when
-    await page.reload();
+    await page.goto("/my-bookings");
 
     // then
     await expect(page.getByTestId("session-slow-status"), "past the deadline the page says it is still waiting").toBeVisible();
-    await expect(page.getByTestId("login-view"), "a late answer is not a missing session").toHaveCount(0);
-    await expect(page.getByTestId("my-bookings-link"), "the late answer's member is shown").toBeVisible({ timeout: 15_000 });
-    expect(new URL(page.url()).pathname).not.toBe("/login");
+    await expect(page.getByTestId("offline-status"), "a slow server is not an unreachable one").toHaveCount(0);
+    await expect(page.getByTestId("my-bookings-page"), "the late answer's member reaches their bookings").toBeVisible({ timeout: 15_000 });
 
     // when
     await page.reload();
 
     // then
-    await expect(page.getByTestId("my-bookings-link"), "the repeated check after the busy answer keeps the member").toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("login-view")).toHaveCount(0);
-    await expect(page.getByTestId("session-slow-status")).toHaveCount(0);
+    await expect(page.getByTestId("my-bookings-page"), "the repeated check after the busy answer keeps the member").toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("offline-status")).toHaveCount(0);
+    expect(addresses, "the member was never sent to sign-in on the way").not.toContain("/login");
     expect(answers, "one late answer, one busy refusal, then the repeat the refusal asked for").toEqual(["late", "busy", "live"]);
   });
 });
