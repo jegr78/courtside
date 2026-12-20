@@ -3,8 +3,10 @@ package org.courtside.shared.web;
 import org.courtside.shared.SecurityEventLog;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotWritableException;
@@ -37,14 +39,34 @@ class SharedExceptionHandlerTest {
         SharedExceptionHandler handler = handler();
 
         // when
-        ProblemDetail problem = handler.handleUncategorizedDatabaseFailure(
+        ResponseEntity<ProblemDetail> answer = handler.handleUncategorizedDatabaseFailure(
                 new UncategorizedSQLException("query", "select for update",
                         new SQLException("lock timeout", "55P03")));
 
         // then
-        assertThat(problem.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE.value());
+        ProblemDetail problem = answer.getBody();
+        assertThat(answer.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(problem.getType().toString()).isEqualTo("urn:courtside:error:database-lock-unavailable");
         assertThat(problem.getProperties()).containsEntry("retryable", true);
+        assertThat(answer.getHeaders().getFirst(HttpHeaders.RETRY_AFTER))
+                .as("the browser repeats a busy read after the wait the server names")
+                .isEqualTo("1");
+    }
+
+    @Test
+    void whenALockIsRefusedThroughJpa_thenTheAnswerNamesTheSameWait() {
+        // given
+        SharedExceptionHandler handler = handler();
+
+        // when
+        ResponseEntity<ProblemDetail> answer = handler.handleUnavailableDatabaseLock(
+                new PessimisticLockingFailureException("lock timeout"));
+
+        // then
+        assertThat(answer.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(answer.getBody().getType().toString())
+                .isEqualTo("urn:courtside:error:database-lock-unavailable");
+        assertThat(answer.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("1");
     }
 
     @Test
@@ -55,7 +77,7 @@ class SharedExceptionHandlerTest {
                 "query", "select something", new SQLException("broken", "XX000"));
 
         // when
-        ProblemDetail problem = handler.handleUncategorizedDatabaseFailure(failure);
+        ProblemDetail problem = handler.handleUncategorizedDatabaseFailure(failure).getBody();
 
         // then
         assertThat(problem.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());

@@ -1802,9 +1802,19 @@ so a busy booking morning is decided by the database rather than refused. A requ
 budget answers `429` `urn:courtside:error:request-rate-limited`, one beyond its class's capacity
 `429` `urn:courtside:error:operation-capacity-exhausted` and keeps its tokens; both carry
 `Retry-After`. The browser waits once for a read it is told to retry within five seconds and shows
-any other refusal. A budget that starts refusing writes one security event, and every capacity
+any other refusal, apart from the startup reads described below. A request that gives up waiting
+for a database lock answers `503` `urn:courtside:error:database-lock-unavailable` with
+`Retry-After: 1`. A budget that starts refusing writes one security event, and every capacity
 refusal writes one. The instance refuses to start when a demanding class has no admission decision,
 when a decision names a class no request reaches, or when a cost exceeds the burst of either budget.
+
+When the shell starts, it does not treat a slow or refused session check as a signed-out one. After
+five seconds without an answer, a member with cached bookings sees them offline, and anybody else
+sees a notice that the server is slow while the request keeps running. A `429`, `502`, `503` or
+`504` from the session check, the build identity or the club configuration is repeated after its
+`Retry-After`, at most thirty seconds, or else after two, four and eight seconds and then every
+thirty, while the page is visible. An unauthenticated answer signs the shell out, and any other
+failure shows it offline, with a member's cached bookings where there are any.
 
 Budgets bound what requests cost, not what the JVM spends on itself. The image therefore compiles
 with C1 only: the optimizing C2 compiler would keep a one-CPU instance busy for minutes after every

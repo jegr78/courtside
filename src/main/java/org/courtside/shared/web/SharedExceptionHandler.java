@@ -20,6 +20,7 @@ import org.springframework.orm.jpa.JpaSystemException;
 import org.springframework.transaction.TransactionSystemException;
 import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.jdbc.UncategorizedSQLException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -72,10 +73,10 @@ class SharedExceptionHandler {
             "Max", Set.of("value"));
 
     @ExceptionHandler({PessimisticLockException.class, PessimisticLockingFailureException.class})
-    ProblemDetail handleUnavailableDatabaseLock(Exception exception) {
+    ResponseEntity<ProblemDetail> handleUnavailableDatabaseLock(Exception exception) {
         ProblemDetail problem = unavailableDatabaseLock();
         logAnswered(problem, exception);
-        return problem;
+        return unavailableDatabaseLockAnswer(problem);
     }
 
     @ExceptionHandler(QueryTimeoutException.class)
@@ -123,15 +124,21 @@ class SharedExceptionHandler {
     }
 
     @ExceptionHandler(UncategorizedSQLException.class)
-    ProblemDetail handleUncategorizedDatabaseFailure(UncategorizedSQLException exception) {
+    ResponseEntity<ProblemDetail> handleUncategorizedDatabaseFailure(UncategorizedSQLException exception) {
         if ("55P03".equals(exception.getSQLException().getSQLState())) {
             ProblemDetail problem = unavailableDatabaseLock();
             logAnswered(problem, exception);
-            return problem;
+            return unavailableDatabaseLockAnswer(problem);
         }
         ProblemDetail problem = ContainerErrorController.problemFor(HttpStatus.INTERNAL_SERVER_ERROR);
         logAnswered(problem, exception);
-        return problem;
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(problem);
+    }
+
+    private static ResponseEntity<ProblemDetail> unavailableDatabaseLockAnswer(ProblemDetail problem) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "1")
+                .body(problem);
     }
 
     private ProblemDetail unavailableDatabaseLock() {

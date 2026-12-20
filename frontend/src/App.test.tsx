@@ -39,6 +39,24 @@ const signedInMember: SessionStatus = {
   passwordChangeRequired: false
 };
 
+function busyDatabase(retryAfterSeconds?: number) {
+  return new ApiError(503, { type: "urn:courtside:error:database-lock-unavailable", title: "Busy", status: 503 }, retryAfterSeconds);
+}
+
+function stubCachedMemberBookings() {
+  const generation = "generation-1";
+  const request = new Request("http://localhost/api/my/bookings?limit=50");
+  const cached = () => Promise.resolve(new Response(JSON.stringify({ refreshedAt: new Date().toISOString(), clubName: "Example Tennis Club" }), {
+    headers: { "content-type": "application/json", "x-courtside-cache-generation": generation }
+  }));
+  vi.stubGlobal("caches", {
+    delete: vi.fn().mockResolvedValue(true),
+    open: vi.fn().mockImplementation((name: string) => Promise.resolve(name === "courtside-personal-bookings"
+      ? { keys: () => Promise.resolve([request]), match: cached, delete: () => Promise.resolve(true), put: () => Promise.resolve() }
+      : { match: vi.fn().mockResolvedValue({ text: () => Promise.resolve(generation) }), keys: () => Promise.resolve([]), delete: () => Promise.resolve(true), put: () => Promise.resolve() }))
+  });
+}
+
 function holdMemberPages() {
   const pending = () => new Promise<never>(() => undefined);
   vi.spyOn(api, "personalBookings").mockImplementation(pending);
@@ -706,22 +724,176 @@ describe("App build identity", () => {
     await i18n.changeLanguage("en");
   });
 
-  it("given the session cannot be refreshed at startup, when the app opens, then the failure is named in the console", async () => {
+  it("given the session check is refused while the database is busy, when the app opens, then the refusal is named and the check repeats", async () => {
     // given
+    vi.useFakeTimers();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    vi.spyOn(api, "session").mockRejectedValue(new ApiError(503, {
-      type: "urn:courtside:error:database-lock-unavailable", title: "Busy", status: 503
-    }));
+    const session = vi.spyOn(api, "session").mockRejectedValueOnce(busyDatabase(1)).mockResolvedValue(signedInMember);
+    vi.spyOn(api, "config").mockRejectedValue(new Error("offline"));
+    vi.spyOn(api, "source").mockRejectedValue(new Error("offline"));
+    holdMemberPages();
+
+    // when
+    render(<RoutedShell initialEntries={["/my-bookings"]}><App /></RoutedShell>);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    // then
+    expect(warn).toHaveBeenCalledWith("Session refresh failed: status 503 urn:courtside:error:database-lock-unavailable");
+    expect(screen.getByTestId("session-slow-status"), "a busy server is reported as busy, not as offline").toBeVisible();
+    expect(screen.queryByTestId("offline-status")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("login-view"), "a refusal the server calls passing does not sign anybody out").not.toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(session, "the check repeats after the wait the server named").toHaveBeenCalledTimes(2);
+    expect(screen.getAllByTestId("my-bookings-link")[0], "the repeated check's session is the one shown").toBeInTheDocument();
+    expect(screen.queryByTestId("session-slow-status")).not.toBeInTheDocument();
+  });
+
+  it("given the session check keeps being refused, when the repeats run, then they slow down and the member stays signed in", async () => {
+    // given
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const session = vi.spyOn(api, "session").mockRejectedValue(new ApiError(502));
+    vi.spyOn(api, "config").mockRejectedValue(new Error("offline"));
+    vi.spyOn(api, "source").mockRejectedValue(new Error("offline"));
+    render(<RoutedShell initialEntries={["/my-bookings"]}><App /></RoutedShell>);
+
+    // when
+    await act(() => vi.advanceTimersByTimeAsync(2_000 + 4_000 + 8_000 + 30_000));
+
+    // then
+    expect(session, "two, four, eight and thirty seconds apart").toHaveBeenCalledTimes(5);
+    expect(screen.getByTestId("session-slow-status")).toBeVisible();
+    expect(screen.queryByTestId("login-view")).not.toBeInTheDocument();
+  });
+
+  it("given the session check is refused as unauthenticated, when the app opens, then it is not repeated", async () => {
+    // given
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const session = vi.spyOn(api, "session").mockImplementation(async () => {
+      await Promise.resolve();
+      window.dispatchEvent(new Event("courtside:unauthenticated"));
+      throw new ApiError(401);
+    });
+    vi.spyOn(api, "config").mockRejectedValue(new Error("offline"));
+    vi.spyOn(api, "source").mockRejectedValue(new Error("offline"));
 
     // when
     render(<RoutedShell initialEntries={["/my-bookings"]}><App /></RoutedShell>);
 
     // then
-    expect(await screen.findByTestId("offline-status")).toBeVisible();
-    expect(warn).toHaveBeenCalledWith("Session refresh failed: status 503 urn:courtside:error:database-lock-unavailable");
+    expect(await screen.findByTestId("login-view"), "an unauthenticated answer still ends at sign-in").toBeVisible();
+    expect(session).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId("session-slow-status")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("offline-status"), "an ended session is not an unreachable server").not.toBeInTheDocument();
   });
 
-  it("given the session request never answers, when the startup deadline passes, then the offline view appears", async () => {
+  it("given the network fails, when the app opens, then it goes offline without repeating the check", async () => {
+    // given
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const session = vi.spyOn(api, "session").mockRejectedValue(new TypeError("Failed to fetch"));
+    vi.spyOn(api, "config").mockRejectedValue(new Error("offline"));
+    vi.spyOn(api, "source").mockRejectedValue(new Error("offline"));
+
+    // when
+    render(<RoutedShell initialEntries={["/"]}><App /></RoutedShell>);
+
+    // then
+    expect(await screen.findByTestId("offline-status")).toBeVisible();
+    expect(session).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId("session-slow-status")).not.toBeInTheDocument();
+  });
+
+  it("given an offline launch, when the network returns while the build identity is refused, then the session check does not wait for it", async () => {
+    // given
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const session = vi.spyOn(api, "session").mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue(signedInMember);
+    vi.spyOn(api, "config").mockRejectedValue(new Error("offline"));
+    vi.spyOn(api, "source").mockRejectedValue(new TypeError("Failed to fetch"));
+    holdMemberPages();
+    render(<RoutedShell initialEntries={["/"]}><App /></RoutedShell>);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByTestId("offline-status")).toBeVisible();
+    vi.spyOn(api, "source").mockRejectedValue(busyDatabase(1));
+
+    // when
+    await act(async () => { window.dispatchEvent(new Event("online")); await vi.advanceTimersByTimeAsync(0); });
+
+    // then
+    expect(session, "the session is asked at once, not after the identity's repeats").toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId("offline-status")).not.toBeInTheDocument();
+  });
+
+  it("given a repeat is pending, when the session ends in another tab, then the repeat does not publish a session", async () => {
+    // given
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const session = vi.spyOn(api, "session").mockRejectedValueOnce(busyDatabase(1)).mockResolvedValue(signedInMember);
+    vi.spyOn(api, "config").mockRejectedValue(new Error("offline"));
+    vi.spyOn(api, "source").mockRejectedValue(new Error("offline"));
+    render(<RoutedShell initialEntries={["/my-bookings"]}><App /></RoutedShell>);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    // when
+    act(() => { window.dispatchEvent(new Event("courtside:unauthenticated")); });
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+    // then
+    expect(session, "a repeat for a session that ended would bring its authority back").toHaveBeenCalledOnce();
+    expect(screen.getByTestId("login-view")).toBeVisible();
+  });
+
+  it("given the deadline showed a member's cached bookings, when the check is refused and then answers, then the live session replaces them", async () => {
+    // given
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    stubCachedMemberBookings();
+    let fail!: (reason: unknown) => void;
+    const session = vi.spyOn(api, "session")
+      .mockReturnValueOnce(new Promise<SessionStatus>((_, reject) => { fail = reject; }))
+      .mockResolvedValue(signedInMember);
+    vi.spyOn(api, "config").mockRejectedValue(new Error("offline"));
+    vi.spyOn(api, "source").mockRejectedValue(new Error("offline"));
+    holdMemberPages();
+    render(<RoutedShell initialEntries={["/my-bookings"]}><App /></RoutedShell>);
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(screen.getByTestId("offline-status"), "past the deadline the member reads the cached bookings").toBeVisible();
+
+    // when
+    await act(async () => { fail(busyDatabase(1)); await vi.advanceTimersByTimeAsync(0); });
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+
+    // then
+    expect(session, "a refusal after the fallback is repeated, not swallowed").toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId("offline-status"), "the live answer replaces the cached fallback").not.toBeInTheDocument();
+    expect(screen.getAllByTestId("my-bookings-link")[0]).toBeInTheDocument();
+  });
+
+  it("given the deadline showed the slow notice, when the check is then refused, then it repeats until it answers", async () => {
+    // given
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let fail!: (reason: unknown) => void;
+    const session = vi.spyOn(api, "session")
+      .mockReturnValueOnce(new Promise<SessionStatus>((_, reject) => { fail = reject; }))
+      .mockResolvedValue(signedInMember);
+    vi.spyOn(api, "config").mockRejectedValue(new Error("offline"));
+    vi.spyOn(api, "source").mockRejectedValue(new Error("offline"));
+    holdMemberPages();
+    render(<RoutedShell initialEntries={["/my-bookings"]}><App /></RoutedShell>);
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+    // when
+    await act(async () => { fail(busyDatabase(1)); await vi.advanceTimersByTimeAsync(0); });
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+
+    // then
+    expect(session).toHaveBeenCalledTimes(2);
+    expect(screen.getAllByTestId("my-bookings-link")[0]).toBeInTheDocument();
+    expect(screen.queryByTestId("offline-status")).not.toBeInTheDocument();
+  });
+
+  it("given the session request never answers, when the startup deadline passes, then the page says the server is slow and keeps the member", async () => {
     // given
     vi.useFakeTimers();
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -730,13 +902,42 @@ describe("App build identity", () => {
     vi.spyOn(api, "source").mockRejectedValue(new Error("offline"));
     render(<RoutedShell initialEntries={["/my-bookings"]}><App /></RoutedShell>);
     await act(() => vi.advanceTimersByTimeAsync(4_900));
-    expect(screen.queryByTestId("offline-status"), "a slow answer is still awaited before the deadline").not.toBeInTheDocument();
+    expect(screen.queryByTestId("session-slow-status"), "a slow answer is still awaited quietly before the deadline").not.toBeInTheDocument();
 
     // when
     await act(() => vi.advanceTimersByTimeAsync(100));
 
     // then
-    expect(screen.getByTestId("offline-status"), "an unanswered session request counts as offline after five seconds").toBeVisible();
+    expect(screen.getByTestId("session-slow-status"), "after five seconds the page says why it is still waiting").toBeVisible();
+    expect(screen.queryByTestId("login-view"), "the deadline alone never signs anybody out").not.toBeInTheDocument();
+    expect(screen.queryByTestId("offline-status")).not.toBeInTheDocument();
+  });
+
+  it("given the session answers after six seconds, when it arrives, then the member's page is shown and sign-in never was", async () => {
+    // given
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let answer!: (value: SessionStatus) => void;
+    vi.spyOn(api, "session").mockReturnValue(new Promise<SessionStatus>((resolve) => { answer = resolve; }));
+    vi.spyOn(api, "config").mockRejectedValue(new Error("offline"));
+    vi.spyOn(api, "source").mockRejectedValue(new Error("offline"));
+    holdMemberPages();
+    const addresses: string[] = [];
+    function RecordedAddress() {
+      const { pathname } = useLocation();
+      addresses.push(pathname);
+      return null;
+    }
+    render(<RoutedShell initialEntries={["/my-bookings"]}><><App /><RecordedAddress /></></RoutedShell>);
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
+
+    // when
+    await act(async () => { answer(signedInMember); await vi.advanceTimersByTimeAsync(0); });
+
+    // then
+    expect(screen.getAllByTestId("my-bookings-link")[0]).toBeInTheDocument();
+    expect(addresses, "the shell never routed to sign-in while it waited").not.toContain("/login");
+    expect(screen.queryByTestId("session-slow-status")).not.toBeInTheDocument();
   });
 
   it("given the session answers at once, when the startup deadline passes later, then the app stays online", async () => {
@@ -755,7 +956,7 @@ describe("App build identity", () => {
     expect(screen.queryByTestId("offline-status"), "an answered startup never falls back to offline").not.toBeInTheDocument();
   });
 
-  it("given the deadline showed the offline view, when the request then fails, then the failure is restored and named once", async () => {
+  it("given the deadline showed the slow notice, when the request then fails, then the failure is restored and named once", async () => {
     // given
     vi.useFakeTimers();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -774,7 +975,7 @@ describe("App build identity", () => {
     expect(warn.mock.calls.filter(([line]) => String(line).startsWith("Session refresh failed")), "one offline fallback per launch").toHaveLength(1);
   });
 
-  it("given the deadline showed the offline view, when the session answers late, then the app goes online with it", async () => {
+  it("given the deadline showed the slow notice, when the session answers late, then the app shows it", async () => {
     // given
     vi.useFakeTimers();
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -784,13 +985,13 @@ describe("App build identity", () => {
     vi.spyOn(api, "source").mockRejectedValue(new Error("offline"));
     render(<RoutedShell initialEntries={["/my-bookings"]}><App /></RoutedShell>);
     await act(() => vi.advanceTimersByTimeAsync(5_000));
-    expect(screen.getByTestId("offline-status")).toBeVisible();
+    expect(screen.getByTestId("session-slow-status")).toBeVisible();
 
     // when
     await act(async () => { answer({ authenticated: true, roles: ["MEMBER"], passwordChangeRequired: false }); await vi.advanceTimersByTimeAsync(0); });
 
     // then
-    expect(screen.queryByTestId("offline-status"), "the late answer lifts the offline view").not.toBeInTheDocument();
+    expect(screen.queryByTestId("session-slow-status"), "the late answer lifts the notice").not.toBeInTheDocument();
     expect(screen.getAllByTestId("my-bookings-link")[0], "the late answer's session is the one shown").toBeInTheDocument();
   });
 
@@ -1252,6 +1453,25 @@ describe("App build identity", () => {
 
     // then
     expect(await screen.findByTestId("environment-warning")).toHaveAttribute("role", "alert");
+  });
+
+  it("given the source endpoint is refused while the database is busy, when it answers again, then the build is identified", async () => {
+    // given
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(api, "session").mockResolvedValue(anonymous);
+    vi.spyOn(api, "config").mockRejectedValue(new Error("unavailable"));
+    const source = vi.spyOn(api, "source").mockRejectedValueOnce(busyDatabase(1))
+      .mockResolvedValue({ version: "0.1.0-rc.2", commit: "f8b8268d97ab42be77e3cbe553869af085c6f687", environment: "PRODUCTION", sourceUrl: "https://example.org/source" });
+    render(<RoutedShell><App /></RoutedShell>);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    // when
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+
+    // then
+    expect(source, "the build identity is asked for again after the named wait").toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId("environment-warning"), "the identified build lifts the warning").not.toBeInTheDocument();
   });
 
   it("given the app opens without a network, when its build cannot be identified, then only the offline notice speaks", async () => {
