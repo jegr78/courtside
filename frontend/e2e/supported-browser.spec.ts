@@ -428,6 +428,48 @@ test("an expired session cannot turn a supported browser back into an authentica
 });
 
 
+test.describe("a slow session check", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("given a signed-in member, when the session check answers late or busy, then the member is never signed out", async ({ page }) => {
+    test.setTimeout(90_000);
+    // given
+    await signIn(page, "doe.jane");
+    const answers: string[] = [];
+    await page.route("**/api/session", async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      answers.push(answers.length === 0 ? "late" : answers.length === 1 ? "busy" : "live");
+      if (answers.length === 1) {
+        await new Promise((resolve) => setTimeout(resolve, 6_000));
+        return route.continue();
+      }
+      if (answers.length === 2) {
+        return route.fulfill({ status: 503, headers: { "Retry-After": "1" }, contentType: "application/problem+json",
+          body: JSON.stringify({ type: "urn:courtside:error:database-lock-unavailable", title: "Database lock unavailable", status: 503 }) });
+      }
+      return route.continue();
+    });
+
+    // when
+    await page.reload();
+
+    // then
+    await expect(page.getByTestId("session-slow-status"), "past the deadline the page says it is still waiting").toBeVisible();
+    await expect(page.getByTestId("login-view"), "a late answer is not a missing session").toHaveCount(0);
+    await expect(page.getByTestId("my-bookings-link"), "the late answer's member is shown").toBeVisible({ timeout: 15_000 });
+    expect(new URL(page.url()).pathname).not.toBe("/login");
+
+    // when
+    await page.reload();
+
+    // then
+    await expect(page.getByTestId("my-bookings-link"), "the repeated check after the busy answer keeps the member").toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("login-view")).toHaveCount(0);
+    await expect(page.getByTestId("session-slow-status")).toHaveCount(0);
+    expect(answers, "one late answer, one busy refusal, then the repeat the refusal asked for").toEqual(["late", "busy", "live"]);
+  });
+});
+
 test.describe("localized summaries", () => {
   test.use({ timezoneId: "UTC", locale: "en-US", serviceWorkers: "block" });
 
