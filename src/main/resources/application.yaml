@@ -38,6 +38,8 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+    # The event reads the session id, and with it the session, after every request.
+    publish-request-handled-events: false
   servlet:
     multipart:
       max-file-size: ${COURTSIDE_IMPORT_MAX_FILE_SIZE:8MB}
