@@ -120,7 +120,7 @@ test("given reviewed GitHub metadata, when classifying, then templates and valid
 test("given a file that decides the selection, when classifying it, then it can never select a reduced profile", () => {
   // given
   const deciding = [
-    ".github/workflows/build.yml", "ci/github-profile-manifest.json", "ci/node-toolchain.json",
+    ".github/workflows/build.yml", "ci/github-profile-manifest.json",
     "ci/test-profile-contract.json", "ci/test-profile-plan.schema.json", "ci/test-profiles.json",
     "ci/tool-profile-manifest.json", "frontend/package.json", "tools/docs-check.mjs",
     "tools/local-check.mjs", "tools/node-toolchain.mjs", "tools/test-profile-classifier.mjs",

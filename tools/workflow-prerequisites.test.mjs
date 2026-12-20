@@ -91,8 +91,7 @@ function installsFromShell(run, directory) {
     return directory === "frontend" || /--prefix\s+frontend\b/.test(run) || /\bcd\s+frontend\b/.test(run);
   }
   if (/(?:^|\s)\S*mvnw\b/.test(run) && !/-Pjava-only\b/.test(run) && !/-Dfrontend\.skip=true\b/.test(run)) {
-    return mavenInstallPhases.some((phase) => new RegExp(`\\s${phase}(?:\\s|$)`).test(run))
-      || /frontend-maven-plugin:npm@npm-ci\b/.test(run);
+    return mavenInstallPhases.some((phase) => new RegExp(`\\s${phase}(?:\\s|$)`).test(run));
   }
   return false;
 }

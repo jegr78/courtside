@@ -124,6 +124,8 @@ jobs:
 
       - uses: ./.github/actions/npm-network
 
+      - uses: ./.github/actions/leading-node
+
       - name: Package the selected commit
         run: ./mvnw -B package -DskipTests
 
@@ -136,7 +138,7 @@ jobs:
         working-directory: frontend
         run: |
           mkdir -p ../build/security/codeql
-          ./node/node ./node/node_modules/npm/bin/npm-cli.js run audit:security -- \
+          npm run audit:security -- \
             --output ../build/security/npm.json
 
       - name: Choose the published npm baseline
@@ -148,7 +150,7 @@ jobs:
         working-directory: frontend
         run: |
           test -f ../build/security/baseline-npm/package-lock.json || exit 0
-          ./node/node ./node/node_modules/npm/bin/npm-cli.js run audit:security -- \
+          npm run audit:security -- \
             --output ../build/security/baseline-npm/npm-audit.json --directory ../build/security/baseline-npm
 
       - uses: ./.github/actions/trivy-databases
@@ -176,7 +178,7 @@ jobs:
           output: build/security/trivy-source.json
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
           exit-code: '0'
-          skip-dirs: frontend/node_modules,frontend/node,target,build/layers
+          skip-dirs: frontend/node_modules,target,build/layers
 
       - uses: github/codeql-action/analyze@c16c0f3f2812ec4bb3750a5ed64873fe2ce0fbef # v4
         with:
@@ -195,7 +197,7 @@ jobs:
           --trivy build/security/trivy-runtime.json
           --trivy build/security/trivy-source.json
           --codeql build/security/codeql
-          --npm-version "$(frontend/node/node frontend/node/node_modules/npm/bin/npm-cli.js --version)"
+          --npm-version "$(npm --version)"
           --trivy-version "$(trivy --version | awk 'NR == 1 { print $2 }')"
           --exceptions security/exceptions.json
           --assessment-policy not-applicable

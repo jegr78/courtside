@@ -517,9 +517,11 @@ carry a `Release-As:` footer: release-please would read it on the branch and pro
 workflows it calls run tools at the release commit. Every tool those workflows name is therefore
 ported to each maintained release branch with the change that starts calling it. The candidate's
 `select` job refuses a commit that lacks one and names it. The tag push runs `release.yml`, together
-with `release-plan-sync.yml` and `.github/actions/tool-dependencies`, from the tagged commit, not
-from `main`. A release branch therefore carries main's copies of all three, and `select` refuses a
-candidate whose copy differs and names the path.
+with `release-plan-sync.yml` and the `tool-dependencies` and `leading-node` actions, from the tagged
+commit, not from `main`. A release branch therefore carries main's copies of all four, and `select`
+refuses a candidate whose copy differs and names the path. `leading-node` reads the Node release from
+the `node:<x.y.z>-alpine@sha256` images in `deploy/`, so a branch that ports it ports that tag form
+with it.
 
 **A fix goes to the release branch first.** Its pull request targets `release/<major>.<minor>` and
 lands as one squashed commit. Then pick that commit onto a branch from `main` with

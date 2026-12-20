@@ -35,11 +35,13 @@ jobs:
 
       - uses: ./.github/actions/npm-network
 
+      - uses: ./.github/actions/leading-node
+
       - name: Build the application
         run: ./mvnw -B package -DskipTests -Dfrontend.test.skip=true
 
       - name: Verify repository tooling
-        run: frontend/node/node tools/tool-tests.mjs
+        run: node tools/tool-tests.mjs
 
       - name: Build the candidate image
         run: |

@@ -1,19 +1,35 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { ciJobsForProfiles, loadProfileContract, localTasksForProfiles,
   validateContract } from "./test-profile-contract.mjs";
 
-test("given the repository toolchain contract, when CI and Maven install Node, then both use the exact versions", () => {
+test("given the leading Node release, when Maven builds the frontend, then it checks the Node on PATH instead of pinning one", () => {
   // given
-  const toolchain = JSON.parse(readFileSync(new URL("../ci/node-toolchain.json", import.meta.url), "utf8"));
   const pom = readFileSync(new URL("../pom.xml", import.meta.url), "utf8");
 
   // when / then
-  assert.match(toolchain.node, /^\d+\.\d+\.\d+$/);
-  assert.match(toolchain.npm, /^\d+\.\d+\.\d+$/);
-  assert.match(pom, new RegExp(`<node\\.version>v${toolchain.node.replaceAll(".", "\\.")}<\\/node\\.version>`));
-  assert.match(pom, new RegExp(`<npm\\.version>${toolchain.npm.replaceAll(".", "\\.")}<\\/npm\\.version>`));
+  assert.doesNotMatch(pom, /<node\.version>|<npm\.version>|frontend-maven-plugin/, "the pom carries no Node copy of its own");
+  assert.match(pom,
+    /<id>node-release<\/id>[\s\S]{0,300}<executable>node<\/executable>\s*<arguments><argument>\.\.\/tools\/node-toolchain\.mjs<\/argument><argument>--check<\/argument>/,
+    "the build stops on a Node of another major before npm runs");
+});
+
+test("given every workflow and action, when they install Node, then the version comes from the leading release", () => {
+  // given
+  const directories = [".github/workflows", ...readdirSync(new URL("../.github/actions/", import.meta.url))
+    .map((name) => `.github/actions/${name}`)];
+  const files = directories.flatMap((directory) => readdirSync(new URL(`../${directory}/`, import.meta.url))
+    .filter((name) => /\.ya?ml$/.test(name)).map((name) => `${directory}/${name}`));
+
+  // when
+  const literal = files.flatMap((file) => [...readFileSync(new URL(`../${file}`, import.meta.url), "utf8")
+    .matchAll(/node-version:\s*(.+)/g)].map((match) => [file, match[1].trim()]))
+    .filter(([, value]) => value !== "${{ steps.release.outputs.node }}");
+
+  // then
+  assert.ok(files.includes(".github/actions/leading-node/action.yml"), "the actions are scanned");
+  assert.deepEqual(literal, [], "a Node version written anywhere else is a copy Dependabot leaves behind");
 });
 
 test("given combined reduced profiles, when resolving coverage, then jobs and tasks form stable unions", () => {

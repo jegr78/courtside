@@ -41,9 +41,7 @@
         <frontend.e2e.skip>${frontend.skip}</frontend.e2e.skip>
         <openapi-generator.version>7.28.0</openapi-generator.version>
         <versions-maven-plugin.version>2.26.0</versions-maven-plugin.version>
-        <frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
-        <node.version>v26.5.1</node.version>
-        <npm.version>11.17.0</npm.version>
+        <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
         <commons-csv.version>1.14.1</commons-csv.version>
         <jacoco.version>0.8.16</jacoco.version>
         <pitest.version>1.31.0</pitest.version>
@@ -207,54 +205,70 @@
         </pluginManagement>
         <plugins>
             <plugin>
-                <groupId>com.github.eirslett</groupId>
-                <artifactId>frontend-maven-plugin</artifactId>
-                <version>${frontend-maven-plugin.version}</version>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>${exec-maven-plugin.version}</version>
                 <configuration>
-                    <workingDirectory>frontend</workingDirectory>
-                    <nodeVersion>${node.version}</nodeVersion>
-                    <npmVersion>${npm.version}</npmVersion>
-                    <skip>${frontend.skip}</skip>
+                    <workingDirectory>${project.basedir}/frontend</workingDirectory>
                 </configuration>
                 <executions>
                     <execution>
-                        <id>install-node-and-npm</id>
+                        <id>node-release</id>
                         <phase>prepare-package</phase>
-                        <goals><goal>install-node-and-npm</goal></goals>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <executable>node</executable>
+                            <arguments><argument>../tools/node-toolchain.mjs</argument><argument>--check</argument></arguments>
+                            <skip>${frontend.skip}</skip>
+                        </configuration>
                     </execution>
                     <execution>
                         <id>npm-ci</id>
                         <phase>prepare-package</phase>
-                        <goals><goal>npm</goal></goals>
-                        <configuration><arguments>ci --no-audit</arguments></configuration>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <executable>npm</executable>
+                            <arguments><argument>ci</argument><argument>--no-audit</argument></arguments>
+                            <skip>${frontend.skip}</skip>
+                        </configuration>
                     </execution>
                     <execution>
                         <id>npm-lint</id>
                         <phase>prepare-package</phase>
-                        <goals><goal>npm</goal></goals>
-                        <configuration><arguments>run lint</arguments></configuration>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <executable>npm</executable>
+                            <arguments><argument>run</argument><argument>lint</argument></arguments>
+                            <skip>${frontend.skip}</skip>
+                        </configuration>
                     </execution>
                     <execution>
                         <id>npm-test</id>
                         <phase>prepare-package</phase>
-                        <goals><goal>npm</goal></goals>
+                        <goals><goal>exec</goal></goals>
                         <configuration>
-                            <arguments>run test</arguments>
+                            <executable>npm</executable>
+                            <arguments><argument>run</argument><argument>test</argument></arguments>
                             <skip>${frontend.test.skip}</skip>
                         </configuration>
                     </execution>
                     <execution>
                         <id>npm-build</id>
                         <phase>prepare-package</phase>
-                        <goals><goal>npm</goal></goals>
-                        <configuration><arguments>run build</arguments></configuration>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <executable>npm</executable>
+                            <arguments><argument>run</argument><argument>build</argument></arguments>
+                            <skip>${frontend.skip}</skip>
+                        </configuration>
                     </execution>
                     <execution>
                         <id>npm-e2e</id>
                         <phase>integration-test</phase>
-                        <goals><goal>npm</goal></goals>
+                        <goals><goal>exec</goal></goals>
                         <configuration>
-                            <arguments>run test:e2e</arguments>
+                            <executable>npm</executable>
+                            <arguments><argument>run</argument><argument>test:e2e</argument></arguments>
                             <skip>${frontend.e2e.skip}</skip>
                         </configuration>
                     </execution>

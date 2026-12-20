@@ -558,13 +558,15 @@ test("given a pull request into a release branch that overrides its commit messa
   }
 });
 
-test("given the workflows a release runs, when their tooling is listed, then every tool they call is named once", () => {
+test("given the workflows a release runs, when their tooling is listed, then every tool and local action is named once", () => {
   // when / then
   assert.deepEqual(releaseToolingPaths([
     "run: node tools/release-line.mjs admit-tag\n  node tools/nightly-release-evidence.mjs --find",
     "run: node trusted-source/tools/prerelease-changelog.mjs; node tools/release-line.mjs",
+    "      - uses: ./.github/actions/leading-node\n      - uses: ./.github/actions/leading-node",
     "path: tools/README.md"
-  ]), ["tools/nightly-release-evidence.mjs", "tools/release-line.mjs"]);
+  ]), [".github/actions/leading-node", "tools/nightly-release-evidence.mjs", "tools/release-line.mjs"],
+  "a local action the release commit lacks fails the candidate at run time, like a missing tool");
 });
 
 test("given a candidate tag nobody cut, when it is admitted, then the version the commit records refuses it", () => {

@@ -85,7 +85,7 @@ test("given the dedicated restore workflow, when preparing its image, then reach
   // given
   const workflow = source("../.github/workflows/backup-restore-smoke.yml");
   const packaging = workflow.indexOf("run: ./mvnw -B package -DskipTests -Dfrontend.test.skip=true");
-  const tooling = workflow.indexOf("run: frontend/node/node tools/tool-tests.mjs");
+  const tooling = workflow.indexOf("run: node tools/tool-tests.mjs");
   const image = workflow.indexOf("name: Build the candidate image");
   const restore = workflow.indexOf("name: Prove backup and restore");
 

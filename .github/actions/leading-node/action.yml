@@ -1,0 +1,26 @@
+name: Leading Node
+description: Installs exactly the Node release the deployment's Node image pins, with the npm it bundles.
+
+inputs:
+  npm-cache:
+    description: npm to keep npm's download cache, or empty for a job that installs no npm packages.
+    default: npm
+  cache-dependency-path:
+    description: The lockfiles whose packages npm's cache keeps.
+    default: frontend/package-lock.json
+
+runs:
+  using: composite
+  steps:
+    - id: release
+      name: Read the leading Node release
+      shell: bash
+      run: node tools/node-toolchain.mjs --github-output "$GITHUB_OUTPUT"
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      with:
+        node-version: ${{ steps.release.outputs.node }}
+        cache: ${{ inputs.npm-cache }}
+        cache-dependency-path: ${{ inputs.cache-dependency-path }}
+    - name: Verify the leading Node release
+      shell: bash
+      run: node tools/node-toolchain.mjs --check --exact

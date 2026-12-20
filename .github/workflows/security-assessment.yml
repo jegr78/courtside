@@ -54,13 +54,12 @@ jobs:
             .mvn/wrapper/maven-wrapper.properties
           cache-read-only: true
       - uses: ./.github/actions/npm-network
+      - uses: ./.github/actions/leading-node
       - name: Install assessment tool dependencies
-        run: >
-          ./mvnw -B
-          com.github.eirslett:frontend-maven-plugin:install-node-and-npm
-          com.github.eirslett:frontend-maven-plugin:npm@npm-ci
+        working-directory: frontend
+        run: npm ci --no-audit
       - name: Package and qualify the local candidate image
-        run: frontend/node/node tools/courtside.uat-smoke.mjs --confirm courtside-uat
+        run: node tools/courtside.uat-smoke.mjs --confirm courtside-uat
       - id: candidate
         name: Resolve the immutable local image digest
         run: echo "digest=$(docker image inspect courtside:uat-local --format '{{.Id}}')" >> "$GITHUB_OUTPUT"
@@ -69,21 +68,21 @@ jobs:
           set -o pipefail
           ASSESSMENT_PROFILE="$PROFILE"
           if [[ "$PROFILE" = baseline ]]; then ASSESSMENT_PROFILE=active; fi
-          frontend/node/node tools/security-image-inventory.mjs "$ASSESSMENT_PROFILE" | xargs -n1 docker pull
+          node tools/security-image-inventory.mjs "$ASSESSMENT_PROFILE" | xargs -n1 docker pull
       - name: Verify the fixed password breach dependency boundary
-        run: frontend/node/node --test tools/security-password-breach-smoke.mjs
+        run: node --test tools/security-password-breach-smoke.mjs
       - name: Start the disposable security target
         env:
           IMAGE_DIGEST: ${{ steps.candidate.outputs.digest }}
-        run: frontend/node/node tools/courtside.mjs security "$RUN_ID" "$IMAGE_DIGEST"
+        run: node tools/courtside.mjs security "$RUN_ID" "$IMAGE_DIGEST"
       - name: Execute the bounded safe assessment
         if: env.PROFILE != 'active'
         run: |
           if [[ "$PROFILE" = baseline ]]; then
-            frontend/node/node tools/courtside.mjs security-run "$RUN_ID" safe \
+            node tools/courtside.mjs security-run "$RUN_ID" safe \
               --qualification build/uat-smoke/qualification.json || true
           else
-            frontend/node/node tools/courtside.mjs security-run "$RUN_ID" safe \
+            node tools/courtside.mjs security-run "$RUN_ID" safe \
               --qualification build/uat-smoke/qualification.json
           fi
       - name: Capture the immutable safe manifest
@@ -92,23 +91,23 @@ jobs:
           umask 077
           mkdir -p build/security-gate
           if [[ "$PROFILE" = baseline ]]; then
-            frontend/node/node tools/courtside.mjs security-report "$RUN_ID" --attempt 1 > build/security-gate/manifest-safe.json
+            node tools/courtside.mjs security-report "$RUN_ID" --attempt 1 > build/security-gate/manifest-safe.json
           else
-            frontend/node/node tools/courtside.mjs security-report "$RUN_ID" --attempt 1 > build/security-gate/manifest.json
+            node tools/courtside.mjs security-report "$RUN_ID" --attempt 1 > build/security-gate/manifest.json
           fi
       - name: Validate safe baseline continuation
         if: env.PROFILE == 'baseline'
         env:
           IMAGE_DIGEST: ${{ steps.candidate.outputs.digest }}
         run: >
-          frontend/node/node tools/security-baseline-continuation.mjs
+          node tools/security-baseline-continuation.mjs
           build/security-gate/manifest-safe.json
           "$IMAGE_DIGEST"
           "${{ github.sha }}"
       - name: Execute the bounded active assessment
         if: env.PROFILE != 'safe'
         run: |
-          frontend/node/node tools/courtside.mjs security-run "$RUN_ID" active \
+          node tools/courtside.mjs security-run "$RUN_ID" active \
             --qualification build/uat-smoke/qualification.json \
             --authorize "authorize-active-$RUN_ID"
       - name: Capture the immutable active manifest
@@ -117,9 +116,9 @@ jobs:
           umask 077
           mkdir -p build/security-gate
           if [[ "$PROFILE" = baseline ]]; then
-            frontend/node/node tools/courtside.mjs security-report "$RUN_ID" --attempt 2 > build/security-gate/manifest-active.json
+            node tools/courtside.mjs security-report "$RUN_ID" --attempt 2 > build/security-gate/manifest-active.json
           else
-            frontend/node/node tools/courtside.mjs security-report "$RUN_ID" --attempt 1 > build/security-gate/manifest.json
+            node tools/courtside.mjs security-report "$RUN_ID" --attempt 1 > build/security-gate/manifest.json
           fi
       - id: pair
         name: Validate the baseline pair
@@ -127,7 +126,7 @@ jobs:
         env:
           IMAGE_DIGEST: ${{ steps.candidate.outputs.digest }}
         run: >
-          frontend/node/node tools/security-baseline-pair.mjs
+          node tools/security-baseline-pair.mjs
           build/security-gate/manifest-safe.json
           build/security-gate/manifest-active.json
           "$IMAGE_DIGEST"
@@ -137,7 +136,7 @@ jobs:
         env:
           IMAGE_DIGEST: ${{ steps.candidate.outputs.digest }}
         run: >
-          frontend/node/node tools/security-assessment-gate.mjs
+          node tools/security-assessment-gate.mjs
           --manifest build/security-gate/manifest.json
           --profile "$PROFILE"
           --subject "$IMAGE_DIGEST"
@@ -148,7 +147,7 @@ jobs:
         env:
           IMAGE_DIGEST: ${{ steps.candidate.outputs.digest }}
         run: >
-          frontend/node/node tools/security-assessment-gate.mjs
+          node tools/security-assessment-gate.mjs
           --manifest build/security-gate/manifest-safe.json
           --profile safe
           --subject "$IMAGE_DIGEST"
@@ -159,7 +158,7 @@ jobs:
         env:
           IMAGE_DIGEST: ${{ steps.candidate.outputs.digest }}
         run: >
-          frontend/node/node tools/security-assessment-gate.mjs
+          node tools/security-assessment-gate.mjs
           --manifest build/security-gate/manifest-active.json
           --profile active
           --subject "$IMAGE_DIGEST"
@@ -184,7 +183,7 @@ jobs:
           if [[ -f "$SOURCE" ]]; then cp -- "$SOURCE" build/security-gate/openapi-fuzz.json; fi
       - name: Remove the disposable security target
         if: always()
-        run: frontend/node/node tools/courtside.mjs security-cleanup "$RUN_ID"
+        run: node tools/courtside.mjs security-cleanup "$RUN_ID"
       - id: records
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()

@@ -211,6 +211,8 @@ jobs:
 
       - uses: ./.github/actions/npm-network
 
+      - uses: ./.github/actions/leading-node
+
       - name: Package the selected revision
         run: ./mvnw -B package -DskipTests
 

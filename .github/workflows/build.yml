@@ -153,10 +153,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      - uses: ./.github/actions/leading-node
         with:
-          node-version: '26'
-          cache: npm
           cache-dependency-path: |
             frontend/package-lock.json
             site/package-lock.json
@@ -311,28 +309,23 @@ jobs:
       - name: Prepare the protected-base assessment runtime
         env:
           BASE_REF: ${{ github.event.pull_request.base.sha }}
-        run: |
-          git worktree add --detach "$RUNNER_TEMP/courtside-security-base" "$BASE_REF"
-          "$RUNNER_TEMP/courtside-security-base/mvnw" -B \
-            -f "$RUNNER_TEMP/courtside-security-base/pom.xml" \
-            com.github.eirslett:frontend-maven-plugin:install-node-and-npm
+        run: git worktree add --detach "$RUNNER_TEMP/courtside-security-base" "$BASE_REF"
       - uses: ./.github/actions/npm-network
+      - uses: ./.github/actions/leading-node
       - name: Install protected-base assessment dependencies
         working-directory: ${{ runner.temp }}/courtside-security-base/frontend
-        run: ./node/node ./node/node_modules/npm/bin/npm-cli.js ci --ignore-scripts
+        run: npm ci --ignore-scripts
       - name: Build the protected-base assessment fixtures
         run: >
           "$RUNNER_TEMP/courtside-security-base/mvnw" -B
           -f "$RUNNER_TEMP/courtside-security-base/pom.xml"
           -Pjava-only -Dmaven.test.skip=true package
       - name: Install candidate assessment dependencies
-        run: >
-          ./mvnw -B
-          com.github.eirslett:frontend-maven-plugin:install-node-and-npm
-          com.github.eirslett:frontend-maven-plugin:npm@npm-ci
+        working-directory: frontend
+        run: npm ci --no-audit
       - name: Build and qualify the target both runs assess
         run: |
-          frontend/node/node tools/courtside.uat-smoke.mjs --confirm courtside-uat
+          node tools/courtside.uat-smoke.mjs --confirm courtside-uat
           echo "TARGET_IMAGE=$(docker image inspect courtside:uat-local --format '{{.Id}}')" \
             >> "$GITHUB_ENV"
       - name: Pull pinned assessment images
@@ -365,19 +358,19 @@ jobs:
           QUALIFICATION="$GITHUB_WORKSPACE/build/uat-smoke/qualification.json"
           (
             cd "$BASE_ROOT"
-            frontend/node/node tools/courtside.mjs security "$BASE_RUN_ID" "$TARGET_IMAGE"
+            node tools/courtside.mjs security "$BASE_RUN_ID" "$TARGET_IMAGE"
           )
-          frontend/node/node tools/courtside.mjs security-seed "$BASE_RUN_ID" "$TARGET_IMAGE" \
+          node tools/courtside.mjs security-seed "$BASE_RUN_ID" "$TARGET_IMAGE" \
             --state "$BASE_ROOT/build/security/$BASE_RUN_ID/environment.json" \
             --compose-root "$BASE_ROOT"
           (
             cd "$BASE_ROOT"
-            frontend/node/node tools/courtside.mjs security-run "$BASE_RUN_ID" active \
+            node tools/courtside.mjs security-run "$BASE_RUN_ID" active \
               --qualification "$QUALIFICATION" \
               --authorize "authorize-active-$BASE_RUN_ID" || true
           )
-          frontend/node/node tools/courtside.mjs security "$CANDIDATE_RUN_ID" "$TARGET_IMAGE"
-          frontend/node/node tools/courtside.mjs security-run "$CANDIDATE_RUN_ID" active \
+          node tools/courtside.mjs security "$CANDIDATE_RUN_ID" "$TARGET_IMAGE"
+          node tools/courtside.mjs security-run "$CANDIDATE_RUN_ID" active \
             --qualification "$QUALIFICATION" \
             --authorize "authorize-active-$CANDIDATE_RUN_ID" || true
       - name: Compare immutable run evidence
@@ -394,7 +387,7 @@ jobs:
               || ! cmp -s "$COMPARATOR_ROOT/tools/security-tool-comparison.mjs" tools/security-tool-comparison.mjs; then
             COMPARATOR_ROOT="$GITHUB_WORKSPACE"
           fi
-          "$COMPARATOR_ROOT/frontend/node/node" "$COMPARATOR_ROOT/tools/security-tool-comparison.mjs" \
+          node "$COMPARATOR_ROOT/tools/security-tool-comparison.mjs" \
             --base-root "$BASE_ROOT" \
             --base-manifest "$BASE_ROOT/build/security/$BASE_RUN_ID/assessment/attempt-1/manifest.json" \
             --base-evidence "$BASE_ROOT/build/security/$BASE_RUN_ID/assessment/attempt-1/evidence" \
@@ -414,7 +407,7 @@ jobs:
           CANDIDATE_RUN_ID: compare-head-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           BASE_ROOT="$RUNNER_TEMP/courtside-security-base"
-          frontend/node/node tools/security-tool-acknowledgement.mjs \
+          node tools/security-tool-acknowledgement.mjs \
             --comparison build/security-update/runtime.json \
             --acknowledgement security/tool-update-acknowledgement.json \
             --summary build/security-update/summary.md \
@@ -432,9 +425,9 @@ jobs:
           CANDIDATE_CLEANUP=0
           (
             cd "$BASE_ROOT"
-            frontend/node/node tools/courtside.mjs security-cleanup "$BASE_RUN_ID"
+            node tools/courtside.mjs security-cleanup "$BASE_RUN_ID"
           ) || BASE_CLEANUP=$?
-          frontend/node/node tools/courtside.mjs security-cleanup "$CANDIDATE_RUN_ID" || CANDIDATE_CLEANUP=$?
+          node tools/courtside.mjs security-cleanup "$CANDIDATE_RUN_ID" || CANDIDATE_CLEANUP=$?
           [[ "$BASE_CLEANUP" = 0 && "$CANDIDATE_CLEANUP" = 0 ]]
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
@@ -577,17 +570,16 @@ jobs:
             .mvn/wrapper/maven-wrapper.properties
           cache-read-only: true
       - uses: ./.github/actions/npm-network
+      - uses: ./.github/actions/leading-node
       - name: Install frontend toolchain
-        run: >
-          ./mvnw -B
-          com.github.eirslett:frontend-maven-plugin:install-node-and-npm
-          com.github.eirslett:frontend-maven-plugin:npm@npm-ci
+        working-directory: frontend
+        run: npm ci --no-audit
       - name: Verify frontend
         working-directory: frontend
         run: |
-          ./node/node ./node/node_modules/npm/bin/npm-cli.js run lint
-          ./node/node ./node/node_modules/npm/bin/npm-cli.js run test:frontend
-          ./node/node ./node/node_modules/npm/bin/npm-cli.js run build
+          npm run lint
+          npm run test:frontend
+          npm run build
       - name: Package the E2E application
         run: ./mvnw -B --no-transfer-progress package -DskipTests -Pjava-only
       - name: Upload the browser and deployment candidate
@@ -732,9 +724,9 @@ jobs:
         with:
           java-version-file: .java-version
           distribution: 'temurin'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      - uses: ./.github/actions/leading-node
         with:
-          node-version: '26'
+          npm-cache: ''
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: application-candidate-${{ github.run_id }}
@@ -778,13 +770,8 @@ jobs:
             .mvn/wrapper/maven-wrapper.properties
           cache-read-only: true
       - uses: ./.github/actions/tool-dependencies
-      - name: Install the pinned frontend toolchain
-        run: >
-          ./mvnw -B
-          com.github.eirslett:frontend-maven-plugin:install-node-and-npm
-          com.github.eirslett:frontend-maven-plugin:npm@npm-ci
       - name: Build and qualify the pull-request image
-        run: frontend/node/node tools/courtside.uat-smoke.mjs --confirm courtside-uat
+        run: node tools/courtside.uat-smoke.mjs --confirm courtside-uat
       - id: images
         name: Build the booking seed and record both image identities
         env:
@@ -942,11 +929,10 @@ jobs:
             .mvn/wrapper/maven-wrapper.properties
           cache-read-only: true
       - uses: ./.github/actions/npm-network
+      - uses: ./.github/actions/leading-node
       - name: Install security toolchain
-        run: >
-          ./mvnw -B
-          com.github.eirslett:frontend-maven-plugin:install-node-and-npm
-          com.github.eirslett:frontend-maven-plugin:npm@npm-ci
+        working-directory: frontend
+        run: npm ci --no-audit
       - name: Build security candidate
         run: ./mvnw -B clean package -DskipTests -Pjava-only
       - id: codeql
@@ -958,7 +944,7 @@ jobs:
       - name: Report CodeQL extraction problems
         if: always() && steps.codeql.outcome != 'skipped'
         run: >
-          frontend/node/node tools/codeql-diagnostics.mjs
+          node tools/codeql-diagnostics.mjs
           --sarif build/security/codeql
           --repository .
           --config .github/codeql/codeql-config.yml
@@ -966,7 +952,7 @@ jobs:
       - name: Compare security contracts and tool versions
         if: github.event_name == 'pull_request'
         run: >
-          frontend/node/node tools/security-update-report.mjs
+          node tools/security-update-report.mjs
           --base ${{ github.event.pull_request.base.sha }}
           --output build/security-update.md
       - name: Prepare security evidence
@@ -998,10 +984,10 @@ jobs:
           output: build/security/trivy-source.json
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
           exit-code: '0'
-          skip-dirs: frontend/node_modules,frontend/node,target,build/layers,build/performance,build/restore-layers,build/uat-smoke,build/upgrade-review-layers
+          skip-dirs: frontend/node_modules,target,build/layers,build/performance,build/restore-layers,build/uat-smoke,build/upgrade-review-layers
       - name: Enforce security finding policy
         run: >
-          frontend/node/node tools/security-findings.mjs
+          node tools/security-findings.mjs
           --trivy build/security/trivy-runtime.json
           --trivy build/security/trivy-source.json
           --codeql build/security/codeql
@@ -1015,31 +1001,31 @@ jobs:
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         working-directory: frontend
         run: >
-          ./node/node ./node/node_modules/npm/bin/npm-cli.js run audit:security --
+          npm run audit:security --
           --output ../build/security/npm.json
       - name: Choose the published npm baseline
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: frontend/node/node tools/published-npm-baseline.mjs --subject ${{ github.sha }} --directory build/security/baseline-npm
+        run: node tools/published-npm-baseline.mjs --subject ${{ github.sha }} --directory build/security/baseline-npm
       - name: Capture the baseline's npm audit evidence
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         working-directory: frontend
         run: |
           test -f ../build/security/baseline-npm/package-lock.json || exit 0
-          ./node/node ./node/node_modules/npm/bin/npm-cli.js run audit:security -- \
+          npm run audit:security -- \
             --output ../build/security/baseline-npm/npm-audit.json --directory ../build/security/baseline-npm
       - name: Enforce release-build security policy
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: >
-          frontend/node/node tools/security-findings.mjs
+          node tools/security-findings.mjs
           --npm build/security/npm.json
           --npm-lockfile frontend/package-lock.json
           --baseline-from build/security/baseline-npm
           --trivy build/security/trivy-runtime.json
           --trivy build/security/trivy-source.json
           --codeql build/security/codeql
-          --npm-version "$(frontend/node/node frontend/node/node_modules/npm/bin/npm-cli.js --version)"
+          --npm-version "$(npm --version)"
           --trivy-version "$(trivy --version | awk 'NR == 1 { print $2 }')"
           --exceptions security/exceptions.json
           --assessment-policy not-applicable
@@ -1251,9 +1237,9 @@ jobs:
           fetch-depth: 0
       - name: Install coverage toolchain
         if: github.event_name == 'pull_request' && (needs.test-profile-plan.outputs.backend == 'true' || needs.test-profile-plan.outputs.frontend == 'true')
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        uses: ./.github/actions/leading-node
         with:
-          node-version: '26'
+          npm-cache: ''
       - if: github.event_name == 'pull_request' && needs.test-profile-plan.outputs.backend == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:

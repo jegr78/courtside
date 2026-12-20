@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import {
   classifyProtectedChanges, collectLocalChanges, createVerificationWorktree, executeLocalCheck,
-  localCheckPrerequisites, localVerificationPlans, planTasks, recoverVerificationWorktrees,
+  hostNpmCli, localCheckPrerequisites, localVerificationPlans, planTasks, recoverVerificationWorktrees,
   registerVerificationSignalCleanup, renderLocalCheckPlan, reusableLocalCheckResult
 } from "./local-check.mjs";
 import { classifyChanges } from "./test-profile-classifier.mjs";
@@ -62,10 +62,7 @@ test("given frontend changes, when planning the local check, then its tasks matc
   // then
   assert.deepEqual(plan.profiles, ["frontend"]);
   assert.deepEqual(plan.tasks.map((task) => [task.label, task.executable, task.arguments]), [
-    ["frontend-toolchain", "maven", [
-      "com.github.eirslett:frontend-maven-plugin:install-node-and-npm",
-      "com.github.eirslett:frontend-maven-plugin:npm@npm-ci"
-    ]],
+    ["frontend-toolchain", "npm", ["ci", "--no-audit"]],
     ["frontend-lint", "npm", ["run", "lint"]],
     ["frontend-test", "npm", ["run", "test:frontend"]],
     ["frontend-build", "npm", ["run", "build"]],
@@ -418,23 +415,54 @@ test("given supported platforms, when resolving tasks, then commands remain shel
   const tasks = localCheckPlan([{ status: "M", path: "frontend/src/App.tsx" }]).tasks;
 
   // when
-  const posix = localVerificationPlans(tasks, "linux", "/repo");
-  const windows = localVerificationPlans(tasks, "win32", "C:/repo");
+  const posix = localVerificationPlans(tasks, "linux", "/repo", "/usr/bin/node", "/usr/lib/node_modules/npm/bin/npm-cli.js");
+  const windows = localVerificationPlans(tasks, "win32", "C:/repo", "C:/node/node.exe", "C:/node/node_modules/npm/bin/npm-cli.js");
 
   // then
-  assert.equal(posix[0].command, "/repo/mvnw");
-  assert.equal(posix[1].command, "/repo/frontend/node/node");
-  assert.equal(posix[1].shell, false);
-  assert.equal(windows[0].command, "cmd.exe");
-  assert.match(windows[0].arguments.at(-1), /^"C:\/repo\/mvnw\.cmd" /);
-  assert.equal(windows[1].command, "C:/repo/frontend/node/node.exe");
-  assert.equal(windows[1].shell, false);
+  assert.equal(posix[0].command, "/usr/bin/node", "npm runs on the host's Node, never one Maven unpacked");
+  assert.deepEqual(posix[0].arguments, ["/usr/lib/node_modules/npm/bin/npm-cli.js", "ci", "--no-audit"]);
+  assert.equal(posix[0].shell, false);
+  assert.equal(windows[0].command, "C:/node/node.exe");
+  assert.equal(windows[0].shell, false);
+  const maven = windows.find((plan) => plan.label === "frontend-package");
+  assert.equal(maven.command, "cmd.exe");
+  assert.match(maven.arguments.at(-1), /^"C:\/repo\/mvnw\.cmd" /);
 
   const docs = localVerificationPlans(localCheckPlan([
     { status: "M", path: "docs/quality-strategy.md" }
-  ]).tasks, "win32", "C:/repo");
-  assert.equal(docs[0].command, "C:/repo/frontend/node/node.exe");
+  ]).tasks, "win32", "C:/repo", "C:/node/node.exe", "C:/node/node_modules/npm/bin/npm-cli.js");
+  assert.equal(docs[0].command, "C:/node/node.exe");
   assert.deepEqual(docs[0].arguments, ["tools/docs-check.mjs", "--check"]);
+});
+
+test("given npm beside the running Node, when locating it, then that copy is used", () => {
+  // given
+  const exists = (path) => path === "/usr/lib/node_modules/npm/bin/npm-cli.js";
+
+  // when
+  const cli = hostNpmCli("/usr/bin/node", "linux", { exists, environment: {} });
+
+  // then
+  assert.equal(cli, "/usr/lib/node_modules/npm/bin/npm-cli.js");
+});
+
+test("given npm only on PATH, as Homebrew links it, when locating it, then its script is followed", () => {
+  // given
+  const exists = (path) => path === "/opt/homebrew/bin/npm";
+  const realpath = (path) => path === "/opt/homebrew/bin/npm" ? "/opt/homebrew/lib/node_modules/npm/bin/npm-cli.js" : path;
+
+  // when
+  const cli = hostNpmCli("/opt/homebrew/Cellar/node/26.15.1/bin/node", "darwin",
+    { exists, realpath, environment: { PATH: "/usr/bin:/opt/homebrew/bin" } });
+
+  // then
+  assert.equal(cli, "/opt/homebrew/lib/node_modules/npm/bin/npm-cli.js");
+});
+
+test("given no npm anywhere, when locating it, then the failure names the Node it looked beside", () => {
+  // when / then
+  assert.throws(() => hostNpmCli("/usr/bin/node", "linux", { exists: () => false, environment: { PATH: "/usr/bin" } }),
+    /npm[\s\S]*\/usr\/bin\/node/);
 });
 
 test("given selected tasks, when checking prerequisites, then docs avoid Java and Docker", () => {

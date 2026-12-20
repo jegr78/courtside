@@ -42,6 +42,8 @@ jobs:
 
       - uses: ./.github/actions/npm-network
 
+      - uses: ./.github/actions/leading-node
+
       - name: Configure the shipped mail server and deliver through it
         run: node tools/courtside.mail-smoke.mjs
         env:

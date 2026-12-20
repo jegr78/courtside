@@ -96,7 +96,7 @@ function commandLines(job) {
   return (job.steps ?? []).flatMap((step) => (step.run ?? "").replace(/\\\n\s*/g, " ").split("\n"));
 }
 
-// A plugin goal such as install-node-and-npm compiles nothing, so the goal decides, not the command.
+// A plugin goal compiles nothing, so the goal decides, not the command.
 function buildsWithMaven(job, pom = null) {
   return commandLines(job).some((line) => /mvnw/.test(line)
     && (pom === null || line.includes(pom))
@@ -362,10 +362,9 @@ test("given changed assessment bytes, when the required build runs, then paired 
   assert.doesNotMatch(build, /git cat-file -e "\$BASE_REF:tools\/security-tool-comparison\.mjs"/);
   assert.match(build, /ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
   assert.match(build, /git worktree add --detach/);
-  assert.match(build,
-    /courtside-security-base\/mvnw" -B[\s\S]+courtside-security-base\/pom\.xml"[\s\\]+com\.github\.eirslett:frontend-maven-plugin:install-node-and-npm/);
+  assert.match(build, /tool-update-comparison:[\s\S]+?uses: \.\/\.github\/actions\/leading-node\n\s+- name: Install protected-base assessment dependencies/);
   assert.match(build, /working-directory: \$\{\{ runner\.temp \}\}\/courtside-security-base\/frontend/);
-  assert.match(build, /npm-cli\.js ci --ignore-scripts/);
+  assert.match(build, /run: npm ci --ignore-scripts/);
   assert.doesNotMatch(build, /courtside-security-base\/frontend\/node_modules/);
   assert.match(build, /security-run "\$BASE_RUN_ID" active/);
   assert.match(build, /security-run "\$CANDIDATE_RUN_ID" active/);
@@ -610,20 +609,23 @@ test("given a difference to acknowledge, when the job reports it, then both runs
     "the evidence is read while it still exists, not after the cleanup step has removed it");
 });
 
-// The runner's own node is older than courtside.mjs requires, and the failure surfaces minutes
-// into a job as a comparison that never ran rather than as a missing tool.
-test("given a workflow step reaching the CLI, when it runs node, then it is the version the build pins", () => {
+// The runner's own Node is older than courtside.mjs requires, and the failure would surface minutes into a job.
+test("given a workflow step reaching the CLI, when it runs node, then the job installed the leading release first", () => {
+  // given
+  const workflows = readdirSync(join(repository, ".github/workflows")).filter((name) => name.endsWith(".yml"));
+
   // when
-  const unpinned = build.split("\n")
-    .map((line, index) => ({ line: line.trim(), number: index + 1 }))
-    .filter(({ line }) => /(?:^|[|(\s])node\s+(?:"?\$\w+"?\/)?tools\/courtside(?:\.|-)/.test(line)
-      && !/frontend\/node\/node/.test(line));
+  const unprepared = workflows.flatMap((file) => Object.entries(yaml.load(readFileSync(join(repository, ".github/workflows", file),
+    "utf8")).jobs).flatMap(([name, job]) => {
+    const steps = job.steps ?? [];
+    const prepared = steps.findIndex((step) => ["./.github/actions/leading-node", "./.github/actions/tool-dependencies"]
+      .includes(step.uses));
+    const first = steps.findIndex((step) => /(?:^|[|(\s])node\s+(?:"?\$\w+"?\/)?tools\/courtside(?:\.|-)/m.test(step.run ?? ""));
+    return first >= 0 && (prepared < 0 || prepared > first) ? [`${file}:${name}`] : [];
+  }));
 
   // then
-  assert.deepEqual(unpinned.map(({ number, line }) => `${number}: ${line}`), [],
-    "courtside.mjs refuses a node older than 24 and the runner ships one. Every step that "
-    + "reaches it — directly or through a script that spawns it — uses frontend/node/node, "
-    + "which the maven build downloads at the version pom.xml pins.");
+  assert.deepEqual(unprepared, [], "courtside.mjs refuses a Node older than 24 and the runner ships one");
 });
 
 // Packaging is packaging. Whoever needs the artefact — the uat smoke, a security run, a release —
@@ -641,9 +643,9 @@ test("given a job that only needs the artefact, when it builds one, then the sui
     "quality already runs the full suite on the same commit in the same workflow. A second run "
     + "buys nothing and gives every flake a second chance to fail a job about tool comparison.");
   assert.match(comparison,
-    /mvnw -B\s+com\.github\.eirslett:frontend-maven-plugin:install-node-and-npm\s+com\.github\.eirslett:frontend-maven-plugin:npm@npm-ci/,
+    /name: Install candidate assessment dependencies\n\s+working-directory: frontend\n\s+run: npm ci --no-audit/,
     "the CLI these steps launch requires ajv and js-yaml at module load, out of the frontend's "
-    + "node_modules, so the job installs the pinned node and those modules before it runs one — "
+    + "node_modules, so the job installs the leading Node and those modules before it runs one — "
     + "dropping either turns the step into an import error seconds in");
 });
 
@@ -670,7 +672,7 @@ test("given the release-build policy, when a night rehearses it, then it runs th
   // given
   const policyStep = (source, job) => yaml.load(source).jobs[job].steps
     .find((step) => /--scope release-build/.test(step.run ?? ""));
-  const argumentsOf = (step) => step.run.replace(/^(frontend\/node\/node|node) /, "")
+  const argumentsOf = (step) => step.run.replace(/^node /, "")
     .replace(/\s+/g, " ").replace("--subject ${{ github.sha }}", "--subject <commit>")
     .replace('--subject "$COMMIT"', "--subject <commit>").trim();
   const nightly = policyStep(build, "security");
@@ -699,7 +701,7 @@ test("given security evidence, when workflows retain it, then only normalized re
   assert.match(build, /rm -rf build\/security\/trivy-runtime\.json build\/security\/trivy-source\.json build\/security\/codeql/);
   assert.match(candidate, /build\/uat-smoke\/security-summary-/);
   assert.match(candidate, /rm -f build\/uat-smoke\/trivy-/);
-  assert.match(candidate, /npm-cli\.js run audit:security/);
+  assert.match(candidate, /npm run audit:security/);
   assert.match(gates, /release-security-record/);
   assert.match(release, /name: release-security-record-input/);
   assert.match(gates, /--summary build\/security-input\/release-build\.json/);
@@ -784,7 +786,7 @@ test("given the password breach runtime smoke, when the assessment starts, then 
   // then
   assert.ok(prepare >= 0 && smoke > prepare && start > smoke,
     "the native bridge smoke needs preloaded images and must pass before the target starts");
-  assert.equal(steps[smoke].run, "frontend/node/node --test tools/security-password-breach-smoke.mjs");
+  assert.equal(steps[smoke].run, "node --test tools/security-password-breach-smoke.mjs");
   assert.equal(steps[smoke].if, undefined);
   assert.equal(steps[smoke]["continue-on-error"], undefined);
 });
@@ -800,7 +802,7 @@ test("given the security job, when CodeQL brackets the build, then only the trac
 
   // then
   assert.deepEqual(bracketed, [
-    "actions/setup-java", "./.github/actions/npm-network",
+    "actions/setup-java", "./.github/actions/npm-network", "./.github/actions/leading-node",
     "Install security toolchain", "Build security candidate"
   ], "a failure inside the bracket uploads an unsuccessful CodeQL execution and blames CodeQL for another step");
 });

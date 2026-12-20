@@ -167,7 +167,7 @@ test("given a candidate build, when security and dependency policy run, then the
   // when / then
   assert.deepEqual(jobs["release-build"].permissions, { actions: "read", contents: "read",
     "security-events": "write", "vulnerability-alerts": "read" });
-  assert.match(build, /npm-cli\.js run audit:security --[\s\\]+--output \.\.\/build\/security\/npm\.json/);
+  assert.match(build, /npm run audit:security --[\s\\]+--output \.\.\/build\/security\/npm\.json/);
   assert.match(build, /github\/codeql-action\/init@[a-f0-9]{40}/);
   assert.match(build, /github\/codeql-action\/analyze@[a-f0-9]{40}/);
   assert.match(build, /--scope release-build/);

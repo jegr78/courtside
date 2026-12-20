@@ -14,7 +14,7 @@ const frontendPackage = JSON.parse(readFileSync(new URL("../frontend/package.jso
 test("given the remote audit, when workflows select its cadence, then pull requests omit it and Tuesday runs retain evidence", () => {
   // given
   const auditSteps = Object.entries(yaml.load(build).jobs).flatMap(([job, { steps = [] }]) => steps
-    .filter((step) => /audit:security|npm-cli\.js audit/.test(step.run ?? ""))
+    .filter((step) => /audit:security|\bnpm audit\b/.test(step.run ?? ""))
     .map((step) => ({ job, name: step.name, condition: String(step.if ?? "") })));
 
   // when / then
@@ -34,5 +34,5 @@ test("given the remote audit, when workflows select its cadence, then pull reque
 test("given local and release audit entry points, when invoked, then both use the classified runner", () => {
   // when / then
   assert.equal(frontendPackage.scripts["audit:security"], "node ../tools/npm-audit.mjs");
-  assert.match(release, /npm-cli\.js run audit:security/);
+  assert.match(release, /npm run audit:security/);
 });

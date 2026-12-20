@@ -14,7 +14,7 @@ const releaseWorkflows = ["release-candidate.yml", "release-gates.yml", "release
 
 // A tag push runs these from the tagged commit, so a release line must carry main's copies.
 const tagRunDefinitions = [".github/workflows/release.yml", ".github/workflows/release-plan-sync.yml",
-  ".github/actions/tool-dependencies"];
+  ".github/actions/tool-dependencies", ".github/actions/leading-node"];
 
 const commitPattern = /^[a-f0-9]{40}$/;
 const versionPattern = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
