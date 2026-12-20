@@ -303,11 +303,16 @@ refusal, the password reset, and every administration page together with the sta
 there: unsaved settings, an opening-hours impact, a retention preview, an import preview and its
 refusal, a person with a guardian, a managed appointment and a series preview.
 
-**The renderer is pinned, not the host.** Every project draws its browser from the Playwright image
-matching the installed Playwright version, addressed by the digest `deploy/compose.browser.yaml` pins
-so that Dependabot moves it with the Playwright packages, started as a browser server by the
-journey service and reached over `connect`. Nothing installs a browser on the runner, so no gate
-waits on distribution packages. The digest addresses a multi-architecture image index, however;
+**The renderer is pinned, not the host.** Every project starts its browser in the Playwright image
+`deploy/compose.browser.yaml` pins by digest, as a browser server the journey service reaches over
+`connect`. The image is the base system, with the libraries, fonts and tools the browsers need. The
+browsers themselves are those of the `playwright-core` release the lockfiles resolve:
+`tools/browser-cache.mjs` installs them inside that same image into a cache named after the release,
+the architecture and the image digest, and every browser container mounts the cache read-only over
+the image's own `/ms-playwright`. The release is therefore written only in the npm lockfiles, which
+Dependabot moves in one stream, and `browser-lifecycle.json` names the revisions the cache held for a
+run. Nothing installs browsers or system packages on the runner's host, so no gate waits on
+distribution packages. The digest addresses a multi-architecture image index, however;
 Docker selects an architecture-specific image beneath it. GitHub's x64 runner is therefore the
 canonical blocking pixel environment. A local run on another architecture remains a valuable
 compatibility check, but a passing run on one host does not prove identical rendering everywhere.

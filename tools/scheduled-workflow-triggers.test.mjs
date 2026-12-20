@@ -9,7 +9,8 @@ const workflow = (name) => yaml.load(readFileSync(new URL(`../.github/workflows/
 const inputs = {
   "security-assessment.yml": ["deploy/compose.security.yaml", "deploy/Caddyfile.security*", "security/**",
     "tools/security-*"],
-  "lighthouse.yml": ["lighthouse/**", "tools/courtside.lighthouse.mjs", "deploy/compose.browser.yaml"]
+  "lighthouse.yml": ["lighthouse/**", "tools/courtside.lighthouse.mjs", "deploy/compose.browser.yaml",
+    "tools/browser-cache.mjs", "frontend/e2e/browser-cache.ts", ".github/actions/browser-cache/**"]
 };
 
 for (const [name, paths] of Object.entries(inputs)) {

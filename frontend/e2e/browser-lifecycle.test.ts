@@ -53,4 +53,25 @@ describe("browser lifecycle evidence", () => {
     expect(state).toEqual({ exitCode: 137, oomKilled: true, hasError: true });
     expect(JSON.stringify(state)).not.toContain("runtime detail");
   });
+
+  it("given the browsers a run installed, when its evidence is written, then it names their revisions", () => {
+    // given
+    const recorder = new BrowserLifecycleRecorder();
+
+    // when
+    recorder.installed(["chromium-1260", "firefox-1589", "webkit-2414"]);
+
+    // then
+    expect(recorder.evidence().installedBrowsers, "the image tag no longer says which browsers ran")
+      .toEqual(["chromium-1260", "firefox-1589", "webkit-2414"]);
+  });
+
+  it("given nothing installed yet, when its evidence is written, then no revision is claimed", () => {
+    // when
+    const evidence = new BrowserLifecycleRecorder().evidence();
+
+    // then
+    expect(evidence).not.toHaveProperty("installedBrowsers");
+  });
 });
+

@@ -181,14 +181,22 @@ jobs:
           # The release configuration is checked against the history it claims to cover.
           fetch-depth: 0
       - uses: ./.github/actions/tool-dependencies
-      - name: Verify the acceptance harness
+      - name: Prepare the acceptance harness
         working-directory: acceptance
         run: |
           npm ci
           npm run typecheck
+          node ../tools/pull-images.mjs "$(node ../frontend/e2e/container-images.ts --browser)"
+      - uses: ./.github/actions/browser-cache
+        with:
+          modules: acceptance/node_modules
+      - name: Verify the acceptance harness
+        working-directory: acceptance
+        run: |
           image="$(node ../frontend/e2e/container-images.ts --browser)"
-          node ../tools/pull-images.mjs "$image"
+          browsers="$(node ../tools/browser-cache.mjs --ensure node_modules)"
           docker run --rm --ipc=host --user "$(id -u):$(id -g)" --env HOME=/tmp \
+            --volume "$browsers:/ms-playwright:ro" \
             --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --workdir "$PWD" "$image" npm test
       - id: actionlint
         name: Read the locked workflow linter version

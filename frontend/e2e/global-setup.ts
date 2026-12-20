@@ -24,6 +24,7 @@ import {
 } from "./browser-diagnostics";
 import { startJourneyControl } from "./journey-control";
 import { startPayPalStub, type StartedPayPalStub } from "./paypal-stub";
+import { ensureBrowsers, installedBrowsers } from "./browser-cache";
 import { browserExitState, BrowserLifecycleRecorder, browserResourceUsage } from "./browser-lifecycle";
 import { completeCleanup } from "./resource-cleanup";
 import { runJourneyProcess } from "./process-command";
@@ -905,6 +906,8 @@ export async function startJourneyService(): Promise<StartedJourneyService> {
       .withWaitStrategy(Wait.forLogMessage(/serving initial configuration/))
       .start();
     const rootCertificate = await readProxyCertificates(clubProxy, CADDY_LOCAL_AUTHORITY);
+    const browserCache = ensureBrowsers(resolve("node_modules"), { image: pinnedBrowserImage() });
+    browserLifecycle.installed(installedBrowsers(browserCache));
     const servedKeys = publicKeyFingerprints(
       rootCertificate + await readProxyCertificates(clubProxy, CADDY_ISSUED_CERTIFICATES));
     // The peer needs a TLS client rather than a browser, and the pinned browser image is the only
@@ -978,6 +981,8 @@ export async function startJourneyService(): Promise<StartedJourneyService> {
         async (created) => new ObservableGenericContainer(pinnedBrowserImage(), created)
           .withLabels(browserContainerLabels(journeyId, startupId))
           .withNetwork(clubNetwork!)
+          // The image's own browsers are hidden: the npm release decides which ones run.
+          .withBindMounts([{ source: browserCache, target: "/ms-playwright", mode: "ro" }])
           .withCopyDirectoriesToContainer([
             { source: resolve("node_modules/playwright"), target: "/opt/courtside/node_modules/playwright" },
             { source: resolve("node_modules/playwright-core"), target: "/opt/courtside/node_modules/playwright-core" }

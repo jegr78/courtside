@@ -72,6 +72,11 @@
       "required": ["schemaVersion", "processes"],
       "properties": {
         "schemaVersion": { "const": 1 },
+        "installedBrowsers": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "type": "string", "pattern": "^[a-z_]+-[0-9]+$" }
+        },
         "processes": {
           "type": "array",
           "items": {

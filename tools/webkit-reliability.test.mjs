@@ -312,6 +312,18 @@ test("given thirty hosted successes, when summarizing history, then the streak i
   assert.equal(Object.hasOwn(summary, "provenFailureRateBelowTarget"), false);
 });
 
+test("given the browser revisions a run installed, when its record is validated, then only revision names are accepted", () => {
+  // given
+  const base = record();
+  const named = { ...base, browserLifecycle: { ...base.browserLifecycle,
+    installedBrowsers: ["chromium-1260", "firefox-1589", "webkit-2414"] } };
+  const pathLike = { ...base, browserLifecycle: { ...base.browserLifecycle, installedBrowsers: ["/ms-playwright/../etc"] } };
+
+  // when / then
+  assert.equal(validate(named), true, JSON.stringify(validate.errors));
+  assert.equal(validate(pathLike), false, "a revision is a name, never a path");
+});
+
 test("given a closed result schema, when adding sensitive or unknown data, then validation fails", () => {
   // given
   const unsafe = { ...record(), cookie: "session=value" };

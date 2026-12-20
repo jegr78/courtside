@@ -56,6 +56,11 @@ export function browserExitState(state: unknown): BrowserExitState {
 export class BrowserLifecycleRecorder {
   private readonly processes: BrowserProcessEvidence[] = [];
   private readonly running = new Map<string, BrowserProcessEvidence>();
+  private installedBrowsers?: string[];
+
+  installed(browsers: string[]): void {
+    this.installedBrowsers = [...browsers];
+  }
 
   start(browserName: string, processId: string, startedAt: string): void {
     if (this.running.has(browserName)) throw new Error(`A ${browserName} browser process is already recorded`);
@@ -84,7 +89,8 @@ export class BrowserLifecycleRecorder {
     this.running.delete(browserName);
   }
 
-  evidence(): { schemaVersion: 1; processes: BrowserProcessEvidence[] } {
-    return { schemaVersion: 1, processes: structuredClone(this.processes) };
+  evidence(): { schemaVersion: 1; installedBrowsers?: string[]; processes: BrowserProcessEvidence[] } {
+    return { schemaVersion: 1, ...(this.installedBrowsers ? { installedBrowsers: [...this.installedBrowsers] } : {}),
+      processes: structuredClone(this.processes) };
   }
 }

@@ -557,3 +557,17 @@ fresh password proof; the PayPal page warns while sandbox credentials are stored
 its environment, and the change log records each switch of the environment. A player alone cannot
 choose sandbox. Reconsider this bound if a club reports bookings paid in sandbox by mistake, or if
 the product separates a test instance from the production one.
+
+## Test browsers are downloaded without a checksum of our own
+
+The browsers every browser test starts are those of the `playwright-core` release the lockfiles
+resolve. `tools/browser-cache.mjs` downloads them over HTTPS from Playwright's download host,
+inside the digest-pinned base image, and caches them per release, architecture and base digest. The
+lockfile's integrity hash covers `playwright-core`, which names what it downloads, but no checksum in
+this repository covers the browser archives themselves, as the image digest did while the browsers
+came from the image. A compromised download host could therefore put a different browser into a CI
+run or a developer's test run. Such a browser runs only in the test containers, with the rights the
+image's own browser had there, and it never reaches a club's instance or a published image. A pull
+request cannot plant a cache entry a run on `main` restores, because GitHub scopes caches to the
+branch that wrote them. Reconsider this bound if Playwright publishes checksums for its browser
+archives, or if a browser test starts to hold a credential worth more than the test data.

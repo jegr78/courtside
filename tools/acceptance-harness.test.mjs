@@ -2124,27 +2124,25 @@ test("given wrapped base64 or half of the password, when checked, then each is a
   } finally { rmSync(run, { recursive: true, force: true }); }
 });
 
-test("given the pinned browser image, when its Playwright release is read, then the harness pins the same version", () => {
-  // given
-  const acceptance = json("acceptance/package.json");
-  // when
-  const release = /\/playwright:v([\d.]+)-/.exec(pinnedBrowserImage())?.[1];
-  // then
-  assert.equal(release, acceptance.dependencies["@playwright/test"], "the self-test drives the browsers the image ships");
-});
-
-test("given the build workflow, when the harness self-test runs, then it uses the pinned image instead of installing browsers", () => {
+test("given the build workflow, when the harness self-test runs, then it drives its own release's browsers inside the pinned image", () => {
   // given
   const build = yaml.load(readFileSync(new URL("../.github/workflows/build.yml", import.meta.url), "utf8"));
+  const steps = build.jobs.tooling.steps;
   // when
-  const run = build.jobs.tooling.steps.find((step) => step.name === "Verify the acceptance harness").run;
+  const prepare = steps.findIndex((step) => step.name === "Prepare the acceptance harness");
+  const cache = steps.findIndex((step) => step.uses === "./.github/actions/browser-cache"
+    && step.with?.modules === "acceptance/node_modules");
+  const verify = steps.findIndex((step) => step.name === "Verify the acceptance harness");
+  const run = steps[verify].run;
   const lines = run.split("\n").map((line) => line.trim());
   // then
-  assert.doesNotMatch(run, /playwright install/, "no browser or system package download");
-  assert.ok(lines.includes('image="$(node ../frontend/e2e/container-images.ts --browser)"'), "the image comes from its single source");
-  const pull = lines.indexOf('node ../tools/pull-images.mjs "$image"');
-  const start = lines.findIndex((line) => line.startsWith("docker run"));
-  assert.ok(pull >= 0 && pull < start, "the image is pulled with retries before it starts");
+  assert.ok(prepare >= 0 && prepare < cache && cache < verify, "the image is pulled and the browsers cached before the self-test");
+  assert.match(steps[prepare].run, /node \.\.\/tools\/pull-images\.mjs "\$\(node \.\.\/frontend\/e2e\/container-images\.ts --browser\)"/,
+    "the image comes from its single source and is pulled with retries");
+  assert.doesNotMatch(run, /playwright install/, "no browser or system package download in the step itself");
+  assert.ok(lines.includes('browsers="$(node ../tools/browser-cache.mjs --ensure node_modules)"'),
+    "the browsers are those of the harness's own Playwright release");
+  assert.ok(lines.includes('--volume "$browsers:/ms-playwright:ro" \\'), "the image's own browsers are hidden");
   assert.match(run, /"\$image" npm test\s*$/, "the self-test runs inside the pinned image");
 });
 

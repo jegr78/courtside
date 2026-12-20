@@ -20,6 +20,7 @@
     { "path": "tools/backend-test-shards.test.mjs", "profiles": ["tooling"], "test": true },
     { "path": "tools/browser-build-policy.mjs", "profiles": ["full"], "test": false },
     { "path": "tools/browser-build-policy.test.mjs", "profiles": ["tooling"], "test": true },
+    { "path": "tools/browser-cache.mjs", "profiles": ["full"], "test": false },
     { "path": "tools/browser-image-preparation.test.mjs", "profiles": ["tooling"], "test": true },
     { "path": "tools/browser-image-pulls.test.mjs", "profiles": ["tooling"], "test": true },
     { "path": "tools/browser-input-inventory.test.mjs", "profiles": ["tooling"], "test": true },

@@ -85,15 +85,14 @@ test("given measured pages and a failure, when the summary is written, then it l
   assert.match(markdown, /\| `\/admin\/audit` \| desktop \| 1 \| failed: landed on \/ instead of \/admin\/audit \|/);
 });
 
-test("given the Lighthouse package, when its browser is read, then it drives the Chromium of the pinned Playwright image", () => {
+test("given the Lighthouse package, when its browser driver is read, then it is pinned exactly as its lockfile resolves it", () => {
   // given
   const manifest = json("lighthouse/package.json");
   const lock = json("lighthouse/package-lock.json");
   // when
-  const imageVersion = /playwright:v([\d.]+)-/.exec(pinnedBrowserImage())?.[1];
+  const locked = lock.packages["node_modules/playwright-core"].version;
   // then
-  assert.equal(manifest.dependencies["playwright-core"], imageVersion, "the driver matches the browser image");
-  assert.equal(lock.packages["node_modules/playwright-core"].version, imageVersion);
+  assert.equal(manifest.dependencies["playwright-core"], locked, "the driver names the release whose browsers are cached");
   assert.match(manifest.dependencies.lighthouse, /^\d+\.\d+\.\d+$/, "Lighthouse is pinned exactly");
 });
 
@@ -101,12 +100,15 @@ test("given a verified performance target, when the Lighthouse container is plan
   // when
   const plan = lighthouseContainerPlan({ root: "/repo", output: "/repo/build/lighthouse",
     stateFile: "/repo/build/perf-environment.json", administratorFile: "/repo/build/lighthouse-administrator.json",
-    certificatePin: "pin=", name: "courtside-lighthouse-test", user: ["--user", "1000:1000"] });
+    certificatePin: "pin=", name: "courtside-lighthouse-test", user: ["--user", "1000:1000"],
+    browsers: "/cache/ms-playwright/1.66.0-0123456789abcdef" });
   // then
   assert.equal(plan.args.at(-3), pinnedBrowserImage());
   assert.deepEqual(plan.args.slice(plan.args.indexOf("--network"), plan.args.indexOf("--network") + 2),
     ["--network", "courtside-perf_load"]);
   assert.ok(plan.args.includes("/repo/lighthouse:/lighthouse:ro"), "the runner's code is mounted read-only");
+  assert.ok(plan.args.includes("/cache/ms-playwright/1.66.0-0123456789abcdef:/ms-playwright:ro"),
+    "Chromium comes from the npm release's browsers, not the base image's own");
   assert.ok(plan.args.includes("/repo/build/perf-environment.json:/run/courtside/perf.json:ro"),
     "the shared password stays in its private file");
   assert.ok(plan.args.includes("/repo/build/lighthouse-administrator.json:/run/courtside/administrator.json"),
@@ -141,7 +143,7 @@ function orchestration({ source = performanceSource, results, timedOut = false, 
   };
   const request = async () => ({ statusCode: 200, certificatePin: "pin=", body: JSON.stringify(source) });
   const run = () => runLighthouse({ args: ["--image", "image@sha256:abc"], environment: { GITHUB_STEP_SUMMARY: summary },
-    root, execute, request });
+    root, execute, request, browsersFor: () => join(root, "browsers") });
   return { root, summary, run };
 }
 
