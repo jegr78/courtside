@@ -212,22 +212,20 @@ export function App() {
   const [passwordChanged, setPasswordChanged] = useState(false);
   const sessionInvalidations = useRef(0);
 
-  const identify = useCallback((signal?: AbortSignal) => retryTransient(() => api.source(), {
-    signal,
-    refused: (failure) => {
+  const identify = useCallback((signal?: AbortSignal, repeat = true) => {
+    const unavailable = (failure: unknown) => {
       warnAbout("Build identity unavailable", failure);
       setIdentityStatus("unavailable");
-    }
-  })
-    .then((value) => {
-      setSource(value);
-      setIdentityStatus("available");
-    })
-    .catch((failure: unknown) => {
-      if (signal?.aborted) return;
-      warnAbout("Build identity unavailable", failure);
-      setIdentityStatus("unavailable");
-    }), []);
+    };
+    return (repeat ? retryTransient(() => api.source(), { signal, refused: unavailable }) : api.source())
+      .then((value) => {
+        setSource(value);
+        setIdentityStatus("available");
+      })
+      .catch((failure: unknown) => {
+        if (!signal?.aborted) unavailable(failure);
+      });
+  }, []);
 
   useEffect(() => {
     const patience = setTimeout(() => setIdentityPatienceOver(true), IDENTITY_PATIENCE_MS);
@@ -289,7 +287,9 @@ export function App() {
       void restoreOffline(new Error("no answer within the startup deadline"), true);
     }, STARTUP_SESSION_DEADLINE_MS);
     void Promise.all([
-      retryTransient(() => refreshSession(undefined, () => { answered = true; }), {
+      retryTransient(() => current()
+        ? refreshSession(undefined, () => { answered = true; })
+        : Promise.reject(new DOMException("The session changed", "AbortError")), {
         signal: startup.signal,
         refused: (failure) => {
           warnAbout("Session refresh failed", failure);
@@ -321,7 +321,7 @@ export function App() {
     // Identified before the session lifts the offline state, so an unknown build is never shown in between.
     const cameOnline = () => {
       loadClub();
-      void (source ? Promise.resolve() : identify())
+      void (source ? Promise.resolve() : identify(undefined, false))
         .then(() => refreshSession())
         .catch((failure: unknown) => {
           warnAbout("Session refresh failed", failure);

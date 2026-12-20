@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError, type ClubConfig } from "../api/client";
 import i18n from "../i18n";
@@ -171,6 +171,35 @@ describe("ClubConfiguration", () => {
 
     // then
     expect(asked, "a repeat for a provider that is gone answers nobody").toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+
+  it("given a strict development render, when the first read is refused, then the club still arrives", async () => {
+    // given
+    vi.useFakeTimers();
+    const asked = vi.spyOn(api, "config").mockRejectedValueOnce(new ApiError(503, undefined, 1)).mockResolvedValue(club);
+
+    // when
+    render(<StrictMode><ClubConfigurationProvider><Zone testId="first" /></ClubConfigurationProvider></StrictMode>);
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+
+    // then
+    expect(screen.getByTestId("first"), "a read the remount abandoned is asked again").toHaveTextContent("Pacific/Auckland");
+    expect(asked).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it("given a passing refusal, when the club is repeated, then no failure is shown meanwhile", async () => {
+    // given
+    vi.useFakeTimers();
+    vi.spyOn(api, "config").mockRejectedValueOnce(new ApiError(503, undefined, 1)).mockResolvedValue(club);
+
+    // when
+    show(<Zone testId="first" />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    // then
+    expect(screen.queryByTestId("first"), "a failure with a retry button would offer a retry that is already under way").not.toBeInTheDocument();
     vi.useRealTimers();
   });
 });

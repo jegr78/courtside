@@ -22,15 +22,14 @@ export function ClubConfigurationProvider({ children }: { children: ReactNode })
 
   // Refs rather than state, so several views mounting within one render pass cannot each walk past
   // the guard and send the same request.
-  const load = useCallback(() => {
+  const load = useCallback(function ask() {
     if (held.current || asking.current) return;
     asking.current = true;
     setFailure(undefined);
     const { signal } = mounted.current;
-    void retryTransient(() => api.config(), { signal, refused: (thrown) => setFailure({ thrown }) })
+    void retryTransient(() => api.config(), { signal })
       .then((value) => {
         held.current = true;
-        setFailure(undefined);
         rememberFractionDigits(value.currency, value.currencyFractionDigits);
         setClub(value);
       })
@@ -39,6 +38,8 @@ export function ClubConfigurationProvider({ children }: { children: ReactNode })
       })
       .finally(() => {
         asking.current = false;
+        // A strict remount asks while the abandoned read still holds the guard.
+        if (signal.aborted && !mounted.current.signal.aborted) ask();
       });
   }, []);
 

@@ -31,7 +31,7 @@ export async function retryTransient<T>(attempt: () => Promise<T>,
 
 function waitSeconds(failure: ApiError, attempts: number): number {
   const advised = failure.retryAfterSeconds;
-  if (advised !== undefined && advised > 0) return advised;
+  if (advised !== undefined && advised > 0) return Math.min(advised, STEADY_WAIT_SECONDS);
   return GROWING_WAITS_SECONDS[attempts] ?? STEADY_WAIT_SECONDS;
 }
 

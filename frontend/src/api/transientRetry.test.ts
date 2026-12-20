@@ -52,6 +52,20 @@ describe("retryTransient", () => {
     expect(waits, "two, four and eight seconds, then every thirty").toEqual([2_000, 4_000, 8_000, 30_000, 30_000]);
   });
 
+  it("given a refusal that names a very long wait, when it is retried, then the next attempt follows within thirty seconds", async () => {
+    // given
+    vi.useFakeTimers();
+    const attempt = vi.fn().mockRejectedValueOnce(busy(3_600)).mockResolvedValue("answer");
+
+    // when
+    const result = retryTransient(attempt);
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    // then
+    expect(attempt, "a proxy's long wait does not hold the page for an hour").toHaveBeenCalledTimes(2);
+    await expect(result).resolves.toBe("answer");
+  });
+
   it.each([429, 502, 503, 504])("given status %i, when it is refused, then it counts as passing", async (status) => {
     // given
     vi.useFakeTimers();
