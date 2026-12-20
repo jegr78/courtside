@@ -41,6 +41,7 @@ import {
 import { ResourceSampling } from "./resource-sampling";
 import { browserLanguage } from "./browser-language";
 import { browserSetupImages, deployedMailSinkImage, deployedPostgresImage, deployedProxyImage, pinnedBrowserImage } from "./container-images";
+import { journeyDatabaseCommand } from "./journey-database";
 import { prepareBrowserImages } from "./image-preparation";
 import {
   browserContainerLabels,
@@ -718,6 +719,7 @@ export async function startJourneyService(): Promise<StartedJourneyService> {
         POSTGRES_USER: "courtside",
         POSTGRES_PASSWORD: "courtside"
       })
+      .withCommand(journeyDatabaseCommand())
       .withExposedPorts(5432)
       .start();
     if (retainReliabilityResources) await startResourceSampling();
