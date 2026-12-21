@@ -43,13 +43,13 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-i18next": "18.0.3",
-    "react-router-dom": "7.18.7"
+    "react-router-dom": "7.18.8"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@conventional-commits/parser": "0.4.1",
     "@eslint/js": "10.0.1",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
@@ -68,7 +68,7 @@
     "js-yaml": "5.6.0",
     "jsdom": "31.3.0",
     "jsqr": "1.4.0",
-    "minimatch": "11.0.10",
+    "minimatch": "11.0.17",
     "msw": "3.0.11",
     "openapi-typescript": "7.13.0",
     "tailwindcss": "4.3.5",
