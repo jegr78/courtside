@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "lighthouse": "13.8.0",
-    "playwright-core": "1.66.0"
+    "lighthouse": "13.9.0",
+    "playwright-core": "1.66.1"
   }
 }
