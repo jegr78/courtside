@@ -130,8 +130,9 @@ case "$*" in
       *) printf '%s\\n' 'courtside,ops_monitor,ops_monitor>pg_monitor,reporting' ;;
     esac ;;
   *'-database-upgrade-'*' psql -v ON_ERROR_STOP=1 '*) cat > "${join(root, "docker-target-globals.sql")}"; [ ! -f "${join(root, "docker-fail-apply-globals")}" ] || exit 6 ;;
+  *'show server_version_num'*) if [ -f "${join(root, "docker-server-version")}" ]; then cat "${join(root, "docker-server-version")}"; else printf '%s\\n' '190000'; fi ;;
   *' pg_dump '*) printf '%s\\n' 'PGDMP courtside fixture' ;;
-  *' pg_restore --list'*) cat >/dev/null ;;
+  *' pg_restore --list'*) case "$*" in *' exec -T '* | 'run --rm -i '*) cat >/dev/null ;; *) echo 'input file is too short' >&2; exit 1 ;; esac ;;
   *"select count(*) from pg_tables where schemaname = 'public'"*) printf '%s\\n' '0' ;;
   *"to_regclass('public.account_mfa')"*) printf '%s\\n' 't' ;;
   *'from account_mfa where totp_secret is not null'*) if [ -f "${join(root, "docker-encrypted-totp")}" ]; then cat "${join(root, "docker-encrypted-totp")}"; else printf '%s\\n' '0'; fi ;;

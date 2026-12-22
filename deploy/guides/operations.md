@@ -1630,10 +1630,12 @@ startup failure leaves the new release selected because an older application may
 schema safely.
 
 A bundled PostgreSQL major update, from 17 or 18 to 19, is different. The launcher detects the
-installed and the target major before downtime and refuses a downgrade, external databases, custom
+installed and the target major before downtime and refuses a downgrade, custom
 images, local overrides and the `database-identities` overlay, whose roles the bootstrap role of
-the new cluster cannot stand in for. It restores the verified backup into a new explicitly named
-PostgreSQL 19 volume. Before the data it carries over what a single-database backup leaves out:
+the new cluster cannot stand in for. It stops the application before it takes the backup, so
+nothing is written that the backup lacks, and the club is offline until the new release is healthy.
+If the update ends before the new release is selected, the launcher starts the old application
+again. After a power loss or a killed launcher, run `courtside up` yourself. It restores the verified backup into a new explicitly named PostgreSQL 19 volume. Before the data it carries over what a single-database backup leaves out:
 the cluster's roles with their passwords, memberships and settings, and the database's settings,
 privileges, connection limit and comment. A monitoring or reporting role an operator created keeps
 working. The update stops before release selection when those cannot be read or created, when the
@@ -1645,6 +1647,15 @@ change the old data directory. Only a complete isolated restore is selected. If 
 then fails its health check, the launcher atomically restores the prior configuration and release,
 starts the old PostgreSQL on its untouched volume and reports the rollback. The new target volume
 is removed only after that old installation is healthy again.
+
+With `existing-infrastructure` the server is yours, and the launcher never migrates it. When a
+release needs a newer PostgreSQL major, proceed in this order:
+
+1. Stop the application with `docker compose stop app` in the installation's project, and back up
+   the database with your own tools.
+2. Upgrade the server to the major the release notes name and restore the data.
+3. Run `update`. It reads the server's version, refuses a server on another major, and dumps the
+   database with the new release's PostgreSQL tools, because older tools refuse a newer server.
 
 A full-self-hosted installation using Stalwart 0.16.27 can explicitly initialize fresh mail stores
 when updating to 1.x. This requires `--mail-store-transition reinitialize`; `--yes` alone is
