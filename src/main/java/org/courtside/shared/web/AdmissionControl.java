@@ -3,6 +3,7 @@ package org.courtside.shared.web;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.courtside.shared.ClientAddress;
 import org.courtside.shared.SecurityEventLog;
 import org.courtside.shared.SecurityEventPrincipal;
 import org.jspecify.annotations.Nullable;

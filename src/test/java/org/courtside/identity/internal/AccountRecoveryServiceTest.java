@@ -119,6 +119,7 @@ class AccountRecoveryServiceTest {
         UserAccount child = enabled(account("roe.jane", "roe@example.org"));
         when(accounts.findByPersonEmailIgnoringCase("roe@example.org"))
                 .thenReturn(List.of(parent, child));
+        when(protection.recordReminderWithinWindow(any())).thenReturn(true);
 
         // when
         recovery.remindOfUsernames("roe@example.org", CALLER);

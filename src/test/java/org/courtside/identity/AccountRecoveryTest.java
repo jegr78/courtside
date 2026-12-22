@@ -123,6 +123,24 @@ class AccountRecoveryTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void givenAnAccountRemindedUpToItsWindow_whenItsAddressIsAskedFromElsewhere_thenTheAnswerSaysNothingAndNoMailFollows()
+            throws Exception {
+        // given
+        UUID account = account("doe.jane", "jane.doe@example.org");
+        askForNames("jane.doe@example.org", "192.0.2.20").andExpect(status().isAccepted());
+
+        // when
+        MockHttpServletResponse atTheLimit = askForNames("jane.doe@example.org", "192.0.2.21")
+                .andReturn().getResponse();
+
+        // then
+        assertThat(atTheLimit.getStatus()).as("a refusal would confirm the address").isEqualTo(202);
+        assertThat(atTheLimit.getContentAsString()).isEmpty();
+        assertThat(remindedAccounts()).as("one mailbox receives one reminder in this window")
+                .containsExactly(account);
+    }
+
+    @Test
     void givenAnAddressNobodyUses_whenItIsAsked_thenNothingIsSentAndTheAnswerIsTheSame()
             throws Exception {
         // given

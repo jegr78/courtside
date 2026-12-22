@@ -4,6 +4,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.courtside.identity.SecondFactorGuessingBlocked;
+import org.courtside.shared.ClientAddress;
 import org.courtside.shared.SecurityEventLog;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,7 @@ class LoginAttemptProtection {
 
     private final JdbcClient jdbc;
     private final LoginProtectionProperties properties;
+    private final PasswordResetMailProperties recoveryMail;
     private final Clock clock;
     private final MeterRegistry meters;
     private final SecurityEventLog securityEvents;
@@ -60,7 +62,7 @@ class LoginAttemptProtection {
     // An anonymous caller has no account to bound, so only its address is counted against it.
     @Transactional
     Optional<LoginBlock> registerAnonymousCredentialAttempt(String address) {
-        String source = "credential-address:" + normalizeAddress(address);
+        String source = "credential-address:" + sourceOf(address);
         lock(Scope.ADDRESS, hash(source));
 
         Optional<LoginBlock> retryAfter = retryAfter(Scope.ADDRESS, source);
@@ -78,7 +80,7 @@ class LoginAttemptProtection {
     @Transactional
     Optional<LoginBlock> registerCredentialAttempt(String accountId, String address) {
         String account = "credential-account:" + accountId;
-        String source = "credential-address:" + normalizeAddress(address);
+        String source = "credential-address:" + sourceOf(address);
         // Every caller acquires the account lock first, so shared addresses cannot create a lock cycle.
         lock(Scope.ACCOUNT, hash(account));
         lock(Scope.ADDRESS, hash(source));
@@ -100,7 +102,7 @@ class LoginAttemptProtection {
     Optional<LoginBlock> registerFactorAttempt(UUID accountId, String address) {
         if (accountId == null) throw new IllegalStateException("A second-factor attempt needs its account");
         String account = "factor-account:" + accountId;
-        String source = "credential-address:" + normalizeAddress(address);
+        String source = "credential-address:" + sourceOf(address);
         lock(Scope.FACTOR, hash(account));
         lock(Scope.ADDRESS, hash(source));
 
@@ -131,7 +133,7 @@ class LoginAttemptProtection {
     @Transactional
     Optional<LoginBlock> registerRecoveryAttempt(String asked, String address) {
         String subject = "recovery-subject:" + normalizeAddress(asked);
-        String source = "recovery-address:" + normalizeAddress(address);
+        String source = "recovery-address:" + sourceOf(address);
         lock(Scope.ACCOUNT, hash(subject));
         lock(Scope.ADDRESS, hash(source));
 
@@ -155,7 +157,7 @@ class LoginAttemptProtection {
     @Transactional
     Optional<LoginBlock> registerRegistrationAttempt(String recipient, String address) {
         String mailbox = "registration-recipient:" + normalizeAddress(recipient).toLowerCase(Locale.ROOT);
-        String source = "registration-address:" + normalizeAddress(address);
+        String source = "registration-address:" + sourceOf(address);
         lock(Scope.ACCOUNT, hash(mailbox));
         lock(Scope.ADDRESS, hash(source));
         Optional<LoginBlock> retryAfter = retryAfter(Scope.ACCOUNT, mailbox)
@@ -172,6 +174,20 @@ class LoginAttemptProtection {
         return Optional.empty();
     }
 
+    /** False once the account has had its reminders for the window, whoever asked for them. */
+    @Transactional
+    boolean recordReminderWithinWindow(UUID accountId) {
+        String subject = "username-reminder:" + accountId;
+        lock(Scope.ACCOUNT, hash(subject));
+        if (retryAfter(Scope.ACCOUNT, subject).isPresent()) {
+            return false;
+        }
+        recordAttempt(Scope.ACCOUNT, subject, new LoginProtectionProperties.Limit(
+                        recoveryMail.maxPerWindow(), recoveryMail.window(), recoveryMail.window()),
+                SecurityEventLog.ControlTrigger.ACCOUNT_RECOVERY_SUBJECT_LIMIT);
+        return true;
+    }
+
     @Transactional(readOnly = true)
     Optional<LoginBlock> loginBlock(String address) {
         return retryAfter(Scope.ADDRESS, normalizeAddress(address));
@@ -185,7 +201,7 @@ class LoginAttemptProtection {
 
     @Transactional(readOnly = true)
     Optional<LoginBlock> anonymousCredentialBlock(String address) {
-        return retryAfter(Scope.ADDRESS, "credential-address:" + normalizeAddress(address));
+        return retryAfter(Scope.ADDRESS, "credential-address:" + sourceOf(address));
     }
 
     private Optional<LoginBlock> retryAfter(String address) {
@@ -365,6 +381,10 @@ class LoginAttemptProtection {
 
     private Instant toInstant(OffsetDateTime value) {
         return value == null ? null : value.toInstant();
+    }
+
+    private String sourceOf(String address) {
+        return ClientAddress.bucketOf(normalizeAddress(address));
     }
 
     private String normalizeAddress(String address) {

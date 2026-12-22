@@ -12,6 +12,7 @@ import org.courtside.identity.RecentAuthentication;
 import org.courtside.identity.Role;
 import org.courtside.identity.UserAccount;
 import org.courtside.identity.UserAccountRepository;
+import org.courtside.shared.ClientAddress;
 import org.courtside.shared.IssuedResetCode;
 import org.courtside.shared.SecurityEventLog;
 import org.springframework.context.ApplicationEventPublisher;
@@ -120,7 +121,7 @@ class ControlledAccountRecovery implements ControlledRecoveryCodeIssuer {
     @Transactional
     Redemption redeem(String username, String code, String password, String address) {
         String subject = username == null ? "" : username.strip().toLowerCase(Locale.ROOT);
-        if (attempts.registerRecoveryAttempt("mfa-rescue:" + subject, "mfa-rescue:" + address).isPresent()) {
+        if (attempts.registerRecoveryAttempt("mfa-rescue:" + subject, "mfa-rescue:" + ClientAddress.bucketOf(address)).isPresent()) {
             security.controlRefused(null, SecurityEventLog.ControlRefusal.MFA_RECOVERY_FAILED);
             return Redemption.LIMITED;
         }
@@ -158,6 +159,10 @@ class ControlledAccountRecovery implements ControlledRecoveryCodeIssuer {
         if (!identityChecked || !validator.validate(new RecoveryEmail(email)).isEmpty()) throw new MfaProofFailedException();
         UserAccount holder = locked(account);
         addresses.change(holder.getPerson(), email);
+        if (holder.withdrawUnusedCredential()) {
+            security.credentialChangedAfterCommit(account, null,
+                    SecurityEventLog.CredentialChange.TEMPORARY_CREDENTIAL_WITHDRAWN);
+        }
         sessions.revoke(holder);
         jdbc.sql("DELETE FROM account_mfa_recovery WHERE account_id = :id").param("id", account).update();
         security.administrativeActionAfterCommit(account, null, SecurityEventLog.AdministrativeAction.MFA_RECOVERY_EMAIL_CORRECTED);

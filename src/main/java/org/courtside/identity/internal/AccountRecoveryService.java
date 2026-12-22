@@ -39,6 +39,7 @@ class AccountRecoveryService {
         refuseWhenLimited(email, callerAddress);
         accounts.findByPersonEmailIgnoringCase(email).stream()
                 .filter(AccountRecoveryService::reachable)
+                .filter(account -> protection.recordReminderWithinWindow(account.getId()))
                 .forEach(account ->
                         events.publishEvent(new UsernameReminderRequested(account.getId())));
     }
