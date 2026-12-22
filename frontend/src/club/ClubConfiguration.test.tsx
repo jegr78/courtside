@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError, type ClubConfig } from "../api/client";
 import i18n from "../i18n";
 import { parseMinor } from "../money";
+import { knownClubTimeZone } from "../time/clubZone";
 import { ClubConfigurationProvider } from "./ClubConfigurationProvider";
 import { useClubConfiguration } from "./registry";
 
@@ -44,6 +45,18 @@ describe("ClubConfiguration", () => {
   beforeEach(async () => {
     vi.restoreAllMocks();
     await i18n.changeLanguage("en");
+  });
+
+  it("given a club in another time zone, when its configuration arrives, then texts outside a component use the club's", async () => {
+    // given
+    vi.spyOn(api, "config").mockResolvedValue(club);
+
+    // when
+    show(<Zone testId="zone" />);
+    await screen.findByTestId("zone");
+
+    // then
+    expect(knownClubTimeZone()).toBe("Pacific/Auckland");
   });
 
   it("given a club charging in leks, when its configuration arrives, then amounts are read with the server's fraction digits", async () => {

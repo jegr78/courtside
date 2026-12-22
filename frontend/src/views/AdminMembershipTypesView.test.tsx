@@ -257,6 +257,21 @@ describe("AdminMembershipTypesView", () => {
     expect(within(card("type-2")).getByTestId("membership-type-state-type-2")).toHaveTextContent("Retired");
   });
 
+  it("given the holders cannot be counted, when a type is retired, then its count does not become zero", async () => {
+    // given
+    vi.spyOn(api, "roster").mockRejectedValue(new Error("unavailable"));
+    vi.spyOn(api, "setMembershipTypeActive").mockResolvedValue({ ...adults, active: false });
+    render(<MemoryRouter><UnsavedChangesProvider><AdminMembershipTypesView /></UnsavedChangesProvider></MemoryRouter>);
+    const toggle = await screen.findByTestId("toggle-membership-type-type-1");
+
+    // when
+    await userEvent.click(toggle);
+
+    // then
+    await waitFor(() => expect(toggle).toHaveTextContent("Activate"));
+    expect(screen.getByTestId("membership-type-holders-type-1")).not.toHaveTextContent("0");
+  });
+
   it("when adding a type, then it joins the list", async () => {
     // given
     const created: MembershipType = { id: "type-9", name: "Seniors", ruleSetId: null, active: true, grantsAccount: true };

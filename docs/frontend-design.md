@@ -85,7 +85,8 @@ the application's messages.
 Every administrative page commits its edits through one save bar. The bar appears once a field
 differs from what the instance stored, names the page or entry it saves and offers to save or to
 discard. It holds the page's one entry in the unsaved-changes registry, so leaving the page or
-reloading it asks first. A page that writes several records sends them one after another in the
+reloading it asks first. Opening another entry on the same page asks too when that would replace
+the open form. An answer to a save keeps what was typed since the save was sent. A page that writes several records sends them one after another in the
 order the page shows them and stops at the first refusal. What was written stays written, the
 refused part and everything after it stay unsaved, and the message names the refused part.
 

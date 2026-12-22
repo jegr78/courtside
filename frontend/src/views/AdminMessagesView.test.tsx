@@ -314,4 +314,19 @@ async (language) => {
     // then
     expect(screen.getByTestId("message-row")).toHaveAttribute("data-entry-id", handedOver.id);
   });
+
+  it("given a further page that failed, when the filter is ticked, then its failure does not stand in for the new read", async () => {
+    // given
+    vi.spyOn(api, "messages").mockResolvedValueOnce({ entries: [handedOver], nextCursor: "next" })
+      .mockRejectedValueOnce(new Error("unavailable")).mockReturnValue(new Promise(() => undefined));
+    show();
+    await userEvent.click(await screen.findByTestId("messages-load-more"));
+    await screen.findByRole("alert");
+
+    // when
+    await userEvent.click(screen.getByTestId("messages-unsettled-filter"));
+
+    // then
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

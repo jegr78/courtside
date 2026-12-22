@@ -11,6 +11,7 @@ import { dateInTimeZoneValue, formatDateRange, shortTime } from "../../time/club
 import { differs } from "../../unsaved/differs";
 import { useUnsavedMark } from "../../unsaved/registry";
 import { useRetry } from "../../failures/useRetry";
+import { useUnsavedQuestion } from "../../unsaved/useUnsavedQuestion";
 import { FacilityPage } from "./FacilityPage";
 import { useSaving } from "./useSaving";
 
@@ -41,6 +42,7 @@ export function AdminAvailabilityView() {
   const [closure, setClosure] = useState<ClosureDraft>(newClosure);
   const { error, success, pending, reportError, refuse, save, clear } = useSaving();
   const [loadAttempt, retryLoad] = useRetry();
+  const { ask, question } = useUnsavedQuestion();
   const today = useMemo(() => dateInTimeZoneValue(new Date(), club?.timeZone), [club?.timeZone]);
 
   useEffect(() => {
@@ -122,6 +124,7 @@ export function AdminAvailabilityView() {
                        error={error ?? clubError} success={success}
                        retry={() => { clear(); loadClub(); retryLoad(); }}>
     {loaded && <div className="grid gap-6 lg:grid-cols-2">
+      {question}
       <section aria-labelledby="opening-periods-heading" className="grid content-start gap-4">
         <h2 id="opening-periods-heading" className="text-2xl font-bold">{t("admin.availability.periods")}</h2>
         <p className="text-sm text-[var(--cs-muted)]">{t("admin.availability.periodsHint")}</p>
@@ -131,7 +134,7 @@ export function AdminAvailabilityView() {
             startsOn: entry.startsOn, endsOn: entry.endsOn
           }))}
           today={today} disabled={pending.size > 0}
-          edit={(id) => setPeriod(toDraft(periods.find((entry) => entry.id === id)!))}
+          edit={(id) => ask(["opening-period"], () => setPeriod(toDraft(periods.find((entry) => entry.id === id)!)))}
           remove={(id) => removePeriod(periods.find((entry) => entry.id === id)!)} />
         <PeriodForm draft={period} schedule={schedule} today={today} started={!!editedPeriod && editedPeriod.startsOn < today}
                     affected={periodAffected}
@@ -147,7 +150,7 @@ export function AdminAvailabilityView() {
             startsOn: entry.startsOn, endsOn: entry.endsOn
           }))}
           today={today} disabled={pending.size > 0}
-          edit={(id) => setClosure({ ...closures.find((entry) => entry.id === id)! })}
+          edit={(id) => ask(["court-closure"], () => setClosure({ ...closures.find((entry) => entry.id === id)! }))}
           remove={(id) => removeClosure(closures.find((entry) => entry.id === id)!)} />
         <ClosureForm draft={closure} courts={courts} today={today} affected={closureAffected}
                      started={!!editedClosure && editedClosure.startsOn < today}

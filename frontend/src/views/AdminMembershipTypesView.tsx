@@ -52,7 +52,7 @@ export function AdminMembershipTypesView() {
       const page = await api.roster({ limit: HOLDER_PAGE, membershipTypeId: type.id });
       return [type.id, { count: page.entries.length, more: Boolean(page.nextCursor) }] as const;
     }));
-    setHolders(Object.fromEntries(counted));
+    setHolders((current) => ({ ...current, ...Object.fromEntries(counted) }));
   }, []);
 
   useEffect(() => {
@@ -65,12 +65,12 @@ export function AdminMembershipTypesView() {
       .catch(reportError);
   }, [countHolders, loadAttempt, reportError]);
 
-  async function mutate(change: () => Promise<MembershipType>): Promise<boolean> {
+  async function mutate(change: () => Promise<MembershipType>, added = false): Promise<boolean> {
     if (pending) return false;
     setPending(true);
     try {
       const changed = await change();
-      setHolders((current) => ({ [changed.id]: { count: 0, more: false }, ...current }));
+      if (added) setHolders((current) => ({ ...current, [changed.id]: { count: 0, more: false } }));
       setTypes((current) => {
         const known = current ?? [];
         return known.some((type) => type.id === changed.id)
@@ -132,7 +132,7 @@ export function AdminMembershipTypesView() {
       name: formString(form, "name"),
       ruleSetId: formString(form, "ruleSetId") || null,
       grantsAccount: form.get("grantsAccount") === "on"
-    }));
+    }), true);
     if (created) formElement.reset();
   }
 

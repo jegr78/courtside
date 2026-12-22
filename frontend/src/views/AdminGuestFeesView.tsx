@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type GuestFeePeriod, type GuestFeeReport } from "../api/client";
 import { Alert } from "../components/Alert";
@@ -24,15 +24,16 @@ export function AdminGuestFeesView() {
   const [running, setRunning] = useState(false);
   const [loadAttempt, retryLoad] = useRetry();
 
+  const question = useRef(0);
   useEffect(() => {
-    let active = true;
+    const asked = ++question.current;
     void api.guestFees().then((read) => {
-      if (!active) return;
+      if (asked !== question.current) return;
       setReport(read);
       setFields({ from: read.from, to: read.to });
-    }).catch(reportFailure);
+    }).catch((failure: unknown) => { if (asked === question.current) reportFailure(failure); });
     return () => {
-      active = false;
+      question.current += 1;
     };
   }, [loadAttempt, reportFailure]);
 
@@ -40,6 +41,7 @@ export function AdminGuestFeesView() {
     event.preventDefault();
     if (running) return;
     setRunning(true);
+    question.current += 1;
     try {
       setReport(await api.guestFees(fields));
       clear();

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { api, ApiError, type GuestFeeReport } from "../api/client";
@@ -117,4 +117,22 @@ it("given no guest fees, when the page opens, then it says so instead of an empt
   // then
   expect(await screen.findByTestId("guest-fees-empty")).toBeInTheDocument();
   expect(screen.queryByTestId("guest-fees-unassigned")).not.toBeInTheDocument();
+});
+
+it("given a slow first read, when the treasurer reads another period first, then the late answer does not replace it", async () => {
+  // given
+  let first: (value: GuestFeeReport) => void = () => undefined;
+  vi.spyOn(api, "guestFees").mockReturnValueOnce(new Promise((resolve) => { first = resolve; }))
+    .mockResolvedValue({ ...report, from: "2025-01-01", to: "2025-12-31" });
+  render(<AdminGuestFeesView />);
+  await userEvent.type(screen.getByTestId("guest-fees-from"), "2025-01-01");
+  await userEvent.type(screen.getByTestId("guest-fees-to"), "2025-12-31");
+  await userEvent.click(screen.getByTestId("guest-fees-read"));
+  await screen.findByTestId("guest-fees-row");
+
+  // when
+  await act(async () => { first(report); await Promise.resolve(); });
+
+  // then
+  expect(screen.getByTestId("guest-fees-period")).toHaveTextContent("2025");
 });

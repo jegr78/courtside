@@ -8,6 +8,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError, type RetentionPolicy, type RetentionPreview, type RetentionRun } from "../api/client";
 import i18n from "../i18n";
 import { WithClubConfiguration } from "../test/ClubConfiguration";
+import { UnsavedChangesProvider } from "../unsaved/UnsavedChangesProvider";
+import { UnsavedCount } from "../test/UnsavedCount";
 import { AdminRetentionView } from "./AdminRetentionView";
 
 const MARY = "00000000-0000-0000-0000-000000000103";
@@ -37,7 +39,7 @@ const recentAuthenticationRequired = new ApiError(403, {
 });
 
 function show(wrapper?: ComponentType<{ children: ReactNode }>) {
-  return render(<MemoryRouter><WithClubConfiguration><AdminRetentionView /></WithClubConfiguration></MemoryRouter>, { wrapper });
+  return render(<MemoryRouter><WithClubConfiguration><UnsavedChangesProvider><UnsavedCount /><AdminRetentionView /></UnsavedChangesProvider></WithClubConfiguration></MemoryRouter>, { wrapper });
 }
 
 async function previewed(shown: RetentionPreview = preview) {
@@ -268,4 +270,23 @@ describe("AdminRetentionView", () => {
     expect(changing).toHaveBeenCalledOnce();
   });
 
+
+  it("given a period typed but not saved, when the board would leave, then the page holds unsaved work until it matches again", async () => {
+    // given
+    vi.spyOn(api, "retentionPolicies").mockResolvedValue(configured);
+    show();
+    const months = await screen.findByTestId("retention-months-BOOKINGS");
+
+    // when
+    await userEvent.type(months, "0");
+
+    // then
+    expect(screen.getByTestId("unsaved-count")).toHaveTextContent("1");
+
+    // when
+    await userEvent.type(months, "{Backspace}");
+
+    // then
+    expect(screen.getByTestId("unsaved-count")).toHaveTextContent("0");
+  });
 });

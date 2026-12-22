@@ -1120,7 +1120,6 @@ it("given a booking looking for a partner, when its holder offers the place, the
     .toHaveAccessibleName("Stop looking for a partner for Member booking on Aug 12, 2026, 6:00 PM – 7:00 PM at Centre Court");
   expect(within(screen.getByTestId(`booking-${single}`)).getByTestId("partner-search-published"))
     .toHaveTextContent("Other members can take the open place.");
-  expect(screen.getByTestId(`booking-${single}`), "a keyboard user stays at the booking").toContainElement(document.activeElement as HTMLElement);
 });
 
 it("given a cancellation, when the list reloads, then the other bookings stay shown until it answers", async () => {
@@ -1677,4 +1676,32 @@ it("given a participation whose door hold is refused, when the player holds its 
   // then
   const section = screen.getByTestId("participations-title").closest("section") as HTMLElement;
   expect(await within(section).findByRole("alert"), "the failure sits where the player clicked").toBeInTheDocument();
+});
+
+it.each([
+  ["publish-open-place", "publishOpenPlace", { partnerSearch: "AVAILABLE" as const }],
+  ["check-in", "checkIn", { checkIn: { opensAt: "2026-08-11T15:45:00Z", closesAt: "2026-08-11T17:00:00Z", checkedIn: false } }],
+  ["hold-doors-open", "holdDoorsOpen", { doorHold: { opensAt: "2026-08-11T15:45:00Z", closesAt: "2026-08-11T17:00:00Z", heldByMe: false } }],
+  ["extend-held-booking", "extendHeldBooking", { doorHold: { opensAt: "2026-08-11T15:45:00Z", closesAt: "2026-08-11T17:00:00Z",
+    heldSince: "2026-08-11T15:50:00Z", heldByMe: true, extensionEndsAt: "2026-08-11T17:30:00Z" } }]
+] as const)("given a keyboard user on %s, when the list is read again after the action, then the focus stays at the booking", async (button, action, state) => {
+  // given
+  vi.useFakeTimers({ now: Date.parse("2026-08-11T15:50:00Z"), toFake: ["Date"] });
+  onTestFinished(() => { vi.useRealTimers(); });
+  const page = { items: [{ id: upcomingId, courtIds: ["33333333-3333-3333-3333-333333333333"], startsAt: "2026-08-11T16:00:00Z",
+    endsAt: "2026-08-11T17:00:00Z", cardLabel: "Member booking", cardColor: "#176b55", status: "CONFIRMED" as const, ...state }] };
+  let answer: () => void = () => undefined;
+  let acted = false;
+  vi.mocked(api.personalBookings).mockImplementation((options) => options?.view ? Promise.resolve({ items: [] })
+    : acted ? new Promise((resolve) => { answer = () => resolve(page); }) : Promise.resolve(page));
+  vi.spyOn(api, action).mockImplementation((() => { acted = true; return Promise.resolve(undefined); }));
+  render(<MyBookingsView now={new Date("2026-08-11T15:50:00Z")} />);
+
+  // when
+  await userEvent.click(await screen.findByTestId(button));
+  await waitFor(() => expect(screen.queryByTestId(button), "the reload takes the pressed button away").not.toBeInTheDocument());
+  await act(async () => { answer(); await Promise.resolve(); });
+
+  // then
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId(`booking-${upcomingId}`)));
 });

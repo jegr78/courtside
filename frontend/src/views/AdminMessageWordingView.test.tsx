@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { ApiError, api, type MessageTemplate } from "../api/client";
 import i18n from "../i18n";
+import { UnsavedChangesProvider } from "../unsaved/UnsavedChangesProvider";
+import { UnsavedCount } from "../test/UnsavedCount";
 import { AdminMessageWordingView } from "./AdminMessageWordingView";
 
 const shippedDe = { subject: "{clubName}: dein Benutzername", body: "Hallo {firstName}, {username}." };
@@ -26,7 +28,7 @@ function reminder(englishOwn: typeof own | null = null): MessageTemplate {
 }
 
 function show(wrapper?: ComponentType<{ children: ReactNode }>) {
-  return render(<MemoryRouter><AdminMessageWordingView /></MemoryRouter>, { wrapper });
+  return render(<MemoryRouter><UnsavedChangesProvider><UnsavedCount /><AdminMessageWordingView /></UnsavedChangesProvider></MemoryRouter>, { wrapper });
 }
 
 async function chooseEnglish() {
@@ -189,4 +191,75 @@ describe("AdminMessageWordingView", () => {
     expect(changing).toHaveBeenCalledOnce();
   });
 
+
+  it("given an edited wording, when another language is chosen, then the page asks and keeps the text until it is discarded", async () => {
+    // given
+    show();
+    fireEvent.change(await screen.findByTestId("wording-body"), { target: { value: own.body } });
+    expect(screen.getByTestId("unsaved-count"), "leaving the page asks as well").toHaveTextContent("1");
+
+    // when
+    await userEvent.selectOptions(screen.getByTestId("wording-language"), "en");
+    await userEvent.click(await screen.findByTestId("unsaved-changes-stay"));
+
+    // then
+    expect(screen.getByTestId("wording-language")).toHaveValue("de");
+    expect(screen.getByTestId("wording-body")).toHaveValue(own.body);
+
+    // when
+    await userEvent.selectOptions(screen.getByTestId("wording-language"), "en");
+    await userEvent.click(await screen.findByTestId("unsaved-changes-discard"));
+
+    // then
+    expect(screen.getByTestId("wording-body")).toHaveValue(shippedEn.body);
+    expect(screen.getByTestId("unsaved-count")).toHaveTextContent("0");
+  });
+
+  it("given an edited wording, when the interface language changes, then the text stays", async () => {
+    // given
+    show();
+    fireEvent.change(await screen.findByTestId("wording-body"), { target: { value: own.body } });
+
+    // when
+    await act(async () => { await i18n.changeLanguage("de"); });
+
+    // then
+    expect(screen.getByTestId("wording-body")).toHaveValue(own.body);
+    expect(api.messageTemplates, "the wording does not depend on the reader's language").toHaveBeenCalledTimes(1);
+  });
+
+  it("given a save that is still running, when the text is edited further, then the answer keeps the later text unsaved", async () => {
+    // given
+    let answer: () => void = () => undefined;
+    vi.spyOn(api, "changeMessageTemplate").mockReturnValue(new Promise((resolve) => { answer = () => resolve(undefined); }));
+    show();
+    fireEvent.change(await screen.findByTestId("wording-body"), { target: { value: own.body } });
+    await userEvent.click(screen.getByTestId("wording-save"));
+
+    // when
+    fireEvent.change(screen.getByTestId("wording-body"), { target: { value: `${own.body} Bye.` } });
+    act(() => answer());
+
+    // then
+    expect(await screen.findByTestId("wording-success")).toBeInTheDocument();
+    expect(screen.getByTestId("wording-body")).toHaveValue(`${own.body} Bye.`);
+    expect(screen.getByTestId("unsaved-count")).toHaveTextContent("1");
+  });
+
+  it("given a question about unsaved wording, when the save that was running succeeds, then the question goes", async () => {
+    // given
+    let answer: () => void = () => undefined;
+    vi.spyOn(api, "changeMessageTemplate").mockReturnValue(new Promise((resolve) => { answer = () => resolve(undefined); }));
+    show();
+    fireEvent.change(await screen.findByTestId("wording-body"), { target: { value: own.body } });
+    await userEvent.click(screen.getByTestId("wording-save"));
+    fireEvent.change(screen.getByTestId("wording-kind"), { target: { value: "ACCOUNT_USERNAME_REMINDER" } });
+    expect(await screen.findByTestId("unsaved-changes-stay")).toBeInTheDocument();
+
+    // when
+    act(() => answer());
+
+    // then
+    await waitFor(() => expect(screen.queryByTestId("unsaved-changes-stay")).not.toBeInTheDocument());
+  });
 });

@@ -13,13 +13,22 @@ import { LoadFailure } from "../components/LoadFailure";
 import { Modal } from "../components/Modal";
 import { SuccessFeedback } from "../components/SuccessFeedback";
 import { TextField } from "../components/TextField";
+import { useReportedFailure } from "../failures/useReportedFailure";
 import { useRetry } from "../failures/useRetry";
+import { differs } from "../unsaved/differs";
+import { useUnsavedMark } from "../unsaved/registry";
+import { useUnsavedQuestion } from "../unsaved/useUnsavedQuestion";
 
 const RECENT_AUTH = "urn:courtside:error:recent-authentication-required";
 const REFUSED = "urn:courtside:error:message-template-refused";
+const MARK = "message-wording";
 const LANGUAGES: MessageTemplateLanguage[] = ["de", "en"];
 
 type Write = { action: "save" | "reset"; kind: MessageKind; language: MessageTemplateLanguage; text: MessageTemplateText };
+
+function wordingOf(templates: MessageTemplate[] | undefined, kind: MessageKind | undefined, language: MessageTemplateLanguage) {
+  return templates?.find((candidate) => candidate.kind === kind)?.languages.find((candidate) => candidate.language === language);
+}
 
 export function AdminMessageWordingView() {
   const { t } = useTranslation();
@@ -36,6 +45,8 @@ export function AdminMessageWordingView() {
   const [reauthenticationFailure, setReauthenticationFailure] = useState<string>();
   const [pending, setPending] = useState(false);
   const [loadAttempt, retryLoad] = useRetry();
+  const { message: loadFailure, report: reportLoad, clear: clearLoad } = useReportedFailure();
+  const { ask, question } = useUnsavedQuestion();
 
   useEffect(() => {
     let active = true;
@@ -46,23 +57,26 @@ export function AdminMessageWordingView() {
         setKind((current) => current ?? read[0]?.kind);
       })
       .catch((failure: unknown) => {
-        if (active) setError(problemMessage(failure, t));
+        if (active) reportLoad(failure);
       });
     return () => {
       active = false;
     };
-  }, [loadAttempt, t]);
+  }, [loadAttempt, reportLoad]);
 
   const template = templates?.find((candidate) => candidate.kind === kind);
-  const wording = template?.languages.find((candidate) => candidate.language === language);
+  const wording = wordingOf(templates, kind, language);
+  const stored = wording && (wording.own ?? wording.shipped);
 
-  const [editing, setEditing] = useState(wording);
-  if (editing !== wording) {
-    setEditing(wording);
-    if (wording) setDraft(wording.own ?? wording.shipped);
+  const shown = wording && `${kind}:${language}`;
+  const [editing, setEditing] = useState<string>();
+  if (editing !== shown) {
+    setEditing(shown);
+    if (stored) setDraft(stored);
     setPreview(undefined);
     setRefusals([]);
   }
+  useUnsavedMark(MARK, editing === shown && differs(draft, stored));
 
   function failed(failure: unknown, write?: Write) {
     if (failure instanceof ApiError && failure.problem?.type === RECENT_AUTH && write) {
@@ -80,7 +94,11 @@ export function AdminMessageWordingView() {
     } else {
       await api.resetMessageTemplate(write.kind, write.language);
     }
-    setTemplates(await api.messageTemplates());
+    const read = await api.messageTemplates();
+    const written = wordingOf(read, write.kind, write.language);
+    setTemplates(read);
+    setPreview(undefined);
+    if (written) setDraft((current) => differs(current, write.text) ? current : written.own ?? written.shipped);
     setSuccess(t(write.action === "save" ? "admin.messageWording.saved" : "admin.messageWording.resetDone"));
   }
 
@@ -136,8 +154,9 @@ export function AdminMessageWordingView() {
     <h1 className="text-3xl font-bold">{t("admin.messageWording.title")}</h1>
     <p className="text-muted">{t("admin.messageWording.explain")}</p>
     {!templates || !template || !wording
-      ? (error ? <LoadFailure message={error} retry={() => { setError(undefined); retryLoad(); }} /> : <LoadingStatus />)
+      ? (loadFailure ? <LoadFailure message={loadFailure} retry={() => { clearLoad(); retryLoad(); }} /> : <LoadingStatus />)
       : <>
+        {question}
         {error && <Alert testId="wording-error">{error}</Alert>}
         {refusals.length > 0 && <Alert testId="wording-refusals"><ul className="grid gap-1">
           {refusals.map((refusal) => <li key={refusal}>{refusal}</li>)}
@@ -145,12 +164,12 @@ export function AdminMessageWordingView() {
         {success && <SuccessFeedback testId="wording-success">{success}</SuccessFeedback>}
         <div className="grid gap-4 md:grid-cols-2">
           <label className="grid gap-2 font-medium">{t("admin.messageWording.kind")}
-            <select data-testid="wording-kind" className="form-control w-full min-w-0 rounded-lg border px-3 py-3" value={kind} onChange={(event) => setKind(event.target.value as MessageKind)}>
+            <select data-testid="wording-kind" className="form-control w-full min-w-0 rounded-lg border px-3 py-3" value={kind} onChange={(event) => { const next = event.target.value as MessageKind; ask([MARK], () => setKind(next)); }}>
               {templates.map((candidate) => <option key={candidate.kind} value={candidate.kind}>{t(`messages.kind.${candidate.kind}`)}</option>)}
             </select>
           </label>
           <label className="grid gap-2 font-medium">{t("admin.messageWording.language")}
-            <select data-testid="wording-language" className="form-control w-full min-w-0 rounded-lg border px-3 py-3" value={language} onChange={(event) => setLanguage(event.target.value as MessageTemplateLanguage)}>
+            <select data-testid="wording-language" className="form-control w-full min-w-0 rounded-lg border px-3 py-3" value={language} onChange={(event) => { const next = event.target.value as MessageTemplateLanguage; ask([MARK], () => setLanguage(next)); }}>
               {LANGUAGES.map((candidate) => <option key={candidate} value={candidate}>{new Intl.DisplayNames([candidate], { type: "language" }).of(candidate) ?? candidate}</option>)}
             </select>
           </label>

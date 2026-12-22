@@ -295,4 +295,27 @@ describe("AdminDeadlinesView waitlist offer window", () => {
     // then
     await waitFor(() => expect(changing).toHaveBeenCalledWith(expect.objectContaining({ readNotificationDays: 180 })));
   });
+
+  it("given a save that is still running, when another deadline is typed, then the answer keeps it and it stays unsaved", async () => {
+    // given
+    let answer: (written: AdminClubConfig) => void = () => undefined;
+    const changing = vi.spyOn(api, "changeAdminConfig").mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    show();
+    const reminder = await screen.findByTestId("booking-reminder-hours");
+    await userEvent.clear(screen.getByTestId("new-account-credential-hours"));
+    await userEvent.type(screen.getByTestId("new-account-credential-hours"), "72");
+    await userEvent.click(screen.getByTestId("save-deadlines"));
+    await waitFor(() => expect(changing).toHaveBeenCalled());
+
+    // when
+    await userEvent.clear(reminder);
+    await userEvent.type(reminder, "3");
+    answer({ ...stored, newAccountCredentialHours: 72 });
+
+    // then
+    await waitFor(() => expect(screen.getByTestId("save-deadlines")).toBeEnabled());
+    expect(reminder).toHaveValue(3);
+    expect(screen.getByTestId("new-account-credential-hours")).toHaveValue(72);
+    expect(screen.getByTestId("unsaved-count")).toHaveTextContent("1");
+  });
 });

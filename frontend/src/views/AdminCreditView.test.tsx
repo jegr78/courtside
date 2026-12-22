@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -456,4 +456,64 @@ it("given a refund PayPal refused, when the ledger shows the payment, then its r
   expect(within(account).queryByTestId("paypal-refund-blocked")).not.toBeInTheDocument();
   expect(within(account).getAllByTestId("paypal-refund-state").map((state) => state.getAttribute("data-status")))
     .toEqual(["FAILED", "FAILED"]);
+});
+
+it("given an entry whose answer never arrived, when another account is opened and the first one again, then the page asks and the repeated entry keeps its key", async () => {
+  // given
+  vi.spyOn(api, "creditHolders").mockResolvedValue([holder, found]);
+  vi.spyOn(api, "creditEntries").mockResolvedValue(ledger);
+  const record = vi.spyOn(api, "recordCreditEntry").mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    .mockResolvedValue(recorded);
+  show();
+  const [jane, john] = await screen.findAllByTestId("credit-holder-open");
+  await userEvent.click(jane);
+  await screen.findByTestId("credit-account");
+  await enter("CREDIT", "12,50", "Season refund");
+  await screen.findByTestId("credit-form-error");
+
+  // when
+  await userEvent.click(john);
+  await userEvent.click(await screen.findByTestId("unsaved-changes-stay"));
+
+  // then
+  expect(screen.getByTestId("credit-form-note"), "staying keeps the entry").toHaveValue("Season refund");
+
+  // when
+  await userEvent.click(john);
+  await userEvent.click(await screen.findByTestId("unsaved-changes-discard"));
+  await userEvent.click(jane);
+  await enter("CREDIT", "12,50", "Season refund");
+
+  // then
+  await waitFor(() => expect(record).toHaveBeenCalledTimes(2));
+  expect(record.mock.calls[1][2], "the first one may already be booked").toBe(record.mock.calls[0][2]);
+});
+
+it("given two entries for one account under way, when the first is answered, then the second keeps its key and its unsaved mark", async () => {
+  // given
+  const answers: { resolve: () => void; reject: () => void }[] = [];
+  vi.spyOn(api, "creditHolders").mockResolvedValue([holder, found]);
+  vi.spyOn(api, "creditEntries").mockResolvedValue(ledger);
+  const record = vi.spyOn(api, "recordCreditEntry").mockImplementation(() => new Promise((resolve, reject) => {
+    answers.push({ resolve: () => resolve(recorded), reject: () => reject(new TypeError("Failed to fetch")) });
+  }));
+  show();
+  const [jane, john] = await screen.findAllByTestId("credit-holder-open");
+  await userEvent.click(jane);
+  await screen.findByTestId("credit-account");
+  await enter("CREDIT", "12,50", "Season refund");
+  await userEvent.click(john);
+  await userEvent.click(await screen.findByTestId("unsaved-changes-discard"));
+  await userEvent.click(jane);
+  await enter("CREDIT", "5,00", "Ball fee");
+
+  // when
+  await act(async () => { answers[0].resolve(); await Promise.resolve(); });
+  await act(async () => { answers[1].reject(); await Promise.resolve(); });
+  await screen.findByTestId("credit-form-error");
+  await userEvent.click(screen.getByTestId("credit-form-submit"));
+
+  // then
+  await waitFor(() => expect(record).toHaveBeenCalledTimes(3));
+  expect(record.mock.calls[2][2], "the second one may already be booked").toBe(record.mock.calls[1][2]);
 });

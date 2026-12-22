@@ -38,6 +38,7 @@ export function AdminMessagesView() {
   useEffect(() => {
     const version = ++loadVersion.current;
     setEntries(undefined);
+    setError(undefined);
     void api.messages(undefined, 50, { unsettled })
       .then((page) => {
         if (version !== loadVersion.current) return;

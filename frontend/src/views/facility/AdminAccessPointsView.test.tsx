@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -523,5 +523,48 @@ describe("AdminAccessPointsView Loxone group", () => {
     expect(hint, "a system without groups needs no hint about them").toBeNull();
     await waitFor(() => expect(change).toHaveBeenCalledWith("gate-1",
       expect.objectContaining({ name: "Main gate", loxoneGroup: "9f8e7d6c-5b4a-3928-1706f5e4d3c2b1a0" })));
+  });
+
+  it("given an access point being edited, when another one is opened, then the page asks before the draft goes", async () => {
+    // given
+    vi.mocked(api.adminAccessPoints).mockResolvedValue([northGate, { ...northGate, id: "gate-2", name: "South gate" }]);
+    show();
+    await userEvent.click(await screen.findByTestId("edit-access-point-gate-1"));
+    await userEvent.type(screen.getByTestId("access-point-gate-1-name"), " A");
+
+    // when
+    await userEvent.click(screen.getByTestId("edit-access-point-gate-2"));
+    await userEvent.click(await screen.findByTestId("unsaved-changes-stay"));
+
+    // then
+    expect(screen.getByTestId("access-point-gate-1-name")).toHaveValue("North gate A");
+
+    // when
+    await userEvent.click(screen.getByTestId("edit-access-point-gate-2"));
+    await userEvent.click(await screen.findByTestId("unsaved-changes-discard"));
+
+    // then
+    expect(screen.getByTestId("access-point-gate-2-name")).toHaveValue("South gate");
+    expect(screen.getByTestId("unsaved-count")).toHaveTextContent("0");
+  });
+
+  it("given a save that is still running, when another access point is opened meanwhile, then the answer leaves its form open", async () => {
+    // given
+    let answer: () => void = () => undefined;
+    vi.mocked(api.adminAccessPoints).mockResolvedValue([northGate, { ...northGate, id: "gate-2", name: "South gate" }]);
+    vi.spyOn(api, "changeAdminAccessPoint").mockReturnValue(new Promise((resolve) => { answer = () => resolve({ ...northGate, name: "North gate A" }); }));
+    show();
+    await userEvent.click(await screen.findByTestId("edit-access-point-gate-1"));
+    await userEvent.type(screen.getByTestId("access-point-gate-1-name"), " A");
+    await userEvent.click(screen.getByTestId("save-access-point-gate-1"));
+    await userEvent.click(screen.getByTestId("edit-access-point-gate-2"));
+    await userEvent.click(await screen.findByTestId("unsaved-changes-discard"));
+    await userEvent.type(screen.getByTestId("access-point-gate-2-name"), " B");
+
+    // when
+    await act(async () => { answer(); await Promise.resolve(); });
+
+    // then
+    expect(screen.getByTestId("access-point-gate-2-name")).toHaveValue("South gate B");
   });
 });

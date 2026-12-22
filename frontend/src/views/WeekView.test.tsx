@@ -1176,6 +1176,27 @@ it("given a club that is a week ahead of the browser, when loading, then the gri
   expect(asked.to >= "2026-08-23", `to ${asked.to}`).toBe(true);
 });
 
+it("given a club that is still in the week before the browser's, when loading, then the grid is asked for every day the plan shows", async () => {
+  // given
+  vi.stubEnv("TZ", "Pacific/Auckland");
+  onTestFinished(() => { vi.unstubAllEnvs(); });
+  vi.mocked(api.bookingGrid).mockResolvedValue({
+    timeZone: "America/Los_Angeles",
+    slotMinutes: 30,
+    openingWeeks: [], openingPeriods: [], courtClosures: [],
+    openingHours: [{ dayOfWeek: "SUNDAY", opensAt: "08:00:00", closesAt: "22:00:00" }]
+  });
+
+  // when
+  render(<WeekView today={new Date("2026-08-16T18:30:00Z")} />);
+
+  // then
+  expect(await screen.findByTestId("day-selector-2026-08-16")).toHaveAttribute("aria-pressed", "true");
+  const asked = vi.mocked(api.bookingGrid).mock.calls[0][0]!;
+  expect(asked.from <= "2026-08-10", `from ${asked.from}`).toBe(true);
+  expect(asked.to >= "2026-08-16", `to ${asked.to}`).toBe(true);
+});
+
 it("given a red booking card, when it is shown, then its label uses the higher-contrast text color", async () => {
   // given
   vi.mocked(api.allocations).mockImplementation((date) => Promise.resolve(date === "2026-08-10" ? [{

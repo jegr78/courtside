@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { api, type ManagedAppointment, type ManagedAppointmentPage, type ManagedSeriesFacts } from "../api/client";
 import i18n from "../i18n";
+import { UnsavedChangesProvider } from "../unsaved/UnsavedChangesProvider";
 import { AdminManagedAppointmentsView } from "./AdminManagedAppointmentsView";
 
 const first: ManagedAppointment = {
@@ -34,7 +35,7 @@ describe("AdminManagedAppointmentsView", () => {
   });
 
   function show(access = { managesAppointments: true, createsSeries: true }) {
-    render(<MemoryRouter><AdminManagedAppointmentsView {...access} /></MemoryRouter>);
+    render(<MemoryRouter><UnsavedChangesProvider><AdminManagedAppointmentsView {...access} /></UnsavedChangesProvider></MemoryRouter>);
   }
 
   it("given an account that manages appointments but may create no series, when the page loads, then the list is offered without the series form", async () => {

@@ -6,6 +6,7 @@ import { TextField } from "../../components/TextField";
 import { formString } from "../../forms/formString";
 import { SaveBar } from "../../unsaved/SaveBar";
 import { useUnsavedForm } from "../../unsaved/useUnsavedForm";
+import { useUnsavedQuestion } from "../../unsaved/useUnsavedQuestion";
 import { ownedFields, useClubConfigForm } from "../configuration/clubConfigForm";
 import { useRetry } from "../../failures/useRetry";
 import { FacilityPage } from "./FacilityPage";
@@ -55,6 +56,7 @@ export function AdminAccessPointsView({ configurationChanged }: { configurationC
   const [editing, setEditing] = useState<string>();
   const { error, success, pending, reportError, refuse, save, clear } = useSaving();
   const [loadAttempt, retryLoad] = useRetry();
+  const { ask, question } = useUnsavedQuestion();
   const settings = useClubConfigForm(configurationChanged, ownedFields.accessSettings);
   const { config: settingsConfig, loaded: settingsLoaded } = settings;
   const digits = settings.saved?.accessCodeLength;
@@ -110,6 +112,7 @@ export function AdminAccessPointsView({ configurationChanged }: { configurationC
   return <FacilityPage testId="admin-access-points-view" title={t("admin.facility.accessPoints")} error={error} success={success}
                        retry={() => { clear(); retryLoad(); }}>
     {loaded && <>
+      {question}
       <p className="text-muted">{t("admin.facility.accessPointsHint")}</p>
       <AccessSettingsForm config={settingsConfig} change={settings.change} unsaved={settings.unsaved}
                           pending={pending.has(SETTINGS)} discard={settings.discard} onSubmit={saveSettings} />
@@ -129,9 +132,9 @@ export function AdminAccessPointsView({ configurationChanged }: { configurationC
                                  onSubmit={(_, saved) => submit(`access-point:${accessPoint.id}`, accessPoint, async (request) => {
                                    replace(await api.changeAdminAccessPoint(accessPoint.id, request));
                                    saved();
-                                   setEditing(undefined);
+                                   setEditing((current) => current === accessPoint.id ? undefined : current);
                                  })} />
-              : <AccessPointSummary accessPoint={accessPoint} courts={courts} edit={() => setEditing(accessPoint.id)} />}
+              : <AccessPointSummary accessPoint={accessPoint} courts={courts} edit={() => ask(editing ? [`access-point:${editing}`] : [], () => setEditing(accessPoint.id))} />}
             <span className="flex flex-wrap items-center gap-3">
               <span data-testid={`access-point-status-${accessPoint.id}`}>{t(accessPoint.active ? "admin.facility.statusActive" : "admin.facility.statusInactive")}</span>
               <Button variant={accessPoint.active ? "destructive" : "primary"} type="button" data-testid={`toggle-access-point-${accessPoint.id}`}
