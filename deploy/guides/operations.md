@@ -131,7 +131,8 @@ no longer needed. It keeps the newest `--retain` recovery units, seven by defaul
 removes the older ones it wrote itself; a unit you copied or renamed is yours and stays. It keeps the
 current release, the release the last update replaced, and every release a remaining unit names,
 because `restore-check` trusts only the installed release a unit names. Every other installed release
-goes. On `full-self-hosted` it also lists each retained mail transition history with its stores
+goes, and so does every archive `update --release` downloaded under `candidate/`
+more than an hour ago. On `full-self-hosted` it also lists each retained mail transition history with its stores
 and recovery unit; it never removes one, and the [Stalwart guide](stalwart.md#interrupted-transitions)
 says how to. `--dry-run` lists what prune would remove and removes none of it:
 
@@ -142,7 +143,7 @@ says how to. `--dry-run` lists what prune would remove and removes none of it:
 
 `uninstall --keep-data --yes` removes containers without requesting Compose volume deletion and
 leaves the installation files in place. Destructive removal first prints the exact project, path
-and project-labelled volumes. It accepts only `uninstall --destroy --confirm 'delete <project> at
+and its volumes, the databases earlier major updates left included. It accepts only `uninstall --destroy --confirm 'delete <project> at
 <absolute-path>'`; it never invokes a global Docker prune. When the operator cannot remove the
 installation entry from a root-owned parent such as `/srv`, the command removes the verified
 contents, succeeds and prints the exact `sudo rmdir -- ...` command that removes the empty root.
@@ -203,7 +204,8 @@ install -m 0600 cert.pem key.pem /srv/courtside-acceptance-mail/
 The directory is mode 0700 and both certificate files are mode 0600. Set
 `COURTSIDE_ACCEPTANCE_MAIL_CERTIFICATES="/srv/courtside-acceptance-mail"` and set
 `COURTSIDE_ACCEPTANCE_MAIL_USER` to the `uid:gid` that owns and can read those files. Do not put the
-directory below `secrets/`, where `doctor` permits only regular mode-0600 files, or elsewhere below
+directory below `secrets/`, where `doctor` permits only regular mode-0600 files and the three
+database identity files, or elsewhere below
 the installation root, where it would be an unowned entry that blocks destructive uninstall. The
 launcher neither backs up nor removes this external directory; remove it explicitly after the
 synthetic acceptance deployment has been retired. The messages are readable at

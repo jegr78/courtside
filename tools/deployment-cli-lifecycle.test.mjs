@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, readdirSync, rmSync, statSync, writeFileSync }
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, readdirSync, rmSync, statSync, utimesSync,
+  writeFileSync }
   from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
@@ -322,12 +323,16 @@ test("given separate database identities, when a backup runs, then the owner tha
     // given
     assert.equal(initialize(context, { overlays: "database-identities" }).status, 0);
 
+    const runtime = join(context.target, "secrets", "database-runtime-password");
+    chmodSync(runtime, 0o600);
+
     // when
     const result = run(context.archive, context.target, ["backup"], context.environment);
 
     // then
     assert.equal(result.status, 0, result.stderr);
     assert.match(readFileSync(context.dockerLog, "utf8"), / pg_dump --format=custom --no-owner -U courtside_owner courtside/);
+    assert.equal(statSync(runtime).mode & 0o777, 0o644, "a file an older launcher left private becomes readable");
   });
 });
 
@@ -336,6 +341,7 @@ test("given a standard installation, when reconfiguration separates its identiti
     // given
     assert.equal(initialize(context).status, 0);
     const environment = join(context.target, "config", ".env");
+    writeFileSync(environment, readFileSync(environment, "utf8") + 'COURTSIDE_DB_OWNER_USERNAME="courtside_owner"\n');
     const shared = readFileSync(environment, "utf8").match(/^POSTGRES_PASSWORD="?([0-9a-f]{48})"?$/m)[1];
 
     // when
@@ -348,7 +354,8 @@ test("given a standard installation, when reconfiguration separates its identiti
     // then
     assert.equal(result.status, 0, result.stderr);
     assert.equal(readFileSync(join(context.target, "secrets", "database-owner-password"), "utf8").trim(), shared);
-    assert.match(readFileSync(environment, "utf8"), /^COURTSIDE_DB_OWNER_USERNAME="?courtside"?$/m);
+    assert.deepEqual(readFileSync(environment, "utf8").match(/^COURTSIDE_DB_OWNER_USERNAME=.*$/gm)
+      .map((line) => line.replaceAll('"', "")), ["COURTSIDE_DB_OWNER_USERNAME=courtside"]);
     assert.equal(back.status, 2);
     assert.match(back.stderr, /cannot return to the shared credential/);
   });
@@ -473,6 +480,106 @@ test("given destructive removal, when the exact installation phrase is confirmed
     assert.match(readFileSync(context.dockerLog, "utf8"), / down --volumes --remove-orphans/);
     assert.match(readFileSync(context.dockerLog, "utf8"), /volume rm example-club_db-pg19-0\.1\.1/);
     assert.doesNotMatch(readFileSync(context.dockerLog, "utf8"), /system prune|volume prune/);
+  });
+});
+
+test("given a volume a database major update created, when the installation is destroyed, then it goes and a neighbour's stays", () => {
+  fixture((context) => {
+    // given
+    assert.equal(initialize(context).status, 0);
+    const phrase = `delete example-club at ${realpathSync(context.target)}`;
+    writeFileSync(join(context.root, "docker-database-volumes"), [
+      "example-club_db-pg19-0.6.0 example-club-database-upgrade-4711",
+      "example-club_db-pg19 example-club",
+      "example-club_db-pg18-copy another-project", "another_example-club_db-pg19-0.6.0 example-club-database-upgrade-12",
+      "example-club-restore-check-99_db example-club-restore-check-99",
+      "example-club_db-pg18-manual ", ""].join("\n"));
+    writeFileSync(join(context.root, "docker-containers"),
+      "c0ffee example-club-database-upgrade-4711\nbeef00 example-club-shop\nfacade example-club\n");
+    writeFileSync(join(context.root, "docker-volumes"), "example-club_db-pg19\n");
+
+    // when
+    const removed = run(context.archive, context.target,
+      ["uninstall", "--destroy", "--confirm", phrase], context.environment);
+
+    // then
+    assert.equal(removed.status, 0, removed.stderr);
+    assert.match(removed.stdout, /^example-club_db-pg19-0\.6\.0$/m, "the plan names every database it deletes");
+    const rm = readFileSync(context.dockerLog, "utf8").split("\n").filter((line) => line.includes("volume rm "));
+    assert.deepEqual(rm.map((line) => line.split(" ").at(-1)).sort(), ["example-club-restore-check-99_db", "example-club_db-pg19", "example-club_db-pg19-0.6.0"]);
+    const calls = readFileSync(context.dockerLog, "utf8");
+    assert.deepEqual(calls.match(/rm --force \w+/g), ["rm --force c0ffee"], "only a temporary project loses containers");
+    assert.ok(calls.indexOf("rm --force") < calls.indexOf("down --volumes"), "a volume in use cannot be removed");
+  });
+});
+
+test("given a downloaded release, when prune or a destructive removal runs, then the download goes and an operator's copy stays with prune", () => {
+  fixture((context) => {
+    // given
+    assert.equal(initialize(context).status, 0);
+    const downloads = join(context.target, "candidate");
+    const download = join(downloads, "release-0.1.1.abc123");
+    mkdirSync(join(download, "courtside-deployment-0.1.1"), { recursive: true });
+    mkdirSync(join(downloads, "courtside-deployment-0.1.1"));
+    chmodSync(join(download, "courtside-deployment-0.1.1"), 0o555);
+    const twoHoursEarlier = new Date(statSync(download).mtimeMs - 7_200_000);
+    utimesSync(download, twoHoursEarlier, twoHoursEarlier);
+    mkdirSync(join(downloads, "release-0.1.2.running"));
+
+    // when
+    const planned = run(context.archive, context.target, ["prune", "--dry-run"], context.environment);
+    assert.ok(existsSync(download));
+    const pruned = run(context.archive, context.target, ["prune"], context.environment);
+
+    // then
+    assert.match(planned.stdout, /^Would remove download .*release-0\.1\.1\.abc123$/m);
+    assert.equal(pruned.status, 0, pruned.stderr);
+    assert.deepEqual(readdirSync(downloads).sort(), ["courtside-deployment-0.1.1", "release-0.1.2.running"],
+      "a fresh download may belong to an update under way");
+
+    // when
+    const removed = run(context.archive, context.target, ["uninstall", "--destroy", "--confirm",
+      `delete example-club at ${realpathSync(context.target)}`], context.environment);
+
+    // then
+    assert.equal(removed.status, 0, removed.stderr);
+    assert.ok(!existsSync(context.target));
+  });
+});
+
+test("given a killed backup, when the next command runs, then its partial recovery unit is gone", () => {
+  fixture((context) => {
+    // given
+    assert.equal(initialize(context).status, 0);
+    const partial = join(context.target, "backups", ".recovery.partial.killed");
+    mkdirSync(partial, { mode: 0o700 });
+    writeFileSync(join(partial, "database.dump"), "PGDMP\n", { mode: 0o600 });
+
+    // when
+    const result = run(context.archive, context.target, ["status"], context.environment);
+
+    // then
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(!existsSync(partial), "a dump of the member database must not stay behind");
+  });
+});
+
+test("given an external database, when reconfiguration selects the bundled one, then its volume is named", () => {
+  fixture((context) => {
+    // given
+    const external = { ...context.environment, COURTSIDE_DATABASE_PASSWORD: "external-placeholder" };
+    assert.equal(run(context.archive, context.target, ["init", "--answers", answers(context.root, {
+      recipe: "existing-infrastructure", database_url: "jdbc:postgresql://database.example.org:5432/courtside",
+      database_username: "courtside" }), "--yes"], external).status, 0);
+
+    // when
+    const result = run(context.archive, context.target,
+      ["reconfigure", "--answers", answers(context.root), "--yes"], context.environment);
+
+    // then
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(readFileSync(join(context.target, "config", ".env"), "utf8"),
+      /^COURTSIDE_DATABASE_VOLUME="?example-club_db-pg19"?$/m, "Compose refuses every command without it");
   });
 });
 

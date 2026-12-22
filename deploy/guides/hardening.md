@@ -6,8 +6,10 @@ The four recipes work without these overlays. Add an overlay only after the base
 ## Separate database identities
 
 `database-identities` separates ownership, migration and runtime privileges. The application keeps
-only the runtime password; a short-lived migration service applies Flyway changes. Store each
-password in its own mode-0600 file and select the overlay through the answer file.
+only the runtime password; a short-lived migration service applies Flyway changes. Select
+the overlay through the answer file: the launcher creates one password file per identity under
+`secrets/`, with mode `0644` inside the private directory, because each service reads its file under
+its own user id.
 
 For an external database, create the owner role and database outside Courtside, then give the setup
 service the owner credential for the bounded transition. The launcher refuses adoption when an

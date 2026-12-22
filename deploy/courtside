@@ -270,6 +270,9 @@ cleanup_abandoned_staging() {
     "$installation_directory"/.rotation.complete.* \
     "$installation_directory"/.mail-marker.partial.* \
     "$installation_directory"/.mail-transition.partial.* \
+    "$installation_directory"/.database-upgrade.partial.* \
+    "$installation_directory"/.restore.partial.* \
+    "$installation_directory"/backups/.recovery.partial.* \
     "$installation_directory"/releases/.*.partial.* \
     "$installation_directory"/config/.*.transaction.* \
     "$installation_directory"/config/.env.partial.* \
@@ -711,7 +714,10 @@ write_identity_secrets() {
   local name path key
   if [ -n "$shared_owner_password" ]; then
     ensure_secret_file "$installation_directory/secrets/database-owner-password" "$shared_owner_password"
-    environment_line COURTSIDE_DB_OWNER_USERNAME courtside >> "$environment_file"
+    sed '/^COURTSIDE_DB_OWNER_USERNAME=/d' "$environment_file" > "$environment_file.owner"
+    environment_line COURTSIDE_DB_OWNER_USERNAME courtside >> "$environment_file.owner"
+    chmod 600 "$environment_file.owner"
+    mv "$environment_file.owner" "$environment_file"
   fi
   for name in owner migration runtime; do
     path="$installation_directory/secrets/database-$name-password"
@@ -971,6 +977,15 @@ loxone_simulator_environment() {
     "$docker_path")
 }
 
+# An older launcher and a restored recovery unit leave these files unreadable for the processes that need them.
+readable_identity_files() {
+  local path
+  contains_word "${config_overlays//,/ }" database-identities || return 0
+  for path in "$installation_directory"/secrets/database-{owner,migration,runtime}-password; do
+    [ ! -f "$path" ] || [ -L "$path" ] || chmod "$(secret_file_mode "$path")" "$path"
+  done
+}
+
 compose_command() {
   load_configuration
   local release_root="$installation_directory/current" file
@@ -979,6 +994,7 @@ compose_command() {
     || refuse "config/local.override.yaml must not be a symbolic link"
   validate_environment_images
   validate_selection "$release_root"
+  readable_identity_files
   prepare_docker_command
   loxone_simulator_environment "$installation_directory/config/.env"
   compose=("${docker_command[@]}" compose --project-name "$config_project" --project-directory "$release_root"
@@ -1281,6 +1297,25 @@ prune_releases() {
   done
 }
 
+prune_downloads() {
+  local dry_run=$1 path downloads="$installation_directory/candidate"
+  [ -d "$downloads" ] && [ ! -L "$downloads" ] || return 0
+  for path in "$downloads"/release-*; do
+    [ -d "$path" ] && [ ! -L "$path" ] && [[ "$script_directory/" != "$path/"* ]] || continue
+    # An update downloads before it takes the lock.
+    [ -n "$(find "$path" -maxdepth 0 -mmin +60)" ] || continue
+    if [ "$dry_run" = true ]; then
+      printf 'Would remove download %s\n' "$path"
+    else
+      chmod -R u+w "$path"
+      rm -rf -- "$path"
+      printf 'Removed download %s\n' "$path"
+    fi
+    pruned=$((pruned + 1))
+  done
+  [ "$dry_run" = true ] || rmdir -- "$downloads" 2>/dev/null || true
+}
+
 is_installed_release() {
   [[ "${1##*/}" =~ ^[0-9A-Za-z.+-]+$ ]] && [ -d "$1" ] && [ ! -L "$1" ] && [ -f "$1/manifest.json" ]
 }
@@ -1303,6 +1338,7 @@ command_prune() {
   dropped_recovery_units=""
   prune_recovery_units "$retain" "$dry_run"
   prune_releases "$dry_run"
+  prune_downloads "$dry_run"
   [ "$config_recipe" != full-self-hosted ] || report_mail_transition_histories
   [ "$pruned" -gt 0 ] || printf 'Nothing to remove\n'
 }
@@ -1844,7 +1880,7 @@ validate_reconfigure_secrets() {
 
 write_reconfigured_environment() {
   local destination=$1 file="$installation_directory/config/.env" key line
-  local postgres_password database_password mail_password mail_admin mail_setup mail_reload
+  local postgres_password database_password mail_password mail_admin mail_setup mail_reload database_major=""
   postgres_password=$(environment_value "$file" POSTGRES_PASSWORD)
   database_password=${COURTSIDE_DATABASE_PASSWORD:-}
   [ -n "$database_password" ] \
@@ -1862,6 +1898,10 @@ write_reconfigured_environment() {
     [ -n "$mail_admin" ] || mail_admin=$(random_secret)
     [ -n "$mail_setup" ] || mail_setup=$(random_secret)
     [ -n "$mail_reload" ] || mail_reload=$(random_secret)
+  fi
+  if [ "$answer_recipe" != existing-infrastructure ] \
+    && [ -z "$(environment_value "$file" COURTSIDE_DATABASE_VOLUME)" ]; then
+    database_major=$(release_postgres_major "$installation_directory/current") || exit 2
   fi
   umask 077
   while IFS= read -r line || [ -n "$line" ]; do
@@ -1889,6 +1929,9 @@ write_reconfigured_environment() {
     environment_line COURTSIDE_DATABASE_URL "$answer_database_url"
     environment_line COURTSIDE_DATABASE_USERNAME "$answer_database_username"
     environment_line COURTSIDE_DATABASE_PASSWORD "$database_password"
+    if [ -n "$database_major" ] && [ "$database_major" != 17 ]; then
+      environment_line COURTSIDE_DATABASE_VOLUME "${answer_project}_db-pg$database_major"
+    fi
     if [ "$answer_recipe" = full-self-hosted ]; then
       environment_line COURTSIDE_MAIL_HOSTNAME "mail.$answer_domain"
       environment_line COURTSIDE_MAIL_ADMIN_PASSWORD "$mail_admin"
@@ -3438,6 +3481,39 @@ command_diagnose() {
   printf 'backup_age_seconds=%s\n' "$(latest_backup_age)"
 }
 
+# A major update and a restore check run under temporary projects, whose label their volumes keep.
+belongs_to_temporary_project() {
+  [[ "$1" =~ ^${config_project}-(database-upgrade|restore-check)-[0-9]+$ ]]
+}
+
+remove_temporary_containers() {
+  local listed container owner
+  listed=$("${docker_command[@]}" ps --all --filter "name=$config_project-" \
+    --format '{{.ID}} {{.Label "com.docker.compose.project"}}') || return 1
+  while read -r container owner; do
+    if belongs_to_temporary_project "$owner"; then
+      "${docker_command[@]}" rm --force "$container" >/dev/null || return 1
+    fi
+  done <<< "$listed"
+}
+
+installation_volumes() {
+  local labelled databases volume owner
+  labelled=$("${docker_command[@]}" volume ls \
+    --filter "label=com.docker.compose.project=$config_project" --format '{{.Name}}') || return 1
+  databases=$("${docker_command[@]}" volume ls --filter "name=$config_project" \
+    --format '{{.Name}} {{.Label "com.docker.compose.project"}}') || return 1
+  {
+    printf '%s\n' "$labelled"
+    while read -r volume owner; do
+      if belongs_to_temporary_project "$owner" \
+        && [[ "$volume" == "${config_project}_db-pg"* || "$volume" == "${owner}_"* ]]; then
+        printf '%s\n' "$volume"
+      fi
+    done <<< "$databases"
+  } | sed '/^$/d' | sort -u
+}
+
 command_uninstall() {
   local keep_data=false destroy=false confirmed=false confirmation="" expected volumes remaining volume entry parent
   while [ $# -gt 0 ]; do
@@ -3464,21 +3540,20 @@ command_uninstall() {
     return 0
   fi
   expected="delete $config_project at $installation_directory"
-  volumes=$("${docker_command[@]}" volume ls \
-    --filter "label=com.docker.compose.project=$config_project" --format '{{.Name}}')
+  volumes=$(installation_volumes) || refuse "the project volumes could not be listed"
   printf 'Plan: remove project %s, installation path %s and these project volumes:\n' \
     "$config_project" "$installation_directory"
   printf '%s\n' "$volumes"
   [ "$confirmation" = "$expected" ] || refuse "destructive removal requires --confirm '$expected'"
   while IFS= read -r -d '' entry; do
     case "${entry##*/}" in
-      .courtside-installation | .courtside.lock | releases | config | secrets | backups | current) ;;
+      .courtside-installation | .courtside.lock | releases | config | secrets | backups | candidate | current) ;;
       *) refuse "destructive removal found an unowned installation entry: ${entry##*/}" ;;
     esac
   done < <(find "$installation_directory" -mindepth 1 -maxdepth 1 -print0)
+  remove_temporary_containers || refuse "a container of an interrupted update or restore check could not be removed"
   "${compose[@]}" down --volumes --remove-orphans
-  remaining=$("${docker_command[@]}" volume ls \
-    --filter "label=com.docker.compose.project=$config_project" --format '{{.Name}}')
+  remaining=$(installation_volumes) || refuse "the remaining project volumes could not be listed"
   while IFS= read -r volume; do
     [ -n "$volume" ] || continue
     [[ "$volume" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] \
@@ -3487,7 +3562,7 @@ command_uninstall() {
       || refuse "destructive removal could not remove project volume $volume"
   done <<< "$remaining"
   owns_lock=false
-  for entry in .courtside-installation .courtside.lock releases config secrets backups current; do
+  for entry in .courtside-installation .courtside.lock releases config secrets backups candidate current; do
     if [ -e "$installation_directory/$entry" ] || [ -L "$installation_directory/$entry" ]; then
       if [ ! -L "$installation_directory/$entry" ]; then
         chmod -R u+w "$installation_directory/$entry"
