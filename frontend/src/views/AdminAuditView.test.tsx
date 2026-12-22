@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter } from "react-router-dom";
 import { api, ApiError, type AuditEntry, type ClubConfig } from "../api/client";
 import i18n from "../i18n";
 import de from "../locales/de";
@@ -654,5 +654,25 @@ describe("AdminAuditView", () => {
 
     // then
     await waitFor(() => expect(audit).toHaveBeenLastCalledWith("cursor-1", 50, "subject-1"));
+  });
+
+  it("given a filtered log of one person, when the whole log is opened, then the filter is gone and further entries come from the whole log", async () => {
+    // given
+    const audit = vi.spyOn(api, "audit").mockResolvedValue({ entries: [courtAdded], nextCursor: "next" });
+    const searchAudit = vi.spyOn(api, "searchAudit").mockResolvedValue({ entries: [courtAdded], nextCursor: "next" });
+    render(<MemoryRouter initialEntries={["/admin/audit?subjectId=person-1"]}><Link data-testid="whole-log" to="/admin/audit" />
+      <WithClubConfiguration club={clubConfig}><AdminAuditView /></WithClubConfiguration></MemoryRouter>);
+    await userEvent.type(await screen.findByTestId("audit-filter-query"), "court");
+    await userEvent.click(screen.getByTestId("audit-filter-apply"));
+    await waitFor(() => expect(searchAudit).toHaveBeenCalledTimes(1));
+
+    // when
+    await userEvent.click(screen.getByTestId("whole-log"));
+    await userEvent.click(await screen.findByTestId("audit-load-more"));
+
+    // then
+    expect(screen.getByTestId("audit-filter-query")).toHaveValue("");
+    await waitFor(() => expect(audit).toHaveBeenLastCalledWith("next", 50, undefined));
+    expect(searchAudit, "the old filter is not asked again").toHaveBeenCalledTimes(1);
   });
 });

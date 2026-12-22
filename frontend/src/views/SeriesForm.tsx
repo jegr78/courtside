@@ -4,11 +4,13 @@ import {
   api, type CreateSeriesRequest, type DayOfWeek, type Occurrence, type PublicBookingCard,
   type PublicCourt, type SeriesCreated, type SeriesPreview, type SeriesRuleRequest
 } from "../api/client";
+import { Alert } from "../components/Alert";
 import { Button } from "../components/Button";
 import { TextField } from "../components/TextField";
 import { refuseUnparsedDrafts } from "../components/unparsedDrafts";
 import { formatBookingPeriod } from "../time/clubZone";
 import { violationMessage } from "../api/problem-message";
+import { useReportedFailure } from "../failures/useReportedFailure";
 import type { Translate } from "../i18n";
 
 const WEEKDAYS: DayOfWeek[] = [
@@ -62,11 +64,11 @@ function chosenOf(preview: SeriesPreview): string[] {
     .map((occurrence) => occurrence.startsAt);
 }
 
-export function SeriesForm({ timeZone, courts, created, reportError }: {
+export function SeriesForm({ timeZone, courts, opened, created }: {
   timeZone: string;
   courts: PublicCourt[];
+  opened: () => void;
   created: (result: SeriesCreated, durationMinutes: number) => Promise<void>;
-  reportError: (failure: unknown) => void;
 }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -78,6 +80,7 @@ export function SeriesForm({ timeZone, courts, created, reportError }: {
   const [pending, setPending] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const restoresFocus = useRef(false);
+  const { message: error, report: reportError, clear } = useReportedFailure();
 
   useEffect(() => {
     if (!open && restoresFocus.current) {
@@ -105,6 +108,7 @@ export function SeriesForm({ timeZone, courts, created, reportError }: {
 
   async function readPreview() {
     setPending(true);
+    clear();
     try {
       const answer = await api.previewSeries(ruleOf(draft));
       setPreview(answer);
@@ -118,6 +122,7 @@ export function SeriesForm({ timeZone, courts, created, reportError }: {
 
   async function create() {
     setPending(true);
+    clear();
     try {
       const body: CreateSeriesRequest = { ...ruleOf(draft), confirmedStarts: chosen };
       const answer = await api.createSeries(body);
@@ -142,13 +147,14 @@ export function SeriesForm({ timeZone, courts, created, reportError }: {
   }
 
   if (!open) {
-    return <Button ref={opener} variant="primary" data-testid="new-series" className="mt-6 justify-self-start" type="button" onClick={() => setOpen(true)}>
+    return <Button ref={opener} variant="primary" data-testid="new-series" className="mt-6 justify-self-start" type="button" onClick={() => { opened(); clear(); setOpen(true); }}>
       {t("series.new")}
     </Button>;
   }
 
   return <section data-testid="series-form" className="mt-6 grid gap-4 rounded-xl border p-4" aria-labelledby="series-title">
     <h2 id="series-title" className="text-xl font-bold">{t("series.new")}</h2>
+    {error && <Alert testId="series-error">{error}</Alert>}
 
     <div className="grid gap-2">
       <label className="font-semibold" htmlFor="series-courts">{t("series.courts")}</label>

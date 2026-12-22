@@ -249,6 +249,23 @@ describe("DependantsView", () => {
     expect(await screen.findByTestId("dependants-none")).toBeInTheDocument();
   });
 
+  it("given a further page still being read, when more is asked for again, then the page is read once", async () => {
+    // given
+    vi.spyOn(api, "dependants").mockResolvedValue([john(["VIEW_BOOKINGS"])]);
+    vi.mocked(api.dependantBookings).mockResolvedValueOnce({ items: [lesson], nextCursor: lesson.id })
+      .mockReturnValue(new Promise(() => undefined));
+    show();
+    const more = await screen.findByTestId("dependant-load-more-bookings");
+
+    // when
+    await userEvent.click(more);
+    await userEvent.click(more);
+
+    // then
+    expect(api.dependantBookings).toHaveBeenCalledTimes(2);
+    expect(more).toBeDisabled();
+  });
+
   it("given two dependants, when the other one is chosen, then the page shows that one's bookings", async () => {
     // given
     vi.spyOn(api, "dependants").mockResolvedValue([john(["VIEW_BOOKINGS"]), mary]);

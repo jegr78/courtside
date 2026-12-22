@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type DoorCode } from "../api/client";
-import { Alert } from "../components/Alert";
+import { LoadFailure } from "../components/LoadFailure";
+import { LoadingStatus } from "../components/LoadingGroup";
 import { useReportedFailure } from "../failures/useReportedFailure";
+import { useRetry } from "../failures/useRetry";
 
 export function AdminDoorCodesView() {
   const { t } = useTranslation();
-  const { message: error, report: reportFailure } = useReportedFailure();
+  const { message: error, report: reportFailure, clear } = useReportedFailure();
   const [doors, setDoors] = useState<DoorCode[]>();
+  const [loadAttempt, retryLoad] = useRetry();
 
   useEffect(() => {
     let active = true;
@@ -17,14 +20,14 @@ export function AdminDoorCodesView() {
     return () => {
       active = false;
     };
-  }, [reportFailure]);
+  }, [loadAttempt, reportFailure]);
 
   return <section data-testid="admin-door-codes-view" className="surface-panel grid min-w-0 gap-8 rounded-2xl border p-4 shadow-[0_20px_50px_var(--cs-shadow)] [&>*]:max-w-5xl sm:p-8">
     <div className="grid gap-3">
       <h1 className="text-3xl font-bold">{t("admin.doorCodes.title")}</h1>
       <p className="text-muted">{t("admin.doorCodes.explain")}</p>
     </div>
-    {error && <Alert testId="door-codes-error">{error}</Alert>}
+    {!doors && (error ? <LoadFailure message={error} retry={() => { clear(); retryLoad(); }} /> : <LoadingStatus />)}
     {doors && (doors.length === 0
       ? <p data-testid="door-codes-empty">{t("admin.doorCodes.empty")}</p>
       : <div className="min-w-0 overflow-x-auto">

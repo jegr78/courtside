@@ -19,7 +19,7 @@ const preview: SeriesPreview = {
 };
 
 function show(created = vi.fn().mockResolvedValue(undefined)) {
-  render(<SeriesForm timeZone="Europe/Berlin" courts={courts} created={created} reportError={vi.fn()} />);
+  render(<SeriesForm timeZone="Europe/Berlin" courts={courts} opened={vi.fn()} created={created} />);
   return created;
 }
 
@@ -314,5 +314,22 @@ describe("SeriesForm", () => {
 
     // then
     expect(await screen.findByTestId("confirm-series")).toHaveTextContent(/^Create 2 appointments$/);
+  });
+
+  it("given a refused preview, when the corrected rule is previewed, then the refusal leaves the form", async () => {
+    // given
+    vi.spyOn(api, "previewSeries").mockRejectedValueOnce(new Error("unavailable")).mockResolvedValue(preview);
+    show();
+    await describeRule();
+    await userEvent.click(screen.getByTestId("preview-series"));
+    expect(await screen.findByTestId("series-error")).toBeInTheDocument();
+    expect(screen.queryByTestId("retry-load"), "the preview button repeats a refused preview").not.toBeInTheDocument();
+
+    // when
+    await userEvent.click(screen.getByTestId("preview-series"));
+
+    // then
+    expect(await screen.findByTestId("series-creatable-count")).toBeInTheDocument();
+    expect(screen.queryByTestId("series-error")).not.toBeInTheDocument();
   });
 });

@@ -1828,7 +1828,8 @@ five seconds without an answer, a member with cached bookings sees them offline,
 sees a notice that the server is slow while the request keeps running. A `429`, `502`, `503` or
 `504` from the session check, the build identity or the club configuration is repeated after its
 `Retry-After`, at most thirty seconds, or else after two, four and eight seconds and then every
-thirty, while the page is visible. An unauthenticated answer signs the shell out, and any other
+thirty, while the page is visible. The session check repeats the same way when the network returns
+to a shell that was offline. An unauthenticated answer signs the shell out, and any other
 failure shows it offline, with a member's cached bookings where there are any.
 
 Budgets bound what requests cost, not what the JVM spends on itself. The image therefore compiles

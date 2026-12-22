@@ -139,7 +139,7 @@ export function AdminManagedAppointmentsView({ managesAppointments, createsSerie
         await load();
         setSuccess({ testId: "series-created", body: <SeriesCreatedNotice result={result} durationMinutes={durationMinutes} timeZone={grid.timeZone} /> });
       }}
-      reportError={(failure) => { setSuccess(undefined); report(failure); }} />}
+      opened={() => setSuccess(undefined)} />}
 
     {managesAppointments && <>
     <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label={t("managedAppointments.viewLabel")}>

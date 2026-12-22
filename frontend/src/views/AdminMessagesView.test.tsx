@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -293,5 +293,25 @@ async (language) => {
     expect(await screen.findByTestId("messages-empty")).toHaveTextContent(
       "Rejected or failed messages appear here. Clear the filter to view all messages."
     );
+  });
+
+  it("given the filter is ticked and unticked, when the first answer arrives last, then the list follows the checkbox", async () => {
+    // given
+    let answerUnsettled!: (page: { entries: MessageEntry[]; nextCursor: null }) => void;
+    vi.spyOn(api, "messages")
+      .mockResolvedValueOnce({ entries: [handedOver], nextCursor: null })
+      .mockReturnValueOnce(new Promise((resolve) => { answerUnsettled = resolve; }))
+      .mockResolvedValue({ entries: [handedOver], nextCursor: null });
+    show();
+    await screen.findByTestId("message-row");
+    await userEvent.click(screen.getByTestId("messages-unsettled-filter"));
+    await userEvent.click(screen.getByTestId("messages-unsettled-filter"));
+    await screen.findByTestId("message-row");
+
+    // when
+    await act(async () => { answerUnsettled({ entries: [refused], nextCursor: null }); await Promise.resolve(); });
+
+    // then
+    expect(screen.getByTestId("message-row")).toHaveAttribute("data-entry-id", handedOver.id);
   });
 });

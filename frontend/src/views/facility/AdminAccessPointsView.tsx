@@ -7,6 +7,7 @@ import { formString } from "../../forms/formString";
 import { SaveBar } from "../../unsaved/SaveBar";
 import { useUnsavedForm } from "../../unsaved/useUnsavedForm";
 import { ownedFields, useClubConfigForm } from "../configuration/clubConfigForm";
+import { useRetry } from "../../failures/useRetry";
 import { FacilityPage } from "./FacilityPage";
 import { OccupancyKeySection } from "./OccupancyKeySection";
 import { useSaving } from "./useSaving";
@@ -52,7 +53,8 @@ export function AdminAccessPointsView({ configurationChanged }: { configurationC
   const [courts, setCourts] = useState<AdminCourt[]>();
   const [groups, setGroups] = useState<AccessControlGroups>();
   const [editing, setEditing] = useState<string>();
-  const { error, success, pending, reportError, refuse, save } = useSaving();
+  const { error, success, pending, reportError, refuse, save, clear } = useSaving();
+  const [loadAttempt, retryLoad] = useRetry();
   const settings = useClubConfigForm(configurationChanged, ownedFields.accessSettings);
   const { config: settingsConfig, loaded: settingsLoaded } = settings;
   const digits = settings.saved?.accessCodeLength;
@@ -66,7 +68,7 @@ export function AdminAccessPointsView({ configurationChanged }: { configurationC
         settingsLoaded(config);
       })
       .catch(reportError);
-  }, [reportError, settingsLoaded]);
+  }, [loadAttempt, reportError, settingsLoaded]);
 
   function replace(changed: AccessPoint) {
     setAccessPoints((current) => current?.map((item) => item.id === changed.id ? changed : item));
@@ -105,7 +107,8 @@ export function AdminAccessPointsView({ configurationChanged }: { configurationC
 
   const loaded = accessPoints !== undefined && courts !== undefined && groups !== undefined && digits !== undefined
     && settingsConfig !== undefined;
-  return <FacilityPage testId="admin-access-points-view" title={t("admin.facility.accessPoints")} error={error} success={success}>
+  return <FacilityPage testId="admin-access-points-view" title={t("admin.facility.accessPoints")} error={error} success={success}
+                       retry={() => { clear(); retryLoad(); }}>
     {loaded && <>
       <p className="text-muted">{t("admin.facility.accessPointsHint")}</p>
       <AccessSettingsForm config={settingsConfig} change={settings.change} unsaved={settings.unsaved}

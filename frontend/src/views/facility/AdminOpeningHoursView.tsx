@@ -11,6 +11,7 @@ import { refuseUnparsedDrafts } from "../../components/unparsedDrafts";
 import { dateInTimeZoneValue, parseDate, shortTime } from "../../time/clubZone";
 import { differs } from "../../unsaved/differs";
 import { SaveBar } from "../../unsaved/SaveBar";
+import { useRetry } from "../../failures/useRetry";
 import { FacilityPage } from "./FacilityPage";
 import { useSaving } from "./useSaving";
 import { violationMessage } from "../../api/problem-message";
@@ -23,13 +24,14 @@ const FORM = "opening-hours-form";
 
 export function AdminOpeningHoursView() {
   const { t, i18n } = useTranslation();
-  const { club, error: clubError } = useClubConfiguration();
+  const { club, error: clubError, load: loadClub } = useClubConfiguration();
   const [weeks, setWeeks] = useState<OpeningWeek[]>();
   const [selected, setSelected] = useState(0);
   const [draft, setDraft] = useState<Draft>();
   const [confirmed, setConfirmed] = useState<Draft>();
   const [rejected, setRejected] = useState<Record<string, string>>({});
-  const { error, success, pending, reportError, refuse, save } = useSaving();
+  const { error, success, pending, reportError, refuse, save, clear } = useSaving();
+  const [loadAttempt, retryLoad] = useRetry();
   const timeZone = club?.timeZone;
   const today = useMemo(() => dateInTimeZoneValue(new Date(), timeZone), [timeZone]);
 
@@ -48,7 +50,7 @@ export function AdminOpeningHoursView() {
     void api.adminOpeningSchedule()
       .then((loaded) => show(loaded, 0, today))
       .catch(reportError);
-  }, [today, show, reportError]);
+  }, [loadAttempt, today, show, reportError]);
 
   // A day somebody has since edited no longer carries the answer the server gave about it.
   function forget(days: Set<DayOfWeek>) {
@@ -119,7 +121,8 @@ export function AdminOpeningHoursView() {
   const unsaved = differs({ draft }, { draft: confirmed });
   const replaced = weeks?.find((week, index) => index !== selected && week.effectiveFrom === draft?.effectiveFrom);
   const saving = pending.size > 0;
-  return <FacilityPage testId="admin-opening-hours-view" title={t("admin.facility.openingHours")} error={error ?? clubError} success={success}>
+  return <FacilityPage testId="admin-opening-hours-view" title={t("admin.facility.openingHours")} error={error ?? clubError} success={success}
+                       retry={() => { clear(); loadClub(); retryLoad(); }}>
     {weeks !== undefined && draft !== undefined && club !== undefined && today !== undefined && <div className="grid gap-4">
       <OpeningWeeks weeks={weeks} selected={selected} disabled={saving || unsaved}
                     choose={(index) => show(weeks, index, today)} remove={remove} />

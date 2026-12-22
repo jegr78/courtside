@@ -22,6 +22,6 @@ test("given a groundskeeper standing on a waterlogged court, when they close it 
     await reachAdministration(page, "admin-door-codes-link");
     await expect(page.getByTestId("admin-door-codes-view")).toBeVisible();
     await expect(page.getByTestId("door-codes-empty"), "the read is allowed and the club keeps no door yet").toBeVisible();
-    await expect(page.getByTestId("door-codes-error")).toHaveCount(0);
+    await expect(page.getByTestId("load-failure")).toHaveCount(0);
     await expect(page.getByTestId("admin-access-points-link"), "a groundskeeper changes no door").toHaveCount(0);
   });

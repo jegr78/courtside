@@ -824,6 +824,27 @@ describe("App build identity", () => {
     expect(screen.queryByTestId("offline-status")).not.toBeInTheDocument();
   });
 
+  it("given an offline launch, when the network returns while the session is briefly refused, then the refusal is repeated", async () => {
+    // given
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(api, "session").mockRejectedValueOnce(new TypeError("Failed to fetch")).mockRejectedValueOnce(busyDatabase(1))
+      .mockResolvedValue(signedInMember);
+    vi.spyOn(api, "config").mockRejectedValue(new Error("offline"));
+    vi.spyOn(api, "source").mockRejectedValue(new TypeError("Failed to fetch"));
+    holdMemberPages();
+    render(<RoutedShell initialEntries={["/"]}><App /></RoutedShell>);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    // when
+    await act(async () => { window.dispatchEvent(new Event("online")); await vi.advanceTimersByTimeAsync(0); });
+    expect(screen.getByTestId("offline-status")).toBeVisible();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+
+    // then
+    expect(screen.queryByTestId("offline-status")).not.toBeInTheDocument();
+  });
+
   it("given a repeat is pending, when the session ends in another tab, then the repeat does not publish a session", async () => {
     // given
     vi.useFakeTimers();

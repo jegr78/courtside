@@ -10,6 +10,7 @@ import { formString } from "../../forms/formString";
 import { parseMinor } from "../../money";
 import { useUnsavedForm } from "../../unsaved/useUnsavedForm";
 import { AllowedRoleCheckboxes, BookingRules, CardColorField, Checkbox, DEFAULT_CARD_COLOR, AmountField, ManagingRoleCheckboxes, PlayerCounts } from "./cardControls";
+import { useRetry } from "../../failures/useRetry";
 import { FacilityPage } from "./FacilityPage";
 import { useSaving } from "./useSaving";
 
@@ -18,8 +19,9 @@ export function AdminBookingCardsView() {
   const navigate = useNavigate();
   const [cards, setCards] = useState<BookingCard[]>();
   const [counts, setCounts] = useState<number[]>([]);
-  const { club, error: clubError } = useClubConfiguration();
-  const { error, failure, pending, reportError, save } = useSaving();
+  const { club, error: clubError, load: loadClub } = useClubConfiguration();
+  const { error, failure, pending, reportError, save, clear } = useSaving();
+  const [loadAttempt, retryLoad] = useRetry();
   const [color, setColor] = useState(DEFAULT_CARD_COLOR);
   const [fee, setFee] = useState("");
   const [price, setPrice] = useState("");
@@ -35,7 +37,7 @@ export function AdminBookingCardsView() {
 
   useEffect(() => {
     void api.adminBookingCards().then(setCards).catch(reportError);
-  }, [reportError]);
+  }, [loadAttempt, reportError]);
 
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -67,7 +69,8 @@ export function AdminBookingCardsView() {
     });
   }
 
-  return <FacilityPage testId="admin-booking-cards-view" title={t("admin.facility.cards")} error={error ?? clubError}>
+  return <FacilityPage testId="admin-booking-cards-view" title={t("admin.facility.cards")} error={error ?? clubError}
+                       retry={() => { clear(); loadClub(); retryLoad(); }}>
     {cards !== undefined && club !== undefined && <>
       <CardCreateForm disabled={disabled} form={newCard.form} counts={counts} setCounts={setCounts} color={color} setColor={setColor}
                       fee={{ value: fee, currency: club.currency, invalid: feeInvalid, refused: refusesField(failure, "guestFeeMinor"), changed: setFee }}

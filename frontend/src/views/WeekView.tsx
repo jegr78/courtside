@@ -534,7 +534,7 @@ export function WeekView({ today, clock = systemClock, canBook = true,
         </li>)}
       </ul>
     </Alert>}
-    {!offline && !data && !error && <LoadingStatus className="mt-6" />}
+    {!offline && !data && !error && !loadError && <LoadingStatus className="mt-6" />}
     {data && !hasCourts && <p data-testid="court-plan-empty" className="text-muted mt-6">{t("week.noCourtOpen")}</p>}
     {data && hasCourts && <div className="desktop-current-time mt-4 flex justify-end">
       <Button variant="secondary" type="button" data-testid="current-time" onClick={() => isToday

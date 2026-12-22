@@ -272,6 +272,7 @@ describe("AdminMembershipTypesView", () => {
     // then
     expect(api.createMembershipType).toHaveBeenCalledWith({ name: "Seniors", ruleSetId: null, grantsAccount: true });
     expect(await screen.findByTestId("membership-type-type-9")).toBeInTheDocument();
+    expect(screen.getByTestId("membership-type-holders-type-9"), "a new type has no members yet").toHaveTextContent("0");
   });
 
   it("when the language changes, then the types are not fetched again", async () => {

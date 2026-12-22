@@ -8,6 +8,7 @@ import { differs } from "../../unsaved/differs";
 import { SaveBar } from "../../unsaved/SaveBar";
 import { saveInTurn } from "../../unsaved/saveInTurn";
 import { useUnsavedForm } from "../../unsaved/useUnsavedForm";
+import { useRetry } from "../../failures/useRetry";
 import { FacilityPage } from "./FacilityPage";
 import { useSaving } from "./useSaving";
 
@@ -37,6 +38,7 @@ export function AdminSlotFillersView() {
   const [entries, setEntries] = useState<Record<string, FillerEntry>>({});
   const [refused, setRefused] = useState<ReadonlySet<string>>(new Set());
   const { error, success, pending, reportError, refuse, clear, save } = useSaving();
+  const [loadAttempt, retryLoad] = useRetry();
 
   useEffect(() => {
     void api.adminParticipantCards()
@@ -44,7 +46,7 @@ export function AdminSlotFillersView() {
         setFillers(loaded);
       })
       .catch(reportError);
-  }, [reportError]);
+  }, [loadAttempt, reportError]);
 
   const edited = (fillers ?? []).filter((card) => card.id in entries && differs(entries[card.id], stored(card)));
   const saving = pending.has(MARK);
@@ -109,7 +111,8 @@ export function AdminSlotFillersView() {
     });
   }
 
-  return <FacilityPage testId="admin-slot-fillers-view" title={t("admin.facility.participantCards")} error={error} success={success}>
+  return <FacilityPage testId="admin-slot-fillers-view" title={t("admin.facility.participantCards")} error={error} success={success}
+                       retry={() => { clear(); retryLoad(); }}>
     {fillers !== undefined && <>
       <p className="text-sm">{t("admin.facility.participantCardsHint")}</p>
       <ParticipantCardCreateForm disabled={pending.has("filler:new")} create={create} />

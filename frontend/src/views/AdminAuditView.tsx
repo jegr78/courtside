@@ -24,10 +24,14 @@ function eventTypeChoices(bundle: Record<string, unknown> | undefined, language:
 }
 
 export function AdminAuditView() {
-  const { t, i18n } = useTranslation();
-  const language = i18n.resolvedLanguage ?? i18n.language;
   const [search] = useSearchParams();
   const subjectId = search.get("subjectId") ?? undefined;
+  return <AuditLog key={subjectId ?? "everything"} subjectId={subjectId} />;
+}
+
+function AuditLog({ subjectId }: { subjectId: string | undefined }) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const { club, error: clubError, load: loadClub } = useClubConfiguration();
   const [entries, setEntries] = useState<AuditEntry[]>();
   const [cursor, setCursor] = useState<string>();

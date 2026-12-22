@@ -238,6 +238,8 @@ it("given the plan cannot be read, when the member tries again, then the week ap
   vi.mocked(api.bookingGrid).mockRejectedValueOnce(new Error("offline for a moment"));
   render(<WeekView today={clubInstant("12:00")} />);
   expect(await screen.findByTestId("load-failure")).toHaveTextContent(i18n.t("error.generic"));
+  expect(screen.queryAllByRole("status").map((status) => status.textContent), "a failed read is not still loading")
+    .not.toContain(i18n.t("status.loading"));
 
   // when
   await userEvent.click(screen.getByTestId("retry-load"));

@@ -4,6 +4,9 @@ import { api, type ImportPreview, type ImportSource, type ImportSourceRequest, t
 import { useClubConfiguration } from "../club/registry";
 import { useReportedFailure } from "../failures/useReportedFailure";
 import { Alert } from "../components/Alert";
+import { LoadFailure } from "../components/LoadFailure";
+import { LoadingStatus } from "../components/LoadingGroup";
+import { useRetry } from "../failures/useRetry";
 import { Button } from "../components/Button";
 import { Modal } from "../components/Modal";
 import { SuccessFeedback } from "../components/SuccessFeedback";
@@ -22,7 +25,7 @@ type Editing = { source: ImportSource } | { source: undefined } | undefined;
 
 export function AdminImportView() {
   const { t } = useTranslation();
-  const { club, error: clubError } = useClubConfiguration();
+  const { club, error: clubError, load: loadClub } = useClubConfiguration();
   const { message: error, report, clear } = useReportedFailure();
   const [sources, setSources] = useState<ImportSource[]>();
   const [types, setTypes] = useState<MembershipType[]>([]);
@@ -32,6 +35,7 @@ export function AdminImportView() {
   const [runCount, setRunCount] = useState(0);
   const [success, setSuccess] = useState<string>();
   const [pending, setPending] = useState(false);
+  const [loadAttempt, retryLoad] = useRetry();
   // Wrapped because a choice of undefined is one the board can make — it means no source open —
   // so the wrapper is what tells an awaited choice apart from none.
   const [pendingChoice, setPendingChoice] = useState<{ next: Editing }>();
@@ -72,7 +76,7 @@ export function AdminImportView() {
         setTypes(membershipTypes);
       })
       .catch(reportError);
-  }, [reportError]);
+  }, [loadAttempt, reportError]);
 
   async function save(request: ImportSourceRequest) {
     if (pending || !editing) return;
@@ -122,13 +126,17 @@ export function AdminImportView() {
   const step: ImportStep = !chosen ? "source" : holdsPreview ? "execution" : "preview";
   const reached: ImportStep[] = !chosen ? [] : holdsPreview ? ["source", "preview"] : ["source"];
 
+  const problem = error ?? clubError;
+
   function goTo(part: ImportStep) {
     document.getElementById(`import-part-${part}`)?.focus();
   }
 
   return <section data-testid="admin-import-view" className="surface-panel grid gap-8 rounded-2xl border p-6 shadow-[0_20px_50px_var(--cs-shadow)] [&>*]:max-w-5xl sm:p-8">
     <h1 className="text-3xl font-bold">{t("admin.import.title")}</h1>
-    {(error ?? clubError) && <Alert>{error ?? clubError}</Alert>}
+    {problem && (sources ? <Alert>{problem}</Alert>
+      : <LoadFailure message={problem} retry={() => { clear(); loadClub(); retryLoad(); }} />)}
+    {!sources && !problem && <LoadingStatus />}
     {success && <SuccessFeedback>{success}</SuccessFeedback>}
 
     <ImportProgress current={step} reached={reached} goTo={goTo} />

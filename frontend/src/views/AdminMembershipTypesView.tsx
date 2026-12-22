@@ -70,6 +70,7 @@ export function AdminMembershipTypesView() {
     setPending(true);
     try {
       const changed = await change();
+      setHolders((current) => ({ [changed.id]: { count: 0, more: false }, ...current }));
       setTypes((current) => {
         const known = current ?? [];
         return known.some((type) => type.id === changed.id)
