@@ -14,6 +14,8 @@ import java.util.Locale;
 import java.util.OptionalLong;
 
 final class TotpCodes {
+    static final long STEP_SECONDS = 30;
+
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private TotpCodes() { }
@@ -31,14 +33,14 @@ final class TotpCodes {
 
     static String code(byte[] secret, Instant now) {
         if (now == null || now.getEpochSecond() < 0) throw new IllegalStateException("Invalid TOTP clock");
-        return atStep(secret, now.getEpochSecond() / 30);
+        return atStep(secret, now.getEpochSecond() / STEP_SECONDS);
     }
 
     static OptionalLong match(byte[] secret, String code, Instant now, long consumed) {
         if (code == null || !code.matches("[0-9]{6}") || now == null || now.getEpochSecond() < 0) {
             return OptionalLong.empty();
         }
-        long current = now.getEpochSecond() / 30;
+        long current = now.getEpochSecond() / STEP_SECONDS;
         long matched = -1;
         for (long step = Math.max(0, current - 1); step <= current + 1; step++) {
             if (step > consumed && MessageDigest.isEqual(

@@ -5567,6 +5567,84 @@ components:
           type: [string, "null"]
           format: date-time
           description: When this person offered the booking's open place to other members, and `null` while no offer stands.
+        attendance:
+          description: Whether somebody turned up, and `null` where nobody recorded it.
+          oneOf:
+            - $ref: "#/components/schemas/SubjectAccessAttendance"
+            - type: "null"
+
+    SubjectAccessAttendance:
+      type: object
+      required: [outcome, recordedAt]
+      properties:
+        outcome: { type: string, enum: [ATTENDED, NO_SHOW] }
+        recordedAt: { type: string, format: date-time }
+        liftedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When the board stopped counting this no-show.
+
+    SubjectAccessDoorHold:
+      type: object
+      required: [bookingId, heldAt]
+      properties:
+        bookingId: { type: string, format: uuid }
+        heldAt: { type: string, format: date-time }
+        endedAt: { type: [string, "null"], format: date-time }
+
+    SubjectAccessSecondFactor:
+      type: object
+      required: [kind]
+      description: |
+        A second factor of the account without its secret. An authenticator app has neither a name
+        nor a time of creation, so only a security key or passkey carries them.
+      properties:
+        kind: { type: string, enum: [TOTP, WEBAUTHN] }
+        label: { type: [string, "null"] }
+        createdAt: { type: [string, "null"], format: date-time }
+        lastUsedAt: { type: [string, "null"], format: date-time }
+
+    SubjectAccessCreditEntry:
+      type: object
+      required: [entryId, kind, amountMinor, currency, recordedAt]
+      properties:
+        entryId: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/CreditEntryKind" }
+        amountMinor:
+          type: integer
+          description: Signed amount in the currency's minor unit.
+        currency: { type: string, pattern: "^[A-Z]{3}$" }
+        recordedAt: { type: string, format: date-time }
+        reason:
+          type: [string, "null"]
+          description: The reason the treasurer gave, and `null` for an entry a booking or PayPal wrote.
+        bookingId: { type: [string, "null"], format: uuid }
+        paypalOrderId: { type: [string, "null"] }
+
+    SubjectAccessPayPalOrder:
+      type: object
+      required: [orderId, bookingId, environment, amountMinor, currency, status, createdAt]
+      properties:
+        orderId: { type: string }
+        bookingId: { type: string, format: uuid }
+        environment: { $ref: "#/components/schemas/PayPalEnvironment" }
+        amountMinor: { type: integer }
+        currency: { type: string, pattern: "^[A-Z]{3}$" }
+        status: { type: string, enum: [CREATED, CAPTURED, LATE_CAPTURED, REJECTED, VOIDED] }
+        captureId: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+
+    SubjectAccessPayPalRefund:
+      type: object
+      required: [orderId, amountMinor, currency, status, requestedAt]
+      properties:
+        orderId: { type: string }
+        amountMinor: { type: integer }
+        currency: { type: string, pattern: "^[A-Z]{3}$" }
+        status: { $ref: "#/components/schemas/PayPalRefundStatus" }
+        refundId: { type: [string, "null"] }
+        failureReason: { type: [string, "null"] }
+        requestedAt: { type: string, format: date-time }
 
     SubjectAccessParticipation:
       type: object
@@ -5655,7 +5733,7 @@ components:
 
     SubjectAccessAccount:
       type: object
-      required: [accountId, username, locale, enabled, createdAt, credentialState, roles]
+      required: [accountId, username, locale, enabled, createdAt, credentialState, roles, secondFactors]
       properties:
         accountId: { type: string, format: uuid }
         username: { type: string }
@@ -5674,6 +5752,9 @@ components:
         roles:
           type: array
           items: { $ref: "#/components/schemas/Role" }
+        secondFactors:
+          type: array
+          items: { $ref: "#/components/schemas/SubjectAccessSecondFactor" }
 
     SubjectAccessExternalReference:
       type: object
@@ -5789,9 +5870,14 @@ components:
       required: [producedAt, personId, firstName, lastName, accounts, memberships, guardianships,
                  bookingsMade, bookingsActedFor, bookingsRecordedIn, bookingSeries, messages, declinedMessages,
                  notifications, declinedChannels, externalReferences, changesAsSubject, changesAsActor,
-                 waitlistEntries, waitlistsNamedIn]
+                 waitlistEntries, waitlistsNamedIn, doorHolds, creditEntries, paypalOrders, paypalRefunds]
       description: |
         Everything this instance holds about one person, and nothing it holds about anybody else.
+        The reason of a credit entry is the treasurer's free text and may name somebody, so the
+        board reads it before it hands the file over.
+        It leaves out secrets and what ends by itself within a short time: signed-in sessions, reset
+        and recovery codes, sign-in limits, and import and retention previews that still wait for
+        their run.
       properties:
         producedAt: { type: string, format: date-time }
         personId: { type: string, format: uuid }
@@ -5837,6 +5923,19 @@ components:
             Waitlist entries somebody else made naming this person as a player, with the court and
             time only.
           items: { $ref: "#/components/schemas/SubjectAccessNamedInWaitlist" }
+        doorHolds:
+          type: array
+          description: Every time the person's accounts held a door open for a booking.
+          items: { $ref: "#/components/schemas/SubjectAccessDoorHold" }
+        creditEntries:
+          type: array
+          items: { $ref: "#/components/schemas/SubjectAccessCreditEntry" }
+        paypalOrders:
+          type: array
+          items: { $ref: "#/components/schemas/SubjectAccessPayPalOrder" }
+        paypalRefunds:
+          type: array
+          items: { $ref: "#/components/schemas/SubjectAccessPayPalRefund" }
         messages:
           type: array
           items: { $ref: "#/components/schemas/SubjectAccessMessage" }
@@ -14474,7 +14573,8 @@ paths:
 
         The answer holds this person's record, every account they hold, the membership they hold or
         last held, the bookings they made and the bookings somebody else recorded them in, the
-        member numbers an import linked them by, and the change log from both sides — the changes
+        member numbers an import linked them by, their credit and PayPal payments, the doors they
+        held open, their second factors, and the change log from both sides — the changes
         made to them, and the changes they made.
 
         Nothing in it describes anybody else. A booking they made lists its courts and times and

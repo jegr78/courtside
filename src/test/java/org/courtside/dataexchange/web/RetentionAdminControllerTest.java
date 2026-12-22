@@ -270,6 +270,77 @@ class RetentionAdminControllerTest extends AbstractIntegrationTest {
 
     @Test
     @WithMockUser(username = "admin", roles = "ADMIN")
+    void givenAPaidBooking_whenTheRunApplies_thenTheChangeLogKeepsThePaymentWithoutTheBooking() throws Exception {
+        // given
+        UUID janePerson = roster.addPerson("Jane", "Doe", "jane.doe@example.org");
+        roster.giveAccount(janePerson, "jane.doe", Set.of(Role.MEMBER));
+        roster.holdRunningMembership(janePerson);
+        UUID jane = identity.accountIdOf(janePerson);
+        UUID old = bookings.createBookingWithGuest(courtId, MEMBER_BOOKING_CARD, TOMORROW_SIX_PM, jane, janePerson,
+                Set.of(Role.MEMBER), null, "Mary Major");
+        UUID recent = bookings.createBookingWithGuest(courtId, MEMBER_BOOKING_CARD, TOMORROW_EIGHT_PM, jane,
+                janePerson, Set.of(Role.MEMBER), null, "Richard Miles");
+        shiftBack(old, 500);
+        for (UUID booking : java.util.List.of(old, recent)) {
+            logEvent("credit.entry.recorded", jane, jane, "{\"accountId\": \"" + jane + "\", \"bookingId\": \""
+                    + booking + "\", \"amountMinor\": -1500}");
+        }
+        keep("BOOKINGS", 12);
+        String preview = mockMvc.perform(post("/api/admin/retention/previews").with(csrf()))
+                .andReturn().getResponse().getContentAsString();
+
+        // when
+        mockMvc.perform(post("/api/admin/retention/previews/{id}/run", previewId(preview)).with(csrf()))
+                .andExpect(status().isOk());
+
+        // then
+        assertThat(jdbc.sql("""
+                        SELECT payload ->> 'bookingId' FROM domain_event
+                        WHERE event_type = 'credit.entry.recorded' AND subject_id = :account
+                          AND payload ->> 'amountMinor' = '-1500'
+                        """).param("account", jane).query((row, number) ->
+                java.util.Optional.ofNullable(row.getString(1))).list())
+                .as("both payments stay, and only the kept booking is still named")
+                .containsExactlyInAnyOrder(java.util.Optional.empty(), java.util.Optional.of(recent.toString()));
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
+    void givenARefundAfterItsBookingWasPseudonymised_whenTheNextRunApplies_thenTheRefundForgetsTheBooking()
+            throws Exception {
+        // given
+        UUID janePerson = roster.addPerson("Jane", "Doe", "jane.doe@example.org");
+        roster.giveAccount(janePerson, "jane.doe", Set.of(Role.MEMBER));
+        roster.holdRunningMembership(janePerson);
+        UUID jane = identity.accountIdOf(janePerson);
+        UUID old = bookings.createBookingWithGuest(courtId, MEMBER_BOOKING_CARD, TOMORROW_SIX_PM, jane, janePerson,
+                Set.of(Role.MEMBER), null, "Mary Major");
+        shiftBack(old, 500);
+        keep("BOOKINGS", 12);
+        applyRetention();
+        logEvent("credit.entry.recorded", jane, jane, "{\"accountId\": \"" + jane + "\", \"bookingId\": \""
+                + old + "\", \"amountMinor\": 1500}");
+
+        // when
+        applyRetention();
+
+        // then
+        assertThat(jdbc.sql("SELECT count(*) FROM domain_event WHERE event_type = 'credit.entry.recorded'"
+                        + " AND subject_id = :account AND payload ->> 'amountMinor' = '1500'"
+                        + " AND payload ->> 'bookingId' IS NULL")
+                .param("account", jane).query(Long.class).single())
+                .as("a refund recorded later loses its booking with the next run").isEqualTo(1);
+    }
+
+    private void applyRetention() throws Exception {
+        String preview = mockMvc.perform(post("/api/admin/retention/previews").with(csrf()))
+                .andReturn().getResponse().getContentAsString();
+        mockMvc.perform(post("/api/admin/retention/previews/{id}/run", previewId(preview)).with(csrf()))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
     void givenABookingAGuardianMadeForADependant_whenTheRunApplies_thenTheOldOneForgetsTheGuardianToo()
             throws Exception {
         // given

@@ -8,7 +8,19 @@ import org.courtside.api.ApiMessageChannel;
 import org.courtside.api.ApiMessageKind;
 import org.courtside.api.ApiMessageState;
 import org.courtside.api.ApiRole;
+import org.courtside.api.ApiCreditEntryKind;
+import org.courtside.api.ApiPayPalEnvironment;
+import org.courtside.api.ApiPayPalRefundStatus;
 import org.courtside.api.ApiSubjectAccessAccount;
+import org.courtside.api.ApiSubjectAccessAttendance;
+import org.courtside.api.ApiSubjectAccessCreditEntry;
+import org.courtside.api.ApiSubjectAccessDoorHold;
+import org.courtside.api.ApiSubjectAccessPayPalOrder;
+import org.courtside.api.ApiSubjectAccessPayPalRefund;
+import org.courtside.api.ApiSubjectAccessSecondFactor;
+import org.courtside.credit.PersonCreditHistory;
+import org.courtside.identity.AccountSecondFactors;
+import org.courtside.payment.PersonPaymentHistory;
 import org.courtside.api.ApiSubjectAccessAction;
 import org.courtside.api.ApiSubjectAccessBooking;
 import org.courtside.api.ApiSubjectAccessChange;
@@ -69,6 +81,10 @@ class SubjectAccessAdminController implements AdminSubjectAccessApi {
                 answer.bookingSeries().stream().map(SubjectAccessAdminController::toSeries).toList(),
                 answer.waitlistEntries().stream().map(SubjectAccessAdminController::toWaiting).toList(),
                 answer.waitlistsNamedIn().stream().map(SubjectAccessAdminController::toNamedIn).toList(),
+                answer.doorHolds().stream().map(SubjectAccessAdminController::toDoorHold).toList(),
+                answer.creditEntries().stream().map(SubjectAccessAdminController::toCreditEntry).toList(),
+                answer.payPalOrders().stream().map(SubjectAccessAdminController::toPayPalOrder).toList(),
+                answer.payPalRefunds().stream().map(SubjectAccessAdminController::toPayPalRefund).toList(),
                 answer.messages().stream().map(SubjectAccessAdminController::toMessage).toList(),
                 answer.declinedMessages().stream()
                         .map(SubjectAccessAdminController::toDeclined).toList(),
@@ -147,10 +163,54 @@ class SubjectAccessAdminController implements AdminSubjectAccessApi {
         return new ApiSubjectAccessAccount(account.accountId(), account.username(), account.locale(),
                 account.enabled(), WireTypes.toOffsetDateTime(account.createdAt()),
                 ApiSubjectAccessAccount.CredentialStateEnum.fromValue(account.credentialState().name()),
-                account.roles().stream().map(Role::name).sorted().map(ApiRole::fromValue).toList())
+                account.roles().stream().map(Role::name).sorted().map(ApiRole::fromValue).toList(),
+                account.secondFactors().stream().map(SubjectAccessAdminController::toSecondFactor).toList())
                 .passwordChangeRequired(account.passwordChangeRequired())
                 .credentialsExpireAt(WireTypes.toOffsetDateTime(account.credentialsExpireAt()))
                 .lastLoginAt(WireTypes.toOffsetDateTime(account.lastLoginAt()));
+    }
+
+    private static ApiSubjectAccessSecondFactor toSecondFactor(AccountSecondFactors.Factor factor) {
+        return new ApiSubjectAccessSecondFactor(
+                ApiSubjectAccessSecondFactor.KindEnum.fromValue(factor.kind().name()))
+                .label(factor.label())
+                .createdAt(WireTypes.toOffsetDateTime(factor.createdAt()))
+                .lastUsedAt(WireTypes.toOffsetDateTime(factor.lastUsedAt()));
+    }
+
+    private static ApiSubjectAccessAttendance toAttendance(PersonBookingHistory.Attendance attendance) {
+        return attendance == null ? null : new ApiSubjectAccessAttendance(
+                ApiSubjectAccessAttendance.OutcomeEnum.fromValue(attendance.outcome()),
+                WireTypes.toOffsetDateTime(attendance.recordedAt()))
+                .liftedAt(WireTypes.toOffsetDateTime(attendance.liftedAt()));
+    }
+
+    private static ApiSubjectAccessDoorHold toDoorHold(PersonBookingHistory.DoorHold hold) {
+        return new ApiSubjectAccessDoorHold(hold.bookingId(), WireTypes.toOffsetDateTime(hold.heldAt()))
+                .endedAt(WireTypes.toOffsetDateTime(hold.endedAt()));
+    }
+
+    private static ApiSubjectAccessCreditEntry toCreditEntry(PersonCreditHistory.Entry entry) {
+        return new ApiSubjectAccessCreditEntry(entry.entryId(), ApiCreditEntryKind.fromValue(entry.kind().name()),
+                entry.amountMinor(), entry.currency(), WireTypes.toOffsetDateTime(entry.recordedAt()))
+                .reason(entry.reason())
+                .bookingId(entry.bookingId())
+                .paypalOrderId(entry.payPalOrderId());
+    }
+
+    private static ApiSubjectAccessPayPalOrder toPayPalOrder(PersonPaymentHistory.Order order) {
+        return new ApiSubjectAccessPayPalOrder(order.orderId(), order.bookingId(),
+                ApiPayPalEnvironment.fromValue(order.environment().name()), order.amountMinor(), order.currency(),
+                ApiSubjectAccessPayPalOrder.StatusEnum.fromValue(order.status()),
+                WireTypes.toOffsetDateTime(order.createdAt()))
+                .captureId(order.captureId());
+    }
+
+    private static ApiSubjectAccessPayPalRefund toPayPalRefund(PersonPaymentHistory.Refund refund) {
+        return new ApiSubjectAccessPayPalRefund(refund.orderId(), refund.amountMinor(), refund.currency(),
+                ApiPayPalRefundStatus.fromValue(refund.status()), WireTypes.toOffsetDateTime(refund.requestedAt()))
+                .refundId(refund.refundId())
+                .failureReason(refund.failureReason());
     }
 
     private static ApiSubjectAccessGuardianship toGuardianship(SubjectAccessRecord.Guardianship guardianship) {
@@ -179,7 +239,8 @@ class SubjectAccessAdminController implements AdminSubjectAccessApi {
                 .cancellationReason(booking.cancellationReason() == null ? null
                         : ApiCancellationReason.fromValue(booking.cancellationReason().name()))
                 .note(booking.note())
-                .partnerSearchPublishedAt(WireTypes.toOffsetDateTime(booking.partnerSearchPublishedAt()));
+                .partnerSearchPublishedAt(WireTypes.toOffsetDateTime(booking.partnerSearchPublishedAt()))
+                .attendance(toAttendance(booking.attendance()));
     }
 
     private static ApiSubjectAccessActedForBooking toActedFor(PersonBookingHistory.ActedFor booking) {

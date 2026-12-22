@@ -32,6 +32,9 @@ the texts with your board and, when in doubt, with a qualified adviser before yo
 | Bookings | Court, time, card, status, booking account, players, guest names, notes | Court allocation | *Bookings* period pseudonymises the people and notes, time and court stay for utilisation |
 | Waiting lists and open places | who waits for a court or looks for a partner | Court allocation | after the slot |
 | Attendance | attended or not, who recorded it | Rules against no-shows | pseudonymised with the booking |
+| Credit and payments | amount, time, reason, booking concerned, PayPal identifiers of order, payment and refund | Settling payments with external players | stays and names booking and account until the account is anonymised, which removes the reason |
+| Second factors | name and times of a passkey or security key, the authenticator app's secret encrypted | Sign-in | with the account or when the factor is removed |
+| Doors | who held a door open for a booking and when | Access to the grounds | pseudonymised with the booking |
 | Messages | kind, status and identifiers of the booking concerned | Notification, delivery record | with the account |
 | Change log | kind of change, identifier concerned, acting account, time; no names and no free text | Traceable administration | stays, names only an identifier once a person is removed |
 | Sessions | session identifier, account, times | staying signed in | after inactivity or expiry |
@@ -43,6 +46,7 @@ only for signing in, and a second cookie protects forms against forged requests.
 no tracking or advertising services.
 
 The administration answers a subject access request under *People and accounts* with *Produce the answer*.
+It leaves out passwords, codes and keys, running sessions and import previews.
 
 ## Template 1: Record of processing activities
 
@@ -128,7 +132,8 @@ requires. [Hosting provider] and [mail provider] process data on our behalf.
 
 How long
 Bookings are pseudonymised [number] months after they ended: name, players, guests and notes are
-removed, court and time stay for utilisation. After your membership ends your data is removed after
+removed, court and time stay for utilisation. If you paid for a booking through Courtside, the payment
+stays with your account until that is anonymised. After your membership ends your data is removed after
 [number] months unless you signed in during that time.
 
 In your browser
