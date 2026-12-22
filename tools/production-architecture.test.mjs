@@ -479,7 +479,8 @@ test("given the reference deployment networks, when reachability changes, then l
   assert.equal(gateway("mail", "mail-delivery"), 1);
   assert.equal(gateway("proxy", "proxy-egress"), 1);
   assert.deepEqual(Object.entries(composeNetworks()).filter(([, definition]) => definition?.enable_ipv6 === true)
-    .map(([name]) => name), ["app-egress"], "only the application's egress reaches an IPv6-only Miniserver or relay");
+    .map(([name]) => name).toSorted(), ["app-egress", "proxy-egress"],
+    "the application reaches an IPv6-only address, and the proxy tells IPv6 visitors apart");
 });
 
 test("given reference mail delivery, when its MX route is mapped, then software bounds and external assumptions stay distinct", () => {

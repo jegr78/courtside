@@ -12,3 +12,5 @@ services:
 
 networks:
   proxy-egress:
+    # Without it Docker hands every IPv6 visitor to Caddy as one gateway address.
+    enable_ipv6: true
