@@ -597,8 +597,8 @@ an earlier welcome for that account is still `QUEUED`. Its `parameters` hold wha
 from: a booking id, a waitlist entry id, a series id, the comma-separated ids of the series occurrences a change touched,
 a closure kind, a cancellation reason code, the previous start and end of moved occurrences or the
 person who withdrew. They never hold rendered text, an address, a credential or an access code: a message is
-composed from the current rows when it is handed over, and a generated credential or reset code
-exists only in that transaction. The one exception is `previous_address`, which only an
+composed from the current rows when it is handed over, and a generated credential exists only in
+that transaction. A reset, recovery or registration code is committed as a hash before the handover. The one exception is `previous_address`, which only an
 `ACCOUNT_ADDRESS_CHANGED` notice fills: it is the address the account held before a change, which
 the person row no longer carries, and the notice goes there. The `notification` row never receives it. `next_attempt_at` says when the row is next due, `attempts` counts
 the claims made for it and `retries` the failed handovers that were scheduled again. On a `QUEUED`

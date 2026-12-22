@@ -9,6 +9,7 @@ import org.courtside.config.ReadNotificationPeriod;
 import org.courtside.config.ReminderLeadTime;
 import org.courtside.config.ResetTokenLifetime;
 import org.courtside.config.WaitlistOfferWindow;
+import org.courtside.shared.Characters;
 
 import java.util.Currency;
 import java.util.UUID;
@@ -95,15 +96,34 @@ public record ChangeClubConfigurationCommand(
                 accessCodeLength, currency, externalBookings, registrationTexts, null);
     }
 
-    /** Blank removes a text; each text stays within what the column holds. */
+    /** A missing text stays as stored, an empty one is removed. */
     public record RegistrationTexts(String german, String english) {
 
         public RegistrationTexts {
-            german = german == null || german.isBlank() ? null : german.strip();
-            english = english == null || english.isBlank() ? null : english.strip();
-            if ((german != null && german.length() > 2000) || (english != null && english.length() > 2000)) {
+            german = german == null ? null : german.strip();
+            english = english == null ? null : english.strip();
+            if (tooLong(german) || tooLong(english)) {
                 throw new IllegalArgumentException("A registration text holds at most 2000 characters");
             }
+        }
+
+        String germanAfter(String stored) {
+            return after(stored, german);
+        }
+
+        String englishAfter(String stored) {
+            return after(stored, english);
+        }
+
+        private static String after(String stored, String given) {
+            if (given == null) {
+                return stored;
+            }
+            return given.isEmpty() ? null : given;
+        }
+
+        private static boolean tooLong(String text) {
+            return text != null && Characters.countOf(text) > 2000;
         }
     }
 

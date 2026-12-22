@@ -205,6 +205,23 @@ class AvailabilityServiceTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void givenANameWithAnEmojiAtTheLimit_whenAPeriodIsCreated_thenTheEmojiCountsAsOneCharacter() {
+        // given
+        String atTheLimit = "a".repeat(79) + "\uD83C\uDFBE";
+
+        // when
+        var stored = facility.createOpeningPeriod(OpeningPeriod.Kind.SEASON, atTheLimit,
+                LocalDate.of(2026, 6, 1), LocalDate.of(2026, 9, 30), every(EIGHT, NINE_PM));
+
+        // then
+        assertThat(stored.name()).isEqualTo(atTheLimit);
+        assertThatThrownBy(() -> facility.createOpeningPeriod(OpeningPeriod.Kind.SEASON, "a" + atTheLimit,
+                LocalDate.of(2027, 6, 1), LocalDate.of(2027, 9, 30), every(EIGHT, NINE_PM)))
+                .isInstanceOfSatisfying(AvailabilityRejectedException.class, failure ->
+                        assertThat(failure.getCode()).isEqualTo("facility.availability.nameTooLong"));
+    }
+
+    @Test
     void givenHoursOffTheBookingGrid_whenASeasonIsCreated_thenItIsRefused() {
         // when / then
         assertThatThrownBy(() -> facility.createOpeningPeriod(OpeningPeriod.Kind.SEASON, "Summer",

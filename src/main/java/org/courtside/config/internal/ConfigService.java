@@ -312,9 +312,9 @@ public class ConfigService implements BookingGridSettings, BookingGridCoordinati
         }
         if (command.registrationTexts() != null) {
             addIfChanged(fields, "registrationTextDe", configuration.getRegistrationTextDe(),
-                    command.registrationTexts().german());
+                    command.registrationTexts().germanAfter(configuration.getRegistrationTextDe()));
             addIfChanged(fields, "registrationTextEn", configuration.getRegistrationTextEn(),
-                    command.registrationTexts().english());
+                    command.registrationTexts().englishAfter(configuration.getRegistrationTextEn()));
         }
         addIfChanged(fields, "noMembershipTypeRuleSetId",
                 configuration.getNoMembershipTypeRuleSetId(), command.noMembershipTypeRuleSetId());
@@ -358,8 +358,9 @@ public class ConfigService implements BookingGridSettings, BookingGridCoordinati
             configuration.admitExternalBookings(command.externalBookings());
         }
         if (command.registrationTexts() != null) {
-            configuration.describeRegistrationIn(command.registrationTexts().german(),
-                    command.registrationTexts().english());
+            configuration.describeRegistrationIn(
+                    command.registrationTexts().germanAfter(configuration.getRegistrationTextDe()),
+                    command.registrationTexts().englishAfter(configuration.getRegistrationTextEn()));
         }
         configuration.bindPeopleWithoutAMembershipTypeTo(command.noMembershipTypeRuleSetId());
     }

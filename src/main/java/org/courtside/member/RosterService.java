@@ -23,6 +23,7 @@ import org.courtside.member.internal.RosterListQuery;
 import org.courtside.member.internal.OutsiderMembershipLink;
 import org.courtside.member.internal.RosterCursorUnknownException;
 import org.courtside.member.internal.UsernameTakenException;
+import org.courtside.shared.Characters;
 import org.courtside.shared.CursorPage;
 import org.courtside.shared.SecurityEventLog;
 import org.courtside.shared.SqlConstraintViolation;
@@ -131,7 +132,7 @@ public class RosterService {
         Person saved = persons.save(person);
         events.publishEvent(new RosterEvent.PersonAdded(saved.getId()));
         return toEntry(saved, null, null, clock.instant(),
-                addressSharing(List.of(saved)).get(saved.getEmail()));
+                addressSharing(List.of(saved)).get(Person.addressKey(saved.getEmail())));
     }
 
     @Transactional
@@ -608,7 +609,7 @@ public class RosterService {
         return people.stream()
                 .map(person -> this.toEntry(person, accountsByPerson.get(person.getId()),
                         membershipsByPerson.get(person.getId()), now,
-                        sharing.get(person.getEmail())))
+                        sharing.get(Person.addressKey(person.getEmail()))))
                 .toList();
     }
 
@@ -620,6 +621,7 @@ public class RosterService {
         Set<String> addresses = people.stream()
                 .map(Person::getEmail)
                 .filter(address -> !address.isEmpty())
+                .map(Person::addressKey)
                 .collect(Collectors.toSet());
         if (addresses.isEmpty()) {
             return Map.of();
@@ -673,7 +675,7 @@ public class RosterService {
             return "";
         }
         String trimmed = query.trim();
-        if (trimmed.length() > MAX_QUERY_LENGTH) {
+        if (Characters.countOf(trimmed) > MAX_QUERY_LENGTH) {
             throw new IllegalStateException(
                     "Roster query must be at most " + MAX_QUERY_LENGTH + " characters");
         }

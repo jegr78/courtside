@@ -180,6 +180,8 @@ test("a member list that lost a column is refused at its upload, and the earlier
     await page.getByTestId("position-EXTERNAL_ID").selectOption("1");
     await page.getByTestId("position-FIRST_NAME").selectOption("2");
     await page.getByTestId("position-LAST_NAME").selectOption("3");
+    await page.getByTestId("position-MEMBERSHIP_TYPE").selectOption("4");
+    await page.getByTestId("category-active").selectOption({ index: 1 });
     await page.getByTestId("source-default-type").selectOption({ index: 1 });
     await page.getByTestId("save-source").click();
     await expect(page.getByTestId("no-references")).toBeVisible();

@@ -6,6 +6,7 @@ import com.webauthn4j.data.attestation.AttestationObject;
 import com.webauthn4j.verifier.exception.VerificationException;
 import lombok.RequiredArgsConstructor;
 import org.courtside.config.ClubIdentity;
+import org.courtside.shared.Characters;
 import org.courtside.shared.InstanceAddress;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -179,7 +180,7 @@ class MfaWebAuthn {
     }
 
     private static boolean validLabel(String label) {
-        return label != null && !label.isBlank() && label.length() <= 100
+        return label != null && !label.isBlank() && Characters.countOf(label) <= 100
                 && label.codePoints().noneMatch(Character::isISOControl);
     }
 

@@ -4,10 +4,12 @@ import org.courtside.dataexchange.CanonicalField;
 import org.courtside.dataexchange.ResolvedChangeSet;
 import org.courtside.dataexchange.SnapshotMode;
 import org.courtside.dataexchange.SourceConfiguration;
+import org.courtside.identity.Person;
 import org.courtside.member.PersonFieldLimits;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -28,9 +30,10 @@ public final class ChangeSetResolver {
         requireUsableMembershipTypes(snapshot, configuration, roster);
         List<ResolvedChangeSet.PersonChange> changes = new ArrayList<>();
         List<ResolvedChangeSet.PossibleDuplicate> duplicates = new ArrayList<>();
-        List<ResolvedChangeSet.RowError> rowErrors = new ArrayList<>(errorsOf(snapshot));
+        List<ResolvedChangeSet.RowError> rowErrors = new ArrayList<>(errorsOf(snapshot, roster));
         List<AddressAnAccountWouldGoTo> addresses = new ArrayList<>();
-        Set<String> present = new HashSet<>();
+        Set<String> present = new HashSet<>(snapshot.undecidedNumbers());
+        snapshot.errors().forEach(error -> present.addAll(error.memberNumbers()));
         for (CsvSnapshot.SnapshotRow row : snapshot.rows()) {
             present.add(row.externalId());
             UUID personId = roster.personIdsByExternalId().get(row.externalId());
@@ -77,12 +80,12 @@ public final class ChangeSetResolver {
             List<AddressAnAccountWouldGoTo> addresses, CurrentRoster roster) {
         Map<String, Long> newcomers = addresses.stream()
                 .filter(AddressAnAccountWouldGoTo::newPerson)
-                .collect(Collectors.groupingBy(AddressAnAccountWouldGoTo::address,
+                .collect(Collectors.groupingBy(use -> Person.addressKey(use.address()),
                         Collectors.counting()));
         List<ResolvedChangeSet.SharedAddress> shared = new ArrayList<>();
         addresses.forEach(use -> {
-            int sharedBy = roster.peopleByAddress().getOrDefault(use.address(), 0)
-                    + newcomers.getOrDefault(use.address(), 0L).intValue();
+            int sharedBy = roster.peopleByAddress().getOrDefault(Person.addressKey(use.address()), 0)
+                    + newcomers.getOrDefault(Person.addressKey(use.address()), 0L).intValue();
             if (sharedBy > 1) {
                 shared.add(new ResolvedChangeSet.SharedAddress(use.rowNumber(), use.externalId(),
                         sharedBy));
@@ -304,11 +307,22 @@ public final class ChangeSetResolver {
         return value == null || value.isBlank() ? null : configuration.membershipTypes().get(value);
     }
 
-    private static List<ResolvedChangeSet.RowError> errorsOf(CsvSnapshot snapshot) {
+    private static List<ResolvedChangeSet.RowError> errorsOf(CsvSnapshot snapshot, CurrentRoster roster) {
         return snapshot.errors().stream()
                 .map(error -> new ResolvedChangeSet.RowError(error.rowNumber(), error.code(),
-                        error.params()))
+                        paramsOf(error, roster)))
                 .toList();
+    }
+
+    private static Map<String, Object> paramsOf(CsvSnapshot.RowError error, CurrentRoster roster) {
+        List<String> linked = error.memberNumbers().stream()
+                .filter(roster.personIdsByExternalId()::containsKey).toList();
+        if (linked.size() != 1) {
+            return error.params();
+        }
+        Map<String, Object> params = new HashMap<>(error.params());
+        params.put("memberNumber", linked.getFirst());
+        return params;
     }
 
     // A creation writes every field; an update writes only what the source owns, so a value this

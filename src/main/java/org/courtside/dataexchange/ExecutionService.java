@@ -142,7 +142,25 @@ public class ExecutionService {
             throw new ImportPreviewStaleException("import.preview.stale",
                     Map.of("personIds", List.copyOf(changed)));
         }
+        requireEveryLinkStillHolds(preview, content);
         requireEveryCreationStillUnclaimed(preview, content);
+    }
+
+    private void requireEveryLinkStillHolds(ImportPreview preview, PreviewContent content) {
+        List<ResolvedChangeSet.PersonChange> linked = content.changeSet().changes().stream()
+                .filter(change -> change.personId() != null)
+                .toList();
+        Map<String, UUID> held = references.findBySourceIdAndExternalIdIn(preview.getSourceId(),
+                        linked.stream().map(ResolvedChangeSet.PersonChange::externalId).toList()).stream()
+                .collect(Collectors.toMap(ExternalReference::getExternalId, ExternalReference::getPersonId));
+        List<String> unlinked = linked.stream()
+                .filter(change -> !change.personId().equals(held.get(change.externalId())))
+                .map(change -> change.personId().toString())
+                .sorted()
+                .toList();
+        if (!unlinked.isEmpty()) {
+            throw new ImportPreviewStaleException("import.preview.stale", Map.of("personIds", unlinked));
+        }
     }
 
     // A creation carries no person id, so the fingerprint check above cannot see it; what changes

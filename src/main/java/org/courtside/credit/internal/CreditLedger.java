@@ -12,6 +12,7 @@ import org.courtside.identity.CurrentUser;
 import org.courtside.identity.RecentAuthentication;
 import org.courtside.identity.Role;
 import org.courtside.identity.UserAccount;
+import org.courtside.shared.Characters;
 import org.courtside.shared.SqlConstraintViolation;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -92,7 +93,7 @@ public class CreditLedger implements BookingPayments {
             throw new IllegalStateException("A credit entry amount must lie between 1 and " + MAX_AMOUNT_MINOR);
         }
         String reason = note == null ? "" : note.strip();
-        if (reason.isEmpty() || reason.length() > MAX_NOTE_LENGTH) {
+        if (reason.isEmpty() || Characters.countOf(reason) > MAX_NOTE_LENGTH) {
             throw new IllegalStateException("A credit entry needs a reason of at most " + MAX_NOTE_LENGTH + " characters");
         }
         UserAccount account = entities.find(UserAccount.class, accountId, LockModeType.PESSIMISTIC_READ);

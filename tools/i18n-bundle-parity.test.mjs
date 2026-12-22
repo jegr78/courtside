@@ -19,21 +19,56 @@ const ruleParameters = () => [...readFileSync(
   join(root, "src/main/java/org/courtside/rules/internal/RuleParameters.java"), "utf8")
   .matchAll(/new Parameter\("(\w+)"/g)].map((match) => match[1]);
 
-const backendKeys = () => readFileSync(join(root, "src/main/resources/messages.properties"), "utf8")
-  .split("\n")
-  .filter((line) => line.trim() && !line.trim().startsWith("#"))
-  .map((line) => line.slice(0, line.indexOf("=")).trim());
+const javaSources = (directory) => readdirSync(directory, { recursive: true, withFileTypes: true })
+  .filter((entry) => entry.isFile() && entry.name.endsWith(".java"))
+  .map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8"));
 
-test("given every backend message key, when checking each locale of the web client bundle, then every key is translated there", () => {
+const CODE = String.raw`"([a-z][A-Za-z]*(?:\.[A-Za-z][A-Za-z0-9]*)+)"`;
+
+function failuresBelow(ancestor, sources) {
+  const coded = new Set([ancestor]);
+  for (let known = 0; known !== coded.size;) {
+    known = coded.size;
+    sources.flatMap((source) => [...source.matchAll(/class (\w+)(?:<[^>]*>)?\s+extends (\w+)/g)])
+      .filter(([, , parent]) => coded.has(parent)).forEach(([, name]) => coded.add(name));
+  }
+  coded.delete(ancestor);
+  return coded;
+}
+
+// A code stands in the failure's own source, at the call that creates it, or, where that call passes a
+// variable, somewhere else in the file that makes the call.
+function emittedCodes(sources) {
+  const coded = [...failuresBelow("CodedDomainFailure", sources)].join("|");
+  const failures = [...failuresBelow("DomainFailure", sources)].join("|");
+  const declares = new RegExp(String.raw`class (?:${failures})\b`);
+  const creates = new RegExp(String.raw`new (?:${coded})\(\s*(?!${CODE})[^)\s]`);
+  const literals = new RegExp(String.raw`(?:new (?:${failures}|RuleViolation)|oneViolation|\w+\.RowError|"code")\(?(?:\s*[\w.()]+\s*(?=,\s*"))?[\s,]*${CODE}`, "g");
+  return new Set(sources.flatMap((source) => [
+    ...(declares.test(source) || creates.test(source) ? source.matchAll(new RegExp(CODE, "g")) : []),
+    ...source.matchAll(literals),
+    ...source.matchAll(new RegExp(String.raw`Optional\.of\(\s*${CODE}`, "g")),
+    ...source.matchAll(new RegExp(String.raw`RowError\([^;]*?\?\s*${CODE}\s*:\s*${CODE}`, "g"))
+  ].flatMap((match) => match.slice(1).filter(Boolean))));
+}
+
+test("given every code the backend refuses with, when checking each locale of the web client bundle, then every code is translated there", () => {
   // given
   const { de, en } = localeKeys();
-  const keys = backendKeys();
+  const sources = javaSources(join(root, "src/main/java"));
+  const codes = [...emittedCodes(sources)].sort();
 
   // when
-  const missingDe = keys.filter((key) => !de.has(key));
-  const missingEn = keys.filter((key) => !en.has(key));
+  const missingDe = codes.filter((code) => !de.has(code));
+  const missingEn = codes.filter((code) => !en.has(code));
 
   // then
+  for (const code of ["operationalLogs.range.invalid", "court.inactive", "import.source.columnCount.outOfRange",
+    "import.snapshot.row.cellsMissing", "booking.rule.startsInPast", "config.icon.unsupported",
+    "config.slotMinutes.openingHoursConflict", "import.snapshot.row.columnsMissing", "import.snapshot.row.columnsUnexpected",
+    "openingWindow.closesBeforeItOpens", "membershipPeriod.startRequired", "booking.series.moveConflict"]) {
+    assert.ok(codes.includes(code), `the backend's codes must be read whole, ${code} is missing`);
+  }
   assert.deepEqual(missingDe, [], `de renders these codes as error.unknownViolation: ${missingDe.join(", ")}`);
   assert.deepEqual(missingEn, [], `en renders these codes as error.unknownViolation: ${missingEn.join(", ")}`);
   assert.deepEqual(de, en, "the de and en client bundles must define the same keys");
@@ -70,10 +105,6 @@ test("given every rule parameter the contract names, when checking both client b
   assert.ok(parameters.length > 0, "the contract must name at least one rule parameter");
   assert.deepEqual(missing, [], `these inputs would be labelled with their key: ${missing.join(", ")}`);
 });
-
-const javaSources = (directory) => readdirSync(directory, { recursive: true, withFileTypes: true })
-  .filter((entry) => entry.isFile() && entry.name.endsWith(".java"))
-  .map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8"));
 
 test("given every rule violation code the backend emits, when checking both client bundles, then the usage page has a label for it", () => {
   // given

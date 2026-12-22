@@ -8,6 +8,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.util.Locale;
 import java.util.UUID;
 
 @Entity
@@ -38,6 +39,11 @@ public class Person {
     public void rename(String firstName, String lastName) {
         this.firstName = firstName;
         this.lastName = lastName;
+    }
+
+    /** The form in which two spellings of one mailbox compare equal. */
+    public static String addressKey(String email) {
+        return email.toLowerCase(Locale.ROOT);
     }
 
     public void changeEmail(String email) {

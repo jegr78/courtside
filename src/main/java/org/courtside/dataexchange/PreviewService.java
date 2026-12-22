@@ -139,7 +139,7 @@ public class PreviewService {
 
     private static void addUsable(Set<String> addresses, String address) {
         if (address != null && !address.isBlank()) {
-            addresses.add(address);
+            addresses.add(Person.addressKey(address));
         }
     }
 

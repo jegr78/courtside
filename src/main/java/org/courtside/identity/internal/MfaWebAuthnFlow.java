@@ -3,6 +3,7 @@ package org.courtside.identity.internal;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.courtside.identity.UserAccount;
+import org.courtside.shared.Characters;
 import org.courtside.shared.SecurityEventLog;
 import org.springframework.security.web.webauthn.api.AuthenticatorAssertionResponse;
 import org.springframework.security.web.webauthn.api.AuthenticatorAttestationResponse;
@@ -99,7 +100,7 @@ class MfaWebAuthnFlow {
     @Transactional
     void rename(String id, String label) {
         UserAccount account = management.currentForChange();
-        if (label == null || label.isBlank() || label.length() > 100 || label.codePoints().anyMatch(Character::isISOControl)) {
+        if (label == null || label.isBlank() || Characters.countOf(label) > 100 || label.codePoints().anyMatch(Character::isISOControl)) {
             throw new MfaProofFailedException();
         }
         credentials.save(ImmutableCredentialRecord.fromCredentialRecord(ownCredential(account, id)).label(label).build());

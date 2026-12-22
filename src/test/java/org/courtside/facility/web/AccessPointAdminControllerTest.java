@@ -81,6 +81,17 @@ class AccessPointAdminControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void givenANameOfExactlyItsLengthWithAnEmoji_whenCreatingAnAccessPoint_thenItIsAccepted() throws Exception {
+        // given
+        String name = "x".repeat(59) + "\uD83C\uDFBE";
+
+        // when / then
+        create("{\"name\": \"%s\", \"courtIds\": [], \"staticCode\": null}".formatted(name))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value(name));
+    }
+
+    @Test
     void givenAnAccessPoint_whenRenamingItAndReplacingCourtsAndCode_thenEveryFieldIsReplaced() throws Exception {
         // given
         String id = createdId("North gate", courtOne, "123456");

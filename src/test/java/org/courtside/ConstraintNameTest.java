@@ -1,66 +1,48 @@
 package org.courtside;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeSet;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class ConstraintNameTest {
+class ConstraintNameTest extends AbstractIntegrationTest {
 
-    private static final Pattern DECLARATION = Pattern.compile(
-            "static final String \\w*CONSTRAINT\\w*\\s*=\\s*\\n?\\s*\"([^\"]+)\"");
+    private static final Pattern NAME = Pattern.compile("static final String \\w+\\s*=\\s*\"([a-z0-9]+(?:_[a-z0-9]+)+)\"");
+
+    @Autowired
+    private JdbcClient jdbc;
 
     @Test
-    void whenReadingEveryConstraintNameTheCodeMatchesOn_thenAMigrationDeclaresIt() throws IOException {
+    void givenTheMigratedSchema_whenReadingEveryConstraintNameTheCodeMatchesOn_thenTheSchemaHoldsIt() throws IOException {
         // given
-        TreeSet<String> named = new TreeSet<>();
-        try (Stream<Path> sources = Files.walk(Path.of("src/main/java"))) {
-            sources.filter(path -> path.toString().endsWith(".java"))
-                    .forEach(path -> collect(path, named));
-        }
-        String migrations = migrations();
+        List<String> held = jdbc.sql("SELECT conname FROM pg_constraint UNION SELECT indexname FROM pg_indexes")
+                .query(String.class).list();
 
         // when
-        List<String> missing = named.stream().filter(name -> !migrations.contains(name)).toList();
-
-        // then
-        assertThat(named)
-                .as("a constant naming a database constraint is how a violation is translated into"
-                        + " a typed failure; at least one is expected to exist")
-                .isNotEmpty();
-        assertThat(missing)
-                .as("a renamed constraint would degrade the typed failure into the generic"
-                        + " constraint-violation answer, silently and without a red test")
-                .isEmpty();
-    }
-
-    private static String migrations() throws IOException {
-        StringBuilder all = new StringBuilder();
-        try (Stream<Path> files = Files.walk(Path.of("src/main/resources/db/migration"))) {
-            for (Path file : files.filter(path -> path.toString().endsWith(".sql")).toList()) {
-                all.append(Files.readString(file));
+        TreeSet<String> named = new TreeSet<>();
+        try (Stream<Path> sources = Files.walk(Path.of("src/main/java"))) {
+            for (Path source : sources.filter(path -> path.toString().endsWith(".java")).toList()) {
+                String content = Files.readString(source);
+                if (content.contains("SqlConstraintViolation.matches(")) {
+                    NAME.matcher(content).results().forEach(result -> named.add(result.group(1)));
+                }
             }
         }
-        return all.toString();
-    }
 
-    private static void collect(Path source, TreeSet<String> named) {
-        try {
-            Matcher matcher = DECLARATION.matcher(Files.readString(source));
-            List<String> found = new ArrayList<>();
-            matcher.results().forEach(result -> found.add(result.group(1)));
-            named.addAll(found);
-        } catch (IOException e) {
-            throw new IllegalStateException("Cannot read " + source, e);
-        }
+        // then
+        assertThat(named).as("the constants are read whole").contains("court_allocation_no_overlap",
+                "user_account_unique_username", "waitlist_entry_one_open_per_account",
+                "opening_period_no_overlap", "court_closure_no_overlap");
+        assertThat(held).as("a renamed or dropped constraint turns the typed failure into a generic answer")
+                .containsAll(named);
     }
 }

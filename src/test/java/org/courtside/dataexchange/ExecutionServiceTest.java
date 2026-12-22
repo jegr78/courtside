@@ -501,6 +501,63 @@ class ExecutionServiceTest extends AbstractIntegrationTest {
                 .containsExactly(tuple("4711", 2));
     }
 
+    @Test
+    void givenAMemberWhoseRowLostACell_whenAFullSnapshotRuns_thenTheirMembershipStaysAndTheErrorNamesThem() {
+        // given
+        executions.execute(preview(TWO_MEMBERS, SnapshotMode.FULL_SNAPSHOT), false, actor);
+        UUID previewId = preview("""
+                Member number,First name,Last name,Email
+                4711,Jane,jane.doe@example.org
+                """, SnapshotMode.FULL_SNAPSHOT);
+
+        // when
+        var resolved = previews.read(previewId).changeSet();
+
+        // then
+        assertThat(resolved.changes()).as("only the member the file does not name leaves")
+                .extracting(ResolvedChangeSet.PersonChange::externalId).containsExactly("4712");
+        assertThat(resolved.errors()).singleElement().satisfies(error -> {
+            assertThat(error.code()).isEqualTo("import.snapshot.row.cellsMissing");
+            assertThat(error.params()).containsEntry("memberNumber", "4711");
+        });
+    }
+
+    @Test
+    void givenAMemberUnlinkedAfterThePreview_whenExecuting_thenTheRunIsRefusedAndTheyStayAsTheyAre() {
+        // given
+        executions.execute(preview(TWO_MEMBERS, SnapshotMode.FULL_SNAPSHOT), false, actor);
+        UUID previewId = preview("""
+                Member number,First name,Last name,Email
+                4711,Janet,Doe,jane.doe@example.org
+                4712,John,Roe,john.roe@example.org
+                """, SnapshotMode.FULL_SNAPSHOT);
+        UUID jane = personIdsOf(source).get("4711");
+        references.list(source, null, 10).items().stream()
+                .filter(link -> link.personId().equals(jane))
+                .forEach(link -> references.unlink(source, link.referenceId()));
+
+        // when / then
+        assertThatThrownBy(() -> executions.execute(previewId, false, actor))
+                .isInstanceOfSatisfying(ImportPreviewStaleException.class, refusal -> {
+                    assertThat(refusal.getCode()).isEqualTo("import.preview.stale");
+                    assertThat(refusal.getParams()).containsEntry("personIds", List.of(jane.toString()));
+                });
+        assertThat(persons.findById(jane).orElseThrow().getFirstName()).isEqualTo("Jane");
+    }
+
+    @Test
+    void givenTheClubHoldsAnAddressInAnotherLetterCase_whenPreviewed_thenItsReadersAreCounted() {
+        // given
+        identity.createPerson("Mary", "Major", "Jane.Doe@Example.org");
+
+        // when
+        int counted = persons.countByAddressIn(List.of("jane.doe@example.org")).stream()
+                .mapToInt(row -> ((Number) row[1]).intValue()).sum();
+
+        // then
+        assertThat(counted).isOne();
+    }
+
     private UUID sourceWithDefaultType(UUID membershipTypeId) {
         return sources.create("contributing-system", "Contributing members", ",", "UTF-8",
                 ColumnLayout.headers(Map.of("Member number", CanonicalField.EXTERNAL_ID,

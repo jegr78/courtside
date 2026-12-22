@@ -473,6 +473,17 @@ class CreditLedgerTest extends AbstractIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"query\":\"%s\"}".formatted(query));
     }
 
+    @Test
+    void givenANoteOfExactlyItsLengthWithAnEmoji_whenTheTreasurerRecordsAnEntry_thenItIsStored() throws Exception {
+        // given
+        String note = "x".repeat(199) + "\uD83C\uDFBE";
+
+        // when / then
+        record("miles.richard", johnAccount, "CREDIT", 2000, note, true)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.note").value(note));
+    }
+
     private ResultActions record(String username, UUID account, String kind, int amountMinor, String note,
                                  boolean recentlyProven) throws Exception {
         return record(username, account, kind, amountMinor, note, recentlyProven, UUID.randomUUID().toString());
