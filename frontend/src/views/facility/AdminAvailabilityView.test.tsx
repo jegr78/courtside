@@ -340,4 +340,39 @@ describe("AdminAvailabilityView", () => {
     expect(ask, "an impossible range has no bookings to count").not.toHaveBeenCalled();
     expect(screen.queryByTestId("court-closure-affected")).not.toBeInTheDocument();
   });
+
+  it("given a half-described holiday, when another entry is opened, then the page asks before the draft goes", async () => {
+    // given
+    show();
+    await screen.findByTestId("opening-period-form");
+    fireEvent.change(screen.getByTestId("opening-period-name"), { target: { value: "Summer season" } });
+
+    // when
+    await userEvent.click(screen.getByTestId("edit-opening-period-period-future"));
+    await userEvent.click(await screen.findByTestId("unsaved-changes-stay"));
+
+    // then
+    expect(screen.getByTestId("opening-period-name")).toHaveValue("Summer season");
+
+    // when
+    await userEvent.click(screen.getByTestId("edit-opening-period-period-future"));
+    await userEvent.click(await screen.findByTestId("unsaved-changes-discard"));
+
+    // then
+    expect(screen.getByTestId("opening-period-name")).toHaveValue("Founding day");
+  });
+
+  it("given a half-described closure, when another one is opened, then the page asks before the draft goes", async () => {
+    // given
+    show();
+    await screen.findByTestId("opening-period-form");
+    fireEvent.change(screen.getByTestId("court-closure-name"), { target: { value: "New lines" } });
+
+    // when
+    await userEvent.click(screen.getByTestId("edit-court-closure-closure-1"));
+
+    // then
+    expect(await screen.findByTestId("unsaved-changes")).toBeInTheDocument();
+    expect(screen.getByTestId("court-closure-name")).toHaveValue("New lines");
+  });
 });

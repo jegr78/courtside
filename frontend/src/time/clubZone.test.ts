@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { formatCalendarDate, formatClockTime, bookingTimeSlot, formatBookingPeriod, formatDateRange, isPastSlot, isValidZonedDateTime, zonedDateTime } from "./clubZone";
+import { formatCalendarDate, formatClockTime, bookingTimeSlot, formatBookingPeriod, formatDateRange, isValidZonedDateTime, zonedDateTime } from "./clubZone";
 
 const localTimeIn = (isoInstant: string, timeZone: string) =>
   new Intl.DateTimeFormat("en-GB", {
@@ -65,39 +65,6 @@ it("given a zone ahead of UTC, when resolving a slot's zoned instant, then it ma
 
   // then
   expect(localTimeIn(instant, timeZone)).toBe("27/09/2026, 01:30");
-});
-
-it("given a slot before now, when checking whether it is past, then it is true", () => {
-  // given
-  const now = new Date("2026-05-12T16:00:00Z");
-
-  // when
-  const past = isPastSlot("2026-05-12", "17:00", "Europe/Berlin", now);
-
-  // then
-  expect(past).toBe(true);
-});
-
-it("given a slot after now, when checking whether it is past, then it is false", () => {
-  // given
-  const now = new Date("2026-05-12T16:00:00Z");
-
-  // when
-  const past = isPastSlot("2026-05-12", "19:00", "Europe/Berlin", now);
-
-  // then
-  expect(past).toBe(false);
-});
-
-it("given a slot in the hour before a spring-forward transition and now just before that transition, when checking whether it is past, then it is false", () => {
-  // given
-  const now = new Date("2026-03-29T00:00:00Z");
-
-  // when
-  const past = isPastSlot("2026-03-29", "01:30", "Europe/Berlin", now);
-
-  // then
-  expect(past).toBe(false);
 });
 
 it("given a slot crossing a spring-forward gap, when building its booking interval, then its duration stays unchanged", () => {

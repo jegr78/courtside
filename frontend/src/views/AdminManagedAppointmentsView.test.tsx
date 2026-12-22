@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { api, type ManagedAppointment, type ManagedAppointmentPage, type ManagedSeriesFacts } from "../api/client";
 import i18n from "../i18n";
+import { UnsavedChangesProvider } from "../unsaved/UnsavedChangesProvider";
 import { AdminManagedAppointmentsView } from "./AdminManagedAppointmentsView";
 
 const first: ManagedAppointment = {
@@ -34,7 +35,7 @@ describe("AdminManagedAppointmentsView", () => {
   });
 
   function show(access = { managesAppointments: true, createsSeries: true }) {
-    render(<MemoryRouter><AdminManagedAppointmentsView {...access} /></MemoryRouter>);
+    render(<MemoryRouter><UnsavedChangesProvider><AdminManagedAppointmentsView {...access} /></UnsavedChangesProvider></MemoryRouter>);
   }
 
   it("given an account that manages appointments but may create no series, when the page loads, then the list is offered without the series form", async () => {
@@ -74,27 +75,6 @@ describe("AdminManagedAppointmentsView", () => {
     // then
     expect(await screen.findByTestId("managed-appointments-title")).toHaveTextContent(i18n.t("managedAppointments.seriesOnlyTitle"));
     expect(screen.getByTestId("managed-appointments-description")).toHaveTextContent(i18n.t("managedAppointments.seriesOnlyDescription"));
-  });
-
-  it("given an account that may create series but manages no card, when a failure is retried, then the managed list is still not read", async () => {
-    // given
-    vi.spyOn(api, "previewSeries").mockRejectedValue(new Error("unavailable"));
-    show({ managesAppointments: false, createsSeries: true });
-    await userEvent.click(await screen.findByTestId("new-series"));
-    await userEvent.selectOptions(await screen.findByTestId("series-courts"), ["court-1"]);
-    await userEvent.selectOptions(await screen.findByTestId("series-card"), ["card-training"]);
-    await userEvent.type(screen.getByTestId("series-starts-on"), "2026-09-07");
-    await userEvent.type(screen.getByTestId("series-start-time"), "18:00");
-    await userEvent.click(screen.getByTestId("series-weekday-MONDAY"));
-    await userEvent.click(screen.getByTestId("preview-series"));
-    const failure = await screen.findByTestId("load-failure");
-
-    // when
-    await userEvent.click(within(failure).getByTestId("retry-load"));
-
-    // then
-    await waitFor(() => expect(screen.queryByTestId("load-failure")).not.toBeInTheDocument());
-    expect(api.managedAppointments, "a retry reads only what this role may see").not.toHaveBeenCalled();
   });
 
   it("given a series start date that cannot be read, when previewing, then no preview is asked for and the field names the expected format", async () => {

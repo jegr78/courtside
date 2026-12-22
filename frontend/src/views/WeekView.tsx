@@ -10,6 +10,7 @@ import {
   type ReservedSlot
 } from "../api/client";
 import { warnAbout } from "../api/failureWarning";
+import { offlineMemberState } from "../offlineBookings";
 import { useReportedFailure } from "../failures/useReportedFailure";
 import { Alert } from "../components/Alert";
 import { LoadFailure } from "../components/LoadFailure";
@@ -92,6 +93,13 @@ interface DayPlanCellProps {
 }
 const systemClock = () => new Date();
 
+// A member who never returns to their bookings would otherwise carry the state before this change to the door.
+function refreshKeptBookings(): void {
+  void offlineMemberState()
+    .then((kept) => kept ? api.personalBookings() : undefined)
+    .catch((failure: unknown) => warnAbout("The offline bookings were not refreshed", failure));
+}
+
 export function WeekView({ today, clock = systemClock, canBook = true,
   canChooseSeveralCourts = false, offline = false, currency, memberFeatures = true }: WeekViewProps) {
   const { t, i18n } = useTranslation();
@@ -131,7 +139,8 @@ export function WeekView({ today, clock = systemClock, canBook = true,
     if (offline) return () => { active = false; };
     const browserWeek = addDays(startOfWeek(new Date(referenceInstant.getFullYear(), referenceInstant.getMonth(),
       referenceInstant.getDate())), weekOffset * 7);
-    const range = { from: formatDate(addDays(browserWeek, -1)), to: formatDate(addDays(browserWeek, 7)) };
+    // The club can already be in the week before or after the browser's.
+    const range = { from: formatDate(addDays(browserWeek, -7)), to: formatDate(addDays(browserWeek, 13)) };
     void Promise.all([api.bookingGrid(range), api.courts(), api.bookingCardLegend()])
       .then(async ([grid, courts, currentBookingCards]) => {
         const clubToday = dateInTimeZone(referenceInstant, grid.timeZone);
@@ -525,7 +534,7 @@ export function WeekView({ today, clock = systemClock, canBook = true,
         </li>)}
       </ul>
     </Alert>}
-    {!offline && !data && !error && <LoadingStatus className="mt-6" />}
+    {!offline && !data && !error && !loadError && <LoadingStatus className="mt-6" />}
     {data && !hasCourts && <p data-testid="court-plan-empty" className="text-muted mt-6">{t("week.noCourtOpen")}</p>}
     {data && hasCourts && <div className="desktop-current-time mt-4 flex justify-end">
       <Button variant="secondary" type="button" data-testid="current-time" onClick={() => isToday
@@ -635,6 +644,7 @@ export function WeekView({ today, clock = systemClock, canBook = true,
       created={async () => {
         setBookingSelection(undefined);
         setSuccess(t("booking.created"));
+        refreshKeptBookings();
         try {
           await refreshDate(bookingSelection.date);
         } catch (failure) {
@@ -668,6 +678,7 @@ export function WeekView({ today, clock = systemClock, canBook = true,
       cancelled={async () => {
         setCancellation(undefined);
         setSuccess(t("booking.cancelledSuccess"));
+        refreshKeptBookings();
         try {
           await refreshDate(selectedDate);
         } catch (failure) {

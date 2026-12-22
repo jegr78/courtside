@@ -316,14 +316,26 @@ export function App() {
     if (club) applyBranding(club);
   }, [club]);
 
+  const returning = useRef<AbortController>(undefined);
+  useEffect(() => () => returning.current?.abort(), []);
+
   useEffect(() => {
-    const wentOffline = () => setOffline(true);
+    const wentOffline = () => {
+      returning.current?.abort();
+      setOffline(true);
+    };
     // Identified before the session lifts the offline state, so an unknown build is never shown in between.
     const cameOnline = () => {
+      returning.current?.abort();
+      const attempt = returning.current = new AbortController();
+      const invalidations = sessionInvalidations.current;
       loadClub();
       void (source ? Promise.resolve() : identify(undefined, false))
-        .then(() => refreshSession())
+        .then(() => retryTransient(() => invalidations === sessionInvalidations.current ? refreshSession(attempt.signal) : Promise.resolve(), {
+          signal: attempt.signal, refused: (failure) => warnAbout("Session refresh failed", failure)
+        }))
         .catch((failure: unknown) => {
+          if (attempt.signal.aborted) return;
           warnAbout("Session refresh failed", failure);
           setOffline(true);
         });

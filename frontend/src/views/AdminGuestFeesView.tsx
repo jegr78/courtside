@@ -1,7 +1,10 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type GuestFeePeriod, type GuestFeeReport } from "../api/client";
 import { Alert } from "../components/Alert";
+import { LoadFailure } from "../components/LoadFailure";
+import { LoadingStatus } from "../components/LoadingGroup";
+import { useRetry } from "../failures/useRetry";
 import { Button } from "../components/Button";
 import { TextField } from "../components/TextField";
 import { downloadBlob } from "../downloads/downloadJson";
@@ -19,23 +22,26 @@ export function AdminGuestFeesView() {
   const [fields, setFields] = useState<GuestFeePeriod>({ from: "", to: "" });
   const [separator, setSeparator] = useState(";");
   const [running, setRunning] = useState(false);
+  const [loadAttempt, retryLoad] = useRetry();
 
+  const question = useRef(0);
   useEffect(() => {
-    let active = true;
+    const asked = ++question.current;
     void api.guestFees().then((read) => {
-      if (!active) return;
+      if (asked !== question.current) return;
       setReport(read);
       setFields({ from: read.from, to: read.to });
-    }).catch(reportFailure);
+    }).catch((failure: unknown) => { if (asked === question.current) reportFailure(failure); });
     return () => {
-      active = false;
+      question.current += 1;
     };
-  }, [reportFailure]);
+  }, [loadAttempt, reportFailure]);
 
   async function read(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (running) return;
     setRunning(true);
+    question.current += 1;
     try {
       setReport(await api.guestFees(fields));
       clear();
@@ -72,7 +78,9 @@ export function AdminGuestFeesView() {
         value={fields.to} onValueChange={(value) => setFields((current) => ({ ...current, to: value }))} />
       <Button variant="secondary" data-testid="guest-fees-read" type="submit" disabled={running}>{t("admin.statistics.read")}</Button>
     </form>
-    {error && <Alert testId="guest-fees-error">{error}</Alert>}
+    {report
+      ? error && <Alert testId="guest-fees-error">{error}</Alert>
+      : error ? <LoadFailure message={error} retry={() => { clear(); retryLoad(); }} /> : <LoadingStatus />}
     {report && <div data-testid="guest-fees-report" className="grid min-w-0 gap-4">
       <p data-testid="guest-fees-period" className="text-muted">
         {t("admin.usage.period", { from: formatCalendarDate(report.from, language), to: formatCalendarDate(report.to, language) })}

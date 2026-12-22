@@ -10,6 +10,7 @@ import { differs } from "../../unsaved/differs";
 import { SaveBar } from "../../unsaved/SaveBar";
 import { saveInTurn } from "../../unsaved/saveInTurn";
 import { useUnsavedForm } from "../../unsaved/useUnsavedForm";
+import { useRetry } from "../../failures/useRetry";
 import { FacilityPage } from "./FacilityPage";
 import { useSaving } from "./useSaving";
 
@@ -33,16 +34,17 @@ function validNumber(entry: string): boolean {
 
 export function AdminCourtsView() {
   const { t } = useTranslation();
-  const { club, error: clubError } = useClubConfiguration();
+  const { club, error: clubError, load: loadClub } = useClubConfiguration();
   const [courts, setCourts] = useState<AdminCourt[]>();
   const [entries, setEntries] = useState<Record<string, CourtEntry>>({});
   const [refused, setRefused] = useState<ReadonlySet<string>>(new Set());
   const { error, success, pending, reportError, refuse, clear, save } = useSaving();
+  const [loadAttempt, retryLoad] = useRetry();
   const newCourt = useUnsavedForm("court:new");
 
   useEffect(() => {
     void api.adminCourts().then(setCourts).catch(reportError);
-  }, [reportError]);
+  }, [loadAttempt, reportError]);
 
   const edited = (courts ?? []).filter((court) => court.id in entries && differs(entries[court.id], stored(court)));
   const saving = pending.has(MARK);
@@ -107,7 +109,8 @@ export function AdminCourtsView() {
     });
   }
 
-  return <FacilityPage testId="admin-courts-view" title={t("admin.facility.courts")} error={error ?? clubError} success={success}>
+  return <FacilityPage testId="admin-courts-view" title={t("admin.facility.courts")} error={error ?? clubError} success={success}
+                       retry={() => { clear(); loadClub(); retryLoad(); }}>
     {courts !== undefined && club !== undefined && <>
       <form noValidate {...newCourt.form} onSubmit={(event) => void create(event)} className="grid gap-4 rounded-xl border p-4">
         <h2 className="font-bold">{t("admin.facility.newCourt")}</h2>

@@ -12,6 +12,7 @@ import { differs } from "../../unsaved/differs";
 import { SaveBar } from "../../unsaved/SaveBar";
 import { CardPreview } from "./CardPreview";
 import { AllowedRoleCheckboxes, BookingRules, Checkbox, CardColorField, AmountField, ManagingRoleCheckboxes, PlayerCounts } from "./cardControls";
+import { useRetry } from "../../failures/useRetry";
 import { FacilityPage } from "./FacilityPage";
 import { useSaving } from "./useSaving";
 
@@ -27,13 +28,14 @@ export function AdminBookingCardView() {
   const { t, i18n } = useTranslation();
   const location = useLocation();
   const { cardId = "" } = useParams();
-  const { club, error: clubError } = useClubConfiguration();
+  const { club, error: clubError, load: loadClub } = useClubConfiguration();
   const [card, setCard] = useState<BookingCard>();
   const [missing, setMissing] = useState(false);
   const [confirmed, setConfirmed] = useState<BookingCard>();
   const [feeDraft, setFeeDraft] = useState<string>();
   const [priceDraft, setPriceDraft] = useState<string>();
-  const { error, failure, success, pending, reportError, save } = useSaving();
+  const { error, failure, success, pending, reportError, save, clear } = useSaving();
+  const [loadAttempt, retryLoad] = useRetry();
   const [created, setCreated] = useState(() => arrivedFromCardCreation(location.state as unknown));
   const disabled = pending.has(MARK);
   const feeInvalid = feeDraft !== undefined && club !== undefined && parseMinor(feeDraft, club.currency) === undefined;
@@ -49,7 +51,7 @@ export function AdminBookingCardView() {
         setConfirmed(found);
       })
       .catch(reportError);
-  }, [cardId, reportError]);
+  }, [cardId, loadAttempt, reportError]);
 
   function confirm(changed: BookingCard) {
     setCreated(false);
@@ -107,6 +109,7 @@ export function AdminBookingCardView() {
     testId="admin-booking-card-view"
     title={confirmed?.label ?? t("admin.facility.cards")}
     error={error ?? (missing ? t("admin.facility.cardNotFound") : undefined) ?? clubError}
+    retry={missing ? undefined : () => { clear(); loadClub(); retryLoad(); }}
     success={success ?? (created ? t("admin.facility.cardCreated") : undefined)}
   >
     {card !== undefined && club !== undefined && <>

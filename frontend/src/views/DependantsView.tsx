@@ -3,7 +3,7 @@ import { useProofContinuation } from "../security/useProofContinuation";
 import { ReauthenticationCode } from "../components/ReauthenticationCode";
 import { reauthenticateForm } from "../security/reauthentication";
 import { securityKeyFailure } from "../security/webauthn";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { api, ApiError, type Dependant, type GuardianGrant, type PersonalBooking, type PublicCourt } from "../api/client";
@@ -118,15 +118,20 @@ function DependantBookings({ dependant, cancels, refused, acted }: {
   const [cancelling, setCancelling] = useState<PersonalBooking>();
   const [success, setSuccess] = useState<string>();
   const { message: error, report, clear } = useReportedFailure();
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadVersion = useRef(0);
 
   const load = useCallback(async () => {
+    const version = ++loadVersion.current;
     try {
       const [page, available] = await Promise.all([api.dependantBookings(dependant.personId), api.courts()]);
+      if (version !== loadVersion.current) return;
       setBookings(page.items);
       setNextCursor(page.nextCursor ?? undefined);
       setCourts(available);
       clear();
     } catch (failure) {
+      if (version !== loadVersion.current) return;
       if (relationshipChanged(failure)) await refused(failure);
       else report(failure);
     }
@@ -135,14 +140,20 @@ function DependantBookings({ dependant, cancels, refused, acted }: {
   useEffect(() => { void load(); }, [load]);
 
   async function loadMore() {
-    if (!nextCursor) return;
+    if (!nextCursor || loadingMore) return;
+    const version = loadVersion.current;
+    setLoadingMore(true);
     try {
       const page = await api.dependantBookings(dependant.personId, { cursor: nextCursor });
+      if (version !== loadVersion.current) return;
       setBookings((current) => [...(current ?? []), ...page.items]);
       setNextCursor(page.nextCursor ?? undefined);
     } catch (failure) {
+      if (version !== loadVersion.current) return;
       if (relationshipChanged(failure)) await refused(failure);
       else report(failure);
+    } finally {
+      setLoadingMore(false);
     }
   }
 
@@ -154,7 +165,7 @@ function DependantBookings({ dependant, cancels, refused, acted }: {
     {bookings && club && <BookingSection testId="dependant-booking-list" empty={t("dependants.noBookings", { name })} bookings={bookings}
       courtNames={courtNames} locale={i18n.language} timeZone={club.timeZone} actionable={cancels} movable={false}
       action={({ booking }) => { setSuccess(undefined); setCancelling(booking); }} t={t} />}
-    {nextCursor && <Button variant="secondary" data-testid="dependant-load-more-bookings" className="justify-self-start"
+    {nextCursor && <Button variant="secondary" data-testid="dependant-load-more-bookings" className="justify-self-start" disabled={loadingMore}
       onClick={() => void loadMore()}>{t("dependants.loadMoreBookings")}</Button>}
     {cancelling && club && <CancelDialog booking={cancelling} seriesBookings={[]} incompleteSeries={false} timeZone={club.timeZone}
       closed={() => setCancelling(undefined)}

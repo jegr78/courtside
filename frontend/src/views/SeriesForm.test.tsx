@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type PublicCourt, type SeriesPreview } from "../api/client";
 import i18n from "../i18n";
+import { UnsavedChangesProvider } from "../unsaved/UnsavedChangesProvider";
+import { UnsavedCount } from "../test/UnsavedCount";
 import { SeriesCreatedNotice, SeriesForm } from "./SeriesForm";
 
 const courts: PublicCourt[] = [
@@ -19,7 +21,9 @@ const preview: SeriesPreview = {
 };
 
 function show(created = vi.fn().mockResolvedValue(undefined)) {
-  render(<SeriesForm timeZone="Europe/Berlin" courts={courts} created={created} reportError={vi.fn()} />);
+  render(<UnsavedChangesProvider><UnsavedCount />
+    <SeriesForm timeZone="Europe/Berlin" courts={courts} opened={vi.fn()} created={created} />
+  </UnsavedChangesProvider>);
   return created;
 }
 
@@ -53,6 +57,41 @@ describe("SeriesForm", () => {
       .querySelector<HTMLOptionElement>('option[value="court-2"]');
     expect(unnamed).toHaveTextContent("Court 2");
     expect(unnamed).not.toHaveTextContent(/^2$/);
+  });
+
+  it("given the booking cards cannot be read, when the board tries again, then the typed series stays and the cards arrive", async () => {
+    // given
+    vi.mocked(api.bookingCards).mockRejectedValueOnce(new Error("unavailable"));
+    show();
+    await userEvent.click(await screen.findByTestId("new-series"));
+    await userEvent.type(screen.getByTestId("series-start-time"), "18:00");
+
+    // when
+    await userEvent.click(await screen.findByTestId("retry-load"));
+
+    // then
+    await waitFor(() => expect(screen.getByTestId("series-card").querySelector('option[value="card-1"]')).not.toBeNull());
+    expect(screen.getByTestId("series-start-time")).toHaveValue("06:00 PM");
+    expect(screen.queryByTestId("load-failure")).not.toBeInTheDocument();
+  });
+
+  it("given a described series, when it is neither created nor cancelled, then it counts as unsaved work", async () => {
+    // given
+    show();
+    await userEvent.click(await screen.findByTestId("new-series"));
+    expect(screen.getByTestId("unsaved-count"), "an untouched form holds nothing").toHaveTextContent("0");
+
+    // when
+    await userEvent.click(screen.getByTestId("series-weekday-MONDAY"));
+
+    // then
+    expect(screen.getByTestId("unsaved-count")).toHaveTextContent("1");
+
+    // when
+    await userEvent.click(screen.getByTestId("cancel-series"));
+
+    // then
+    expect(screen.getByTestId("unsaved-count")).toHaveTextContent("0");
   });
 
   it("given the page's level-one heading, when the form opens, then its title follows one level below", async () => {
@@ -314,5 +353,22 @@ describe("SeriesForm", () => {
 
     // then
     expect(await screen.findByTestId("confirm-series")).toHaveTextContent(/^Create 2 appointments$/);
+  });
+
+  it("given a refused preview, when the corrected rule is previewed, then the refusal leaves the form", async () => {
+    // given
+    vi.spyOn(api, "previewSeries").mockRejectedValueOnce(new Error("unavailable")).mockResolvedValue(preview);
+    show();
+    await describeRule();
+    await userEvent.click(screen.getByTestId("preview-series"));
+    expect(await screen.findByTestId("series-error")).toBeInTheDocument();
+    expect(screen.queryByTestId("retry-load"), "the preview button repeats a refused preview").not.toBeInTheDocument();
+
+    // when
+    await userEvent.click(screen.getByTestId("preview-series"));
+
+    // then
+    expect(await screen.findByTestId("series-creatable-count")).toBeInTheDocument();
+    expect(screen.queryByTestId("series-error")).not.toBeInTheDocument();
   });
 });

@@ -31,10 +31,6 @@ export async function offlineMemberState(): Promise<OfflineMemberState | undefin
   return { session: { authenticated: true, roles: ["MEMBER"], passwordChangeRequired: false }, clubName };
 }
 
-export async function offlineMemberSession(): Promise<SessionStatus | undefined> {
-  return (await offlineMemberState())?.session;
-}
-
 async function offlinePage(): Promise<OfflinePage | undefined> {
   if (!("caches" in globalThis)) return undefined;
   const [cache, control] = await Promise.all([

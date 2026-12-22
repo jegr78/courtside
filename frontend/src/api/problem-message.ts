@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 import i18n from "../i18n";
 import { formatMinor } from "../money";
-import { formatClockTime, formatTime } from "../time/clubZone";
+import { formatClockTime, formatTime, knownClubTimeZone } from "../time/clubZone";
 import { ApiError, type Problem } from "./client";
 import type { Translate } from "../i18n";
 
@@ -62,7 +62,7 @@ function amounts(params: Record<string, unknown>): Record<string, string> {
 // A deadline already behind the reader picks the key's "_past" wording instead of naming a time gone by.
 function instants(params: Record<string, unknown>): Record<string, string> {
   const locale = i18n.resolvedLanguage ?? i18n.language;
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const timeZone = knownClubTimeZone();
   const present = instantParams.flatMap((name) => {
     const value = params[name];
     return typeof value === "string" && !Number.isNaN(Date.parse(value)) ? [[name, value] as const] : [];

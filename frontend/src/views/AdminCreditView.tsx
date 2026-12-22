@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiError, type CreditEntry, type CreditEntryRequest, type CreditEntryRequestKind, type CreditHolder, type CreditPageOptions, type PayPalRefundOption, type PayPalRefundStatus } from "../api/client";
 import { idempotencyKey } from "../api/idempotency";
@@ -19,6 +19,7 @@ import { reauthenticateForm } from "../security/reauthentication";
 import { useProofContinuation } from "../security/useProofContinuation";
 import { securityKeyFailure } from "../security/webauthn";
 import { useUnsavedForm } from "../unsaved/useUnsavedForm";
+import { useUnsavedQuestion } from "../unsaved/useUnsavedQuestion";
 import { CreditLedger, type PayPalRefunds } from "./CreditLedger";
 import { useCreditLedger } from "./useCreditLedger";
 
@@ -32,6 +33,10 @@ function searchTerm(query: string): string | undefined {
   return trimmed.length >= PERSON_SEARCH_MIN_LENGTH ? trimmed : undefined;
 }
 
+type UnansweredEntry = { entry: CreditEntryRequest; key: string };
+
+const entryMark = (accountId: string) => `credit:${accountId}`;
+
 export function AdminCreditView() {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? "de";
@@ -39,6 +44,9 @@ export function AdminCreditView() {
   const [holders, setHolders] = useState<CreditHolder[]>();
   const [listed, setListed] = useState(0);
   const [chosen, setChosen] = useState<CreditHolder>();
+  // Kept beside the accounts, so choosing another one and returning still repeats a lost entry under its key.
+  const [unanswered] = useState(() => new Map<string, UnansweredEntry>());
+  const { ask, question } = useUnsavedQuestion();
   const { message: listError, report: reportList, clear: clearList } = useReportedFailure();
   const term = searchTerm(query);
 
@@ -56,6 +64,10 @@ export function AdminCreditView() {
       window.clearTimeout(timeout);
     };
   }, [term, listed, clearList, reportList]);
+
+  function choose(holder: CreditHolder) {
+    ask(chosen && chosen.accountId !== holder.accountId ? [entryMark(chosen.accountId)] : [], () => setChosen(holder));
+  }
 
   return <section data-testid="admin-credit-view" className="surface-panel grid min-w-0 gap-8 rounded-2xl border p-4 shadow-[0_20px_50px_var(--cs-shadow)] [&>*]:max-w-5xl sm:p-8">
     <div className="grid gap-3">
@@ -85,7 +97,7 @@ export function AdminCreditView() {
               {holders.map((holder) => <tr key={holder.accountId} data-testid="credit-holder" className="border-b">
                 <td className="py-2 pr-4">
                   <button type="button" data-testid="credit-holder-open" aria-pressed={chosen?.accountId === holder.accountId}
-                    className="focus-ring rounded font-semibold underline underline-offset-4" onClick={() => setChosen(holder)}>
+                    className="focus-ring rounded font-semibold underline underline-offset-4" onClick={() => choose(holder)}>
                     {`${holder.lastName}, ${holder.firstName}`}
                   </button>
                 </td>
@@ -98,7 +110,8 @@ export function AdminCreditView() {
           </table>
         </div>}
     </section>}
-    {chosen && <CreditAccount key={chosen.accountId} holder={chosen} recorded={() => setListed((count) => count + 1)} />}
+    {question}
+    {chosen && <CreditAccount key={chosen.accountId} holder={chosen} unanswered={unanswered} recorded={() => setListed((count) => count + 1)} />}
   </section>;
 }
 
@@ -110,20 +123,23 @@ function refusedByTheLedger(failure: unknown): boolean {
 
 const OUTCOME_TONES: Record<PayPalRefundStatus, AlertTone> = { COMPLETED: "success", PENDING: "warning", FAILED: "error" };
 
-function CreditAccount({ holder, recorded }: { holder: CreditHolder; recorded: () => void }) {
+function CreditAccount({ holder, unanswered, recorded }: {
+  holder: CreditHolder;
+  unanswered: Map<string, UnansweredEntry>;
+  recorded: () => void;
+}) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? "de";
   const { club } = useClubConfiguration();
   const { accountId } = holder;
   const load = useCallback((options: CreditPageOptions) => api.creditEntries(accountId, options), [accountId]);
   const ledger = useCreditLedger(load);
-  const entryForm = useUnsavedForm(`credit:${accountId}`);
+  const entryForm = useUnsavedForm(entryMark(accountId));
   const proofContinuation = useProofContinuation(accountId);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const [success, setSuccess] = useState<string>();
   const [retry, setRetry] = useState<{ send: () => Promise<void> }>();
-  const unanswered = useRef<{ entry: CreditEntryRequest; key: string }>(undefined);
   const [refundOptions, setRefundOptions] = useState<ReadonlyMap<string, PayPalRefundOption>>(new Map());
   const [refundOptionsFailure, setRefundOptionsFailure] = useState<string>();
   const [refunding, setRefunding] = useState<CreditEntry>();
@@ -168,15 +184,22 @@ function CreditAccount({ holder, recorded }: { holder: CreditHolder; recorded: (
     }
   }
 
+  function answered(key: string) {
+    if (unanswered.get(accountId)?.key === key) unanswered.delete(accountId);
+  }
+
   async function send(entry: CreditEntryRequest, key: string) {
     setPending(true);
     setError(undefined);
     setSuccess(undefined);
     try {
       await api.recordCreditEntry(accountId, entry, key);
-      unanswered.current = undefined;
-      entryForm.form.ref.current?.reset();
-      entryForm.saved();
+      answered(key);
+      // Another account was opened meanwhile, and the mark may belong to this one's newer form.
+      if (entryForm.form.ref.current) {
+        entryForm.form.ref.current.reset();
+        entryForm.saved();
+      }
       setSuccess(t("admin.credit.recorded"));
       recorded();
       await ledger.reload();
@@ -184,7 +207,7 @@ function CreditAccount({ holder, recorded }: { holder: CreditHolder; recorded: (
       if (failure instanceof ApiError && failure.problem?.type === RECENT_AUTH) {
         setRetry({ send: () => send(entry, key) });
       } else {
-        if (refusedByTheLedger(failure)) unanswered.current = undefined;
+        if (refusedByTheLedger(failure)) answered(key);
         setError(problemMessage(failure, t));
       }
     } finally {
@@ -209,11 +232,11 @@ function CreditAccount({ holder, recorded }: { holder: CreditHolder; recorded: (
       return;
     }
     const entry: CreditEntryRequest = { kind, amountMinor, note };
-    const previous = unanswered.current;
+    const previous = unanswered.get(accountId);
     const repeated = previous && previous.entry.kind === kind && previous.entry.amountMinor === amountMinor
       && previous.entry.note === note;
     const key = repeated ? previous.key : idempotencyKey();
-    unanswered.current = { entry, key };
+    unanswered.set(accountId, { entry, key });
     void send(entry, key);
   }
 

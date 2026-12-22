@@ -4,7 +4,7 @@ import de from "../locales/de";
 import en from "../locales/en";
 import { ApiError } from "./client";
 import { problemMessage, violationMessage } from "./problem-message";
-import { formatClockTime, formatTime } from "../time/clubZone";
+import { formatClockTime, formatTime, rememberClubTimeZone } from "../time/clubZone";
 
 beforeEach(async () => {
   await i18n.changeLanguage("en");
@@ -338,13 +338,14 @@ it("given a pending PayPal booking that holds its court until later, when a seco
   await i18n.changeLanguage("de");
   vi.useFakeTimers({ now: Date.parse("2026-05-12T10:05:00Z"), toFake: ["Date"] });
   const expiresAt = "2026-05-12T10:15:00Z";
-  const time = formatClockTime(formatTime(expiresAt, Intl.DateTimeFormat().resolvedOptions().timeZone), "de");
+  rememberClubTimeZone("Pacific/Auckland");
+  const time = formatClockTime(formatTime(expiresAt, "Pacific/Auckland"), "de");
 
   // when
   const message = violationMessage("booking.payment.pendingExists", { expiresAt }, i18n.t);
 
   // then
-  expect(message, "the hold's end reads as a clock time").toBe(i18n.t("booking.payment.pendingExists", { expiresAt: time }));
+  expect(message, "the hold's end reads as a clock time of the club").toBe(i18n.t("booking.payment.pendingExists", { expiresAt: time }));
   expect(message).toContain(time);
   expect(message, "the raw instant never reaches the player").not.toContain("2026-05-12");
 });

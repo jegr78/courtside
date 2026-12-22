@@ -107,7 +107,8 @@ const personalBookingsPlugins: PersonalBookingsPlugins = [{
       refreshedAt: page.refreshedAt,
       timeZone: page.timeZone,
       courts: page.courts,
-      clubName: page.clubName
+      clubName: page.clubName,
+      kept: true
     };
     const headers = new Headers(response.headers);
     headers.delete("content-length");
@@ -146,8 +147,10 @@ export default defineConfig({
         navigateFallback: "/index.html",
         runtimeCaching: [
           {
-            urlPattern: ({ request, url }) => request.method === "GET" && url.pathname === "/api/my/door-codes",
-            handler: "NetworkFirst",
+            // The page asks for the kept copy once it knows the connection carries nothing.
+            urlPattern: ({ request, url }) => request.method === "GET" && request.headers.has("X-Courtside-Kept-Copy")
+              && ["/api/my/bookings", "/api/my/participations", "/api/my/door-codes"].includes(url.pathname),
+            handler: "CacheOnly",
             options: {
               cacheName: "courtside-personal-bookings",
               plugins: personalBookingsPlugins
@@ -156,9 +159,10 @@ export default defineConfig({
           {
             urlPattern: ({ request, url }) => request.method === "GET" && !url.searchParams.has("cursor")
               && ((url.pathname === "/api/my/bookings" && (url.searchParams.get("view") ?? "UPCOMING") === "UPCOMING")
-                || url.pathname === "/api/my/participations"),
-            handler: "StaleWhileRevalidate",
+                || url.pathname === "/api/my/participations" || url.pathname === "/api/my/door-codes"),
+            handler: "NetworkFirst",
             options: {
+              networkTimeoutSeconds: 5,
               cacheName: "courtside-personal-bookings",
               plugins: personalBookingsPlugins
             }

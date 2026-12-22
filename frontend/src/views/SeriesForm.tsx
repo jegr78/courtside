@@ -4,12 +4,18 @@ import {
   api, type CreateSeriesRequest, type DayOfWeek, type Occurrence, type PublicBookingCard,
   type PublicCourt, type SeriesCreated, type SeriesPreview, type SeriesRuleRequest
 } from "../api/client";
+import { Alert } from "../components/Alert";
 import { Button } from "../components/Button";
+import { LoadFailure } from "../components/LoadFailure";
 import { TextField } from "../components/TextField";
 import { refuseUnparsedDrafts } from "../components/unparsedDrafts";
 import { formatBookingPeriod } from "../time/clubZone";
 import { violationMessage } from "../api/problem-message";
+import { useReportedFailure } from "../failures/useReportedFailure";
+import { useRetry } from "../failures/useRetry";
 import type { Translate } from "../i18n";
+import { differs } from "../unsaved/differs";
+import { useUnsavedMark } from "../unsaved/registry";
 
 const WEEKDAYS: DayOfWeek[] = [
   "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"
@@ -62,15 +68,17 @@ function chosenOf(preview: SeriesPreview): string[] {
     .map((occurrence) => occurrence.startsAt);
 }
 
-export function SeriesForm({ timeZone, courts, created, reportError }: {
+export function SeriesForm({ timeZone, courts, opened, created }: {
   timeZone: string;
   courts: PublicCourt[];
+  opened: () => void;
   created: (result: SeriesCreated, durationMinutes: number) => Promise<void>;
-  reportError: (failure: unknown) => void;
 }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const [cards, setCards] = useState<PublicBookingCard[]>([]);
+  const { message: cardsFailure, report: reportCards, clear: clearCards } = useReportedFailure();
+  const [loadAttempt, retryLoad] = useRetry();
   const [maxBookingMinutes, setMaxBookingMinutes] = useState<number>();
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [preview, setPreview] = useState<SeriesPreview>();
@@ -78,6 +86,8 @@ export function SeriesForm({ timeZone, courts, created, reportError }: {
   const [pending, setPending] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const restoresFocus = useRef(false);
+  const { message: error, report: reportError, clear } = useReportedFailure();
+  useUnsavedMark("booking-series", open && differs(draft, EMPTY));
 
   useEffect(() => {
     if (!open && restoresFocus.current) {
@@ -88,13 +98,14 @@ export function SeriesForm({ timeZone, courts, created, reportError }: {
 
   useEffect(() => {
     if (!open) return;
-    api.bookingCards().then(setCards).catch(reportError);
+    clearCards();
+    api.bookingCards().then(setCards).catch(reportCards);
     // A bound that cannot be read leaves the maximum unset; the server holds the rule regardless,
     // so failing to fill in a field's ceiling is not worth an error in front of the form.
     api.bookingEligibility()
       .then((eligibility) => setMaxBookingMinutes(eligibility.maxBookingMinutes ?? undefined))
       .catch(() => setMaxBookingMinutes(undefined));
-  }, [open, reportError]);
+  }, [clearCards, loadAttempt, open, reportCards]);
 
   // A preview answers one rule, so editing the rule afterwards takes its confirmation with it.
   function change(patch: Partial<Draft>) {
@@ -105,6 +116,7 @@ export function SeriesForm({ timeZone, courts, created, reportError }: {
 
   async function readPreview() {
     setPending(true);
+    clear();
     try {
       const answer = await api.previewSeries(ruleOf(draft));
       setPreview(answer);
@@ -118,6 +130,7 @@ export function SeriesForm({ timeZone, courts, created, reportError }: {
 
   async function create() {
     setPending(true);
+    clear();
     try {
       const body: CreateSeriesRequest = { ...ruleOf(draft), confirmedStarts: chosen };
       const answer = await api.createSeries(body);
@@ -142,13 +155,15 @@ export function SeriesForm({ timeZone, courts, created, reportError }: {
   }
 
   if (!open) {
-    return <Button ref={opener} variant="primary" data-testid="new-series" className="mt-6 justify-self-start" type="button" onClick={() => setOpen(true)}>
+    return <Button ref={opener} variant="primary" data-testid="new-series" className="mt-6 justify-self-start" type="button" onClick={() => { opened(); clear(); setOpen(true); }}>
       {t("series.new")}
     </Button>;
   }
 
   return <section data-testid="series-form" className="mt-6 grid gap-4 rounded-xl border p-4" aria-labelledby="series-title">
     <h2 id="series-title" className="text-xl font-bold">{t("series.new")}</h2>
+    {error && <Alert testId="series-error">{error}</Alert>}
+    {cardsFailure && <LoadFailure message={cardsFailure} retry={retryLoad} />}
 
     <div className="grid gap-2">
       <label className="font-semibold" htmlFor="series-courts">{t("series.courts")}</label>

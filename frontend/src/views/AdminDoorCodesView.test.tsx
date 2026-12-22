@@ -55,6 +55,6 @@ it("given a refused read, when the page opens, then the failure is shown and no 
   render(<AdminDoorCodesView />);
 
   // then
-  expect(await screen.findByTestId("door-codes-error")).toBeInTheDocument();
+  expect(await screen.findByTestId("load-failure")).toBeInTheDocument();
   expect(screen.queryByTestId("door-codes-table")).not.toBeInTheDocument();
 });

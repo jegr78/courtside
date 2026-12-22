@@ -20,6 +20,7 @@ import { useClubConfiguration } from "../club/registry";
 import { useRetry } from "../failures/useRetry";
 import { parseDate } from "../time/clubZone";
 import { dateTimeFormatter } from "../time/dateTimeFormatter";
+import { useUnsavedMark } from "../unsaved/registry";
 
 const CATEGORIES: RetentionCategory[] = ["BOOKINGS", "FORMER_MEMBERS", "EXTERNAL_ACCOUNTS"];
 const RECENT_AUTH = "urn:courtside:error:recent-authentication-required";
@@ -63,6 +64,8 @@ export function AdminRetentionView() {
 
   const monthsOf = (category: RetentionCategory) =>
     policies?.find((policy) => policy.category === category)?.retainMonths ?? undefined;
+  useUnsavedMark("retention-periods", CATEGORIES.some((category) => drafts[category] !== undefined
+    && drafts[category] !== String(monthsOf(category) ?? "")));
   const configured = CATEGORIES.some((category) => monthsOf(category) !== undefined);
   const instantDay = (instant: string) =>
     dateTimeFormatter(language, { dateStyle: "medium", timeZone: club?.timeZone }).format(new Date(instant));

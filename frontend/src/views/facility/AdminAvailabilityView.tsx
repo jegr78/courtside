@@ -10,6 +10,8 @@ import { TextField } from "../../components/TextField";
 import { dateInTimeZoneValue, formatDateRange, shortTime } from "../../time/clubZone";
 import { differs } from "../../unsaved/differs";
 import { useUnsavedMark } from "../../unsaved/registry";
+import { useRetry } from "../../failures/useRetry";
+import { useUnsavedQuestion } from "../../unsaved/useUnsavedQuestion";
 import { FacilityPage } from "./FacilityPage";
 import { useSaving } from "./useSaving";
 
@@ -31,14 +33,16 @@ const newClosure = (courtId = ""): ClosureDraft => ({ courtId, name: "", startsO
 
 export function AdminAvailabilityView() {
   const { t } = useTranslation();
-  const { club, error: clubError } = useClubConfiguration();
+  const { club, error: clubError, load: loadClub } = useClubConfiguration();
   const [periods, setPeriods] = useState<OpeningPeriod[]>();
   const [closures, setClosures] = useState<CourtClosure[]>();
   const [courts, setCourts] = useState<AdminCourt[]>();
   const [schedule, setSchedule] = useState<OpeningWeek[]>();
   const [period, setPeriod] = useState<PeriodDraft>(newPeriod);
   const [closure, setClosure] = useState<ClosureDraft>(newClosure);
-  const { error, success, pending, reportError, refuse, save } = useSaving();
+  const { error, success, pending, reportError, refuse, save, clear } = useSaving();
+  const [loadAttempt, retryLoad] = useRetry();
+  const { ask, question } = useUnsavedQuestion();
   const today = useMemo(() => dateInTimeZoneValue(new Date(), club?.timeZone), [club?.timeZone]);
 
   useEffect(() => {
@@ -51,7 +55,7 @@ export function AdminAvailabilityView() {
         setPeriod((current) => current.id ? current : newPeriod(loadedSchedule));
       })
       .catch(reportError);
-  }, [reportError]);
+  }, [loadAttempt, reportError]);
 
   const editedPeriod = periods?.find((entry) => entry.id === period.id);
   const editedClosure = closures?.find((entry) => entry.id === closure.id);
@@ -117,8 +121,10 @@ export function AdminAvailabilityView() {
 
   const loaded = periods && closures && courts && schedule && today;
   return <FacilityPage testId="admin-availability-view" title={t("admin.availability.title")}
-                       error={error ?? clubError} success={success}>
+                       error={error ?? clubError} success={success}
+                       retry={() => { clear(); loadClub(); retryLoad(); }}>
     {loaded && <div className="grid gap-6 lg:grid-cols-2">
+      {question}
       <section aria-labelledby="opening-periods-heading" className="grid content-start gap-4">
         <h2 id="opening-periods-heading" className="text-2xl font-bold">{t("admin.availability.periods")}</h2>
         <p className="text-sm text-[var(--cs-muted)]">{t("admin.availability.periodsHint")}</p>
@@ -128,7 +134,7 @@ export function AdminAvailabilityView() {
             startsOn: entry.startsOn, endsOn: entry.endsOn
           }))}
           today={today} disabled={pending.size > 0}
-          edit={(id) => setPeriod(toDraft(periods.find((entry) => entry.id === id)!))}
+          edit={(id) => ask(["opening-period"], () => setPeriod(toDraft(periods.find((entry) => entry.id === id)!)))}
           remove={(id) => removePeriod(periods.find((entry) => entry.id === id)!)} />
         <PeriodForm draft={period} schedule={schedule} today={today} started={!!editedPeriod && editedPeriod.startsOn < today}
                     affected={periodAffected}
@@ -144,7 +150,7 @@ export function AdminAvailabilityView() {
             startsOn: entry.startsOn, endsOn: entry.endsOn
           }))}
           today={today} disabled={pending.size > 0}
-          edit={(id) => setClosure({ ...closures.find((entry) => entry.id === id)! })}
+          edit={(id) => ask(["court-closure"], () => setClosure({ ...closures.find((entry) => entry.id === id)! }))}
           remove={(id) => removeClosure(closures.find((entry) => entry.id === id)!)} />
         <ClosureForm draft={closure} courts={courts} today={today} affected={closureAffected}
                      started={!!editedClosure && editedClosure.startsOn < today}

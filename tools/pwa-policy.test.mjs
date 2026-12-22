@@ -305,30 +305,30 @@ test("given the installed PWA, when its lifecycle is qualified, then bounded boo
   assert.match(viteConfiguration, /pathname === "\/api\/my\/participations"/,
     "a player's code has to be readable at the door as much as a booker's");
   assert.match(viteConfiguration, /access: booking\.access/, "the offline copy keeps the access codes it is read for");
-  assert.match(viteConfiguration, /handler: "StaleWhileRevalidate"/);
+  assert.doesNotMatch(viteConfiguration, /handler: "StaleWhileRevalidate"/,
+    "the reduced offline copy must never answer a member who is online");
   assert.match(viteConfiguration, /handler: "NetworkOnly"/);
 });
 
-test("given the door codes request, when the service worker routes it, then the network answers first and the personal bookings cache only offline", () => {
-  const routeWith = (handler) => {
-    const route = new RegExp(`urlPattern: (\\(\\{ request, url \\}\\) => (?:(?!handler:)[\\s\\S])+?),\\n\\s+handler: "${handler}",\\s+options: \\{\\s+cacheName: "([^"]+)",\\s+plugins: (\\w+)`)
-      .exec(viteConfiguration);
-    assert.ok(route, `a ${handler} route keeps personal data`);
-    const routes = new Function(`return ${route[1]}`)();
-    return {
-      cache: route[2], plugins: route[3],
-      routes: (path) => routes({ request: new Request(`http://localhost${path}`), url: new URL(`http://localhost${path}`) })
-    };
-  };
-  const doorCodes = routeWith("NetworkFirst");
-  const bookings = routeWith("StaleWhileRevalidate");
-  assert.equal(doorCodes.routes("/api/my/door-codes"), true, "a member sees a changed code at once while online");
-  assert.equal(bookings.routes("/api/my/door-codes"), false, "a stale code would outlive the message announcing its successor");
-  assert.equal(doorCodes.routes("/api/admin/access-points"), false, "the board's codes never reach the offline copy");
-  assert.equal(doorCodes.routes("/api/grounds/door-codes"), false, "a groundskeeper whose role ends keeps no copy of every door's code");
-  assert.equal(bookings.routes("/api/grounds/door-codes"), false, "a groundskeeper whose role ends keeps no copy of every door's code");
-  assert.equal(doorCodes.cache, "courtside-personal-bookings", "sign-out deletes this cache");
-  assert.equal(doorCodes.plugins, bookings.plugins, "the same generation and seven-day age bound both");
+test("given personal reads, when the service worker routes them, then the network answers first and the bookings cache only when it stays silent", () => {
+  const route = /urlPattern: (\(\{ request, url \}\) => (?:(?!handler:)[\s\S])+?),\n\s+handler: "NetworkFirst",\s+options: \{\s+networkTimeoutSeconds: 5,\s+cacheName: "([^"]+)",\s+plugins: personalBookingsPlugins/
+    .exec(viteConfiguration);
+  assert.ok(route, "one NetworkFirst route keeps personal data, and a connection that carries nothing falls back in five seconds");
+  const routes = new Function(`return ${route[1]}`)();
+  const kept = (path, method = "GET") => routes({
+    request: new Request(`http://localhost${path}`, { method }), url: new URL(`http://localhost${path}`)
+  });
+  for (const path of ["/api/my/door-codes", "/api/my/bookings?limit=50", "/api/my/participations?limit=50"]) {
+    assert.equal(kept(path), true, `${path} stays readable at the door`);
+  }
+  for (const path of ["/api/my/bookings?limit=50&cursor=next", "/api/my/bookings?view=HISTORY", "/api/admin/access-points",
+    "/api/grounds/door-codes"]) {
+    assert.equal(kept(path), false, `${path} never reaches the offline copy`);
+  }
+  assert.equal(kept("/api/my/bookings", "POST"), false);
+  assert.equal(route[2], "courtside-personal-bookings", "sign-out deletes this cache");
+  assert.match(viteConfiguration, /request\.headers\.has\("X-Courtside-Kept-Copy"\)[\s\S]+?handler: "CacheOnly",\s+options: \{\s+cacheName: "courtside-personal-bookings",\s+plugins: personalBookingsPlugins/,
+    "an offline page reads the copy at once instead of waiting for a silent connection");
   assert.match(viteConfiguration, /Array\.isArray\(body\) \? body\.map\(\(door[^)]*\) => \(\{\s+accessPointName: door\.accessPointName,\s+code: door\.code\s+\}\)\)/,
     "the offline copy keeps a door's name and code and nothing else");
 });

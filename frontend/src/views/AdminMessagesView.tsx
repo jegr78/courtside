@@ -34,27 +34,33 @@ export function AdminMessagesView() {
     reportErrorRef.current = reportError;
   }, [reportError]);
 
+  const loadVersion = useRef(0);
   useEffect(() => {
+    const version = ++loadVersion.current;
     setEntries(undefined);
+    setError(undefined);
     void api.messages(undefined, 50, { unsettled })
       .then((page) => {
+        if (version !== loadVersion.current) return;
         setEntries(page.entries);
         setCursor(page.nextCursor ?? undefined);
         setError(undefined);
       })
-      .catch((failure: unknown) => reportErrorRef.current(failure));
+      .catch((failure: unknown) => { if (version === loadVersion.current) reportErrorRef.current(failure); });
   }, [loadAttempt, unsettled]);
 
   async function readNextPage() {
     if (pending) return;
+    const version = loadVersion.current;
     setPending(true);
     try {
       const page = await api.messages(cursor, 50, { unsettled });
+      if (version !== loadVersion.current) return;
       setEntries((current) => [...(current ?? []), ...page.entries]);
       setCursor(page.nextCursor ?? undefined);
       setError(undefined);
     } catch (failure) {
-      reportError(failure);
+      if (version === loadVersion.current) reportError(failure);
     } finally {
       setPending(false);
     }

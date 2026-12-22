@@ -25,15 +25,19 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
   now?: Date; offline?: boolean; memberFeatures?: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  const [reference] = useState(() => now ?? new Date());
+  const [openedAt] = useState(() => now ?? new Date());
   const [mountedAt] = useState(() => Date.now());
-  const [paymentClock, setPaymentClock] = useState(reference);
-  const tickPaymentClock = useCallback(() =>
-    setPaymentClock(new Date(reference.getTime() + Date.now() - mountedAt)), [mountedAt, reference]);
+  const [reference, setReference] = useState(openedAt);
+  const tick = useCallback(() =>
+    setReference(new Date(openedAt.getTime() + Date.now() - mountedAt)), [mountedAt, openedAt]);
   useEffect(() => {
-    const ticking = window.setInterval(tickPaymentClock, 30_000);
-    return () => window.clearInterval(ticking);
-  }, [tickPaymentClock]);
+    const ticking = window.setInterval(tick, 30_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(ticking);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [tick]);
   const [bookings, setBookings] = useState<PersonalBooking[]>([]);
   const [cancelled, setCancelled] = useState<PersonalBooking[]>([]);
   const [cancelledNextCursor, setCancelledNextCursor] = useState<string>();
@@ -44,6 +48,7 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
   const [courts, setCourts] = useState<PublicCourt[]>([]);
   const [grid, setGrid] = useState<BookingGrid | undefined>(() => offline ? offlineBookingGrid() : undefined);
   const [refreshedAt, setRefreshedAt] = useState<string>();
+  const [kept, setKept] = useState(offline);
   const [maxBookingMinutes, setMaxBookingMinutes] = useState<number>();
   const [nextCursor, setNextCursor] = useState<string>();
   const [participationsNextCursor, setParticipationsNextCursor] = useState<string>();
@@ -63,16 +68,17 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
     setLoadingMore(false);
     setNextCursor(undefined);
     try {
-      const page = await api.personalBookings();
-      tickPaymentClock();
+      const page = await (offline ? api.personalBookings({ kept: true }) : api.personalBookings());
+      tick();
       setBookings(page.items);
       setRefreshedAt(page.refreshedAt);
+      setKept(offline || page.kept === true);
       setNextCursor(page.nextCursor ?? undefined);
       if (page.courts) setCourts(page.courts);
       const cachedTimeZone = page.timeZone;
       if (cachedTimeZone) setGrid((current) => ({ ...(current ?? offlineBookingGrid()), timeZone: cachedTimeZone }));
       if (offline) {
-        const cachedParticipations = await api.participations().catch(() => undefined);
+        const cachedParticipations = await api.participations(undefined, undefined, true).catch(() => undefined);
         setParticipations(cachedParticipations?.items ?? []);
         clearLoad();
         return;
@@ -96,9 +102,18 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
       setLoading(false);
       setLoaded(true);
     }
-  }, [clearLoad, offline, reportLoad, tickPaymentClock]);
+  }, [clearLoad, offline, reportLoad, tick]);
 
   useEffect(() => { void load(); }, [load]);
+
+  // A reload replaces the button that was pressed, so the booking it belongs to takes the focus.
+  const actedOn = useRef<string>(undefined);
+  useEffect(() => {
+    if (loading || !actedOn.current) return;
+    const booking = document.getElementById(`booking-${actedOn.current}`);
+    actedOn.current = undefined;
+    if (document.activeElement === document.body) booking?.focus({ preventScroll: true });
+  }, [loading]);
 
   // A link is followed once, so a reload after an action leaves the member where they are.
   const followedFragment = useRef<string>(undefined);
@@ -115,11 +130,11 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
   }, [loading]);
 
   useEffect(() => {
-    void api.doorCodes().then(setDoorCodes).catch((failure: unknown) => {
+    void api.doorCodes(offline).then(setDoorCodes).catch((failure: unknown) => {
       warnAbout("Door codes unavailable", failure);
       setDoorCodes([]);
     });
-  }, []);
+  }, [offline]);
 
   // The bound only fills in a field's maximum, and the server holds the rule either way, so a
   // reading that fails leaves the maximum unset rather than taking the bookings down with it.
@@ -181,7 +196,8 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
     upcoming: bookings
       .filter((booking) => new Date(booking.endsAt) >= reference)
       .toSorted((left, right) => left.startsAt.localeCompare(right.startsAt)),
-    past: history.toSorted((left, right) => right.startsAt.localeCompare(left.startsAt))
+    past: [...history, ...bookings.filter((booking) => new Date(booking.endsAt) < reference
+      && !history.some((known) => known.id === booking.id))].toSorted((left, right) => right.startsAt.localeCompare(left.startsAt))
   }), [bookings, history, reference]);
 
   const courtNames = new Map(courts.map((court) => [court.id, court.name ?? t("court.number", { number: court.number })]));
@@ -189,6 +205,7 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
     setSuccess(undefined);
     try {
       await (publish ? api.publishOpenPlace(booking.id) : api.withdrawOpenPlace(booking.id));
+      actedOn.current = booking.id;
       clear();
       await load();
       setSuccess(t(publish ? "myBookings.partnerSearchStarted" : "myBookings.partnerSearchStopped"));
@@ -200,6 +217,7 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
     setSuccess(undefined);
     try {
       await api.checkIn(booking.id);
+      actedOn.current = booking.id;
       clear();
       await load();
       setSuccess(t("myBookings.checkedInSuccess"));
@@ -211,6 +229,7 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
     setSuccess(undefined);
     try {
       await (hold ? api.holdDoorsOpen(booking.id) : api.endDoorHold(booking.id));
+      actedOn.current = booking.id;
       clear();
       await load();
       setSuccess(t(hold ? "myBookings.doorsHeldOpenSuccess" : "myBookings.doorHoldEndedSuccess"));
@@ -224,6 +243,7 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
     setSuccess(undefined);
     try {
       await api.extendHeldBooking(booking.id, endsAt);
+      actedOn.current = booking.id;
       clear();
       await load();
       setSuccess(t("myBookings.bookingExtendedSuccess"));
@@ -264,7 +284,7 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
   };
   return <section className="mt-4 sm:mt-8" aria-labelledby="my-bookings-title">
     <h1 id="my-bookings-title" data-testid="my-bookings-title" className="text-2xl font-bold">{t("myBookings.title")}</h1>
-    {offline && refreshedAt && grid && <p data-testid="bookings-offline-as-of" role="status"
+    {kept && refreshedAt && grid && <p data-testid="bookings-offline-as-of" role="status"
       className="surface-raised border-structural mt-4 rounded-xl border px-4 py-3">
       {t("myBookings.offlineAsOf", { time: formatDateTime(refreshedAt, i18n.language, grid.timeZone) })}
     </p>}
@@ -283,7 +303,7 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
       <Alert tone={payPalOutcomeTone("cancel", "REJECTED")}>{t(payPalOutcomeKey("cancel", "REJECTED"))}</Alert>
     </div>}
     {loading && !loaded ? <LoadingStatus /> : grid && <div className="mt-4 grid gap-6">
-      <BookingSection testId="upcoming-bookings" title={t("myBookings.upcoming")} titleHidden empty={t("myBookings.noUpcoming")} bookings={sections.upcoming} courtNames={courtNames} locale={i18n.language} timeZone={grid.timeZone} actionable={!offline && !loading} busy={loading} action={chooseAction} searchPartner={memberFeatures ? searchPartner : undefined} checkIn={checkIn} doorHold={doorHold} extendHeld={extendHeld} payPal={payPal} paymentClock={paymentClock} reference={reference} t={t} />
+      <BookingSection testId="upcoming-bookings" title={t("myBookings.upcoming")} titleHidden empty={t("myBookings.noUpcoming")} bookings={sections.upcoming} courtNames={courtNames} locale={i18n.language} timeZone={grid.timeZone} actionable={!offline && !loading} busy={loading} action={chooseAction} searchPartner={memberFeatures ? searchPartner : undefined} checkIn={checkIn} doorHold={doorHold} extendHeld={extendHeld} payPal={payPal} reference={reference} t={t} />
       {!offline && nextCursor && <Button variant="secondary" data-testid="load-more-bookings" className="justify-self-start" disabled={loadingMore} onClick={() => void loadMore()}>{t("myBookings.loadMore")}</Button>}
       {cancelled.length > 0 && <details data-testid="cancelled-bookings">
         <summary data-testid="cancelled-bookings-summary" className="cursor-pointer font-semibold">{t(cancelledNextCursor ? "myBookings.cancelledCountMore" : "myBookings.cancelledCount", { count: cancelled.length })}</summary>
@@ -364,14 +384,14 @@ function ParticipationSection({ participations, doorHold, extendHeld, courtNames
 
 type Translate = ReturnType<typeof useTranslation>["t"];
 
-export function BookingSection({ testId, title, titleHidden = false, empty, bookings, courtNames, locale, timeZone, actionable = false, movable = true, busy = false, action, searchPartner, checkIn, doorHold, extendHeld, payPal, paymentClock, reference, t }: {
+export function BookingSection({ testId, title, titleHidden = false, empty, bookings, courtNames, locale, timeZone, actionable = false, movable = true, busy = false, action, searchPartner, checkIn, doorHold, extendHeld, payPal, reference, t }: {
   testId: string; title?: string; titleHidden?: boolean; empty: string; bookings: PersonalBooking[]; courtNames: Map<string, string>;
   locale: string; timeZone: string; actionable?: boolean; movable?: boolean; busy?: boolean; action: (value: { kind: "cancel" | "move"; booking: PersonalBooking }) => void;
   searchPartner?: (booking: PersonalBooking, publish: boolean) => Promise<void>; checkIn?: (booking: PersonalBooking) => Promise<void>;
   doorHold?: (booking: HeldBooking, hold: boolean) => Promise<void>;
   extendHeld?: (booking: HeldBooking) => Promise<void>;
   payPal?: { proceed: (booking: PersonalBooking) => Promise<void>; abandon: (booking: PersonalBooking) => Promise<void> };
-  paymentClock?: Date; reference?: Date; t: Translate;
+  reference?: Date; t: Translate;
 }) {
   const groups = groupBookings(bookings);
   return <section data-testid={testId} aria-busy={busy || undefined}>
@@ -390,7 +410,7 @@ export function BookingSection({ testId, title, titleHidden = false, empty, book
           </span>
           {booking.status === "CANCELLED" && <span>{t(booking.released ? "myBookings.released" : "myBookings.cancelled")}</span>}
           {booking.amount && booking.amount.minor > 0 && <span data-testid="booking-amount">{t("myBookings.amount", { amount: formatMinor(booking.amount.minor, locale, booking.amount.currency) })}</span>}
-          {booking.status === "PENDING_PAYMENT" && <PaymentPending booking={booking} reference={paymentClock ?? reference} t={t} />}
+          {booking.status === "PENDING_PAYMENT" && <PaymentPending booking={booking} reference={reference} t={t} />}
           {booking.partnerSearch === "PUBLISHED" && <span data-testid="partner-search-published">{t("myBookings.partnerSearchPublished")}</span>}
           {booking.checkIn?.checkedIn && <span data-testid="checked-in">{t("myBookings.checkedIn")}</span>}
           {booking.doorHold?.heldSince && <span data-testid="doors-held-open">{t("myBookings.doorsHeldOpen", { time: formatClockTime(formatTime(booking.doorHold.heldSince, timeZone), locale) })}</span>}
