@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -124,6 +125,31 @@ class OpeningScheduleTest {
                 .contains(WINTER);
         assertThat(schedule.windowOn(LocalDate.of(2026, 6, 8))).as("the next Monday is the season's again")
                 .contains(SUMMER);
+    }
+
+    @Test
+    void givenAHolidayInsideASeasonAndAWeekAhead_whenWalkingTheBoundaries_thenEveryChangeOfHoursIsNamed() {
+        // given
+        LocalDate seasonStart = LocalDate.of(2026, 5, 1);
+        LocalDate holiday = LocalDate.of(2026, 5, 14);
+        LocalDate seasonEnd = LocalDate.of(2026, 9, 30);
+        LocalDate winter = LocalDate.of(2026, 11, 1);
+        OpeningSchedule schedule = new OpeningSchedule(
+                List.of(new OpeningWeek(UUID.randomUUID(), null, Map.of()),
+                        new OpeningWeek(UUID.randomUUID(), winter, Map.of())),
+                List.of(period(OpeningPeriod.Kind.SEASON, seasonStart, seasonEnd, Map.of()),
+                        period(OpeningPeriod.Kind.HOLIDAY, holiday, holiday, Map.of())));
+
+        // when
+        List<LocalDate> boundaries = new ArrayList<>();
+        for (var next = schedule.nextBoundaryAfter(LocalDate.of(2026, 1, 1)); next.isPresent();
+                next = schedule.nextBoundaryAfter(next.get())) {
+            boundaries.add(next.get());
+        }
+
+        // then
+        assertThat(boundaries).containsExactly(seasonStart, holiday, holiday.plusDays(1),
+                seasonEnd.plusDays(1), winter);
     }
 
     private static OpeningPeriod period(OpeningPeriod.Kind kind, LocalDate startsOn, LocalDate endsOn,

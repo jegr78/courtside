@@ -134,7 +134,7 @@ class ClosureMessageTest extends AbstractIntegrationTest {
     @Test
     void givenABookingOnAWeekday_whenTheClubCloses_thenEverybodyInItIsTold() throws Exception {
         // when — the booking is on a Wednesday evening
-        facility.closeOn(DayOfWeek.WEDNESDAY);
+        facilityFixture.closeOn(DayOfWeek.WEDNESDAY);
 
         // then
         assertThat(addressesWrittenTo()).contains("jane.doe@example.org");
@@ -144,7 +144,7 @@ class ClosureMessageTest extends AbstractIntegrationTest {
     void givenABookingInTheEvening_whenTheClubClosesEarlier_thenEverybodyInItIsTold()
             throws Exception {
         // when — the booking runs to 19:00 and the day now ends at 17:00
-        facility.setOpeningHours(DayOfWeek.WEDNESDAY,
+        facilityFixture.setOpeningHours(DayOfWeek.WEDNESDAY,
                 new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(17, 0)));
 
         // then
@@ -155,7 +155,7 @@ class ClosureMessageTest extends AbstractIntegrationTest {
     @Test
     void givenABookingWithinTheHours_whenTheClubOpensLonger_thenNobodyIsTold() {
         // when
-        facility.setOpeningHours(DayOfWeek.WEDNESDAY,
+        facilityFixture.setOpeningHours(DayOfWeek.WEDNESDAY,
                 new OpeningWindow(LocalTime.of(7, 0), LocalTime.of(23, 0)));
 
         // then — widening displaces nobody, and a message about it would be noise

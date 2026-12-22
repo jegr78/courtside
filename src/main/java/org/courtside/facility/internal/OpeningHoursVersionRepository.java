@@ -15,6 +15,4 @@ public interface OpeningHoursVersionRepository extends JpaRepository<OpeningHour
     List<OpeningHoursVersion> findAll();
 
     Optional<OpeningHoursVersion> findByEffectiveFrom(LocalDate effectiveFrom);
-
-    Optional<OpeningHoursVersion> findByEffectiveFromIsNull();
 }

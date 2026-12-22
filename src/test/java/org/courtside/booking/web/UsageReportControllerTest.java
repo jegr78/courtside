@@ -145,7 +145,7 @@ class UsageReportControllerTest extends AbstractIntegrationTest {
     void givenOpenHoursAndABooking_whenReporting_thenItsShareIsMeasuredAgainstTheOpenCourtMinutes() throws Exception {
         // given
         for (java.time.DayOfWeek day : java.time.DayOfWeek.values()) {
-            facility.setOpeningHours(day, new org.courtside.shared.OpeningWindow(
+            facility.openSinceTheBeginning(day, new org.courtside.shared.OpeningWindow(
                     java.time.LocalTime.of(8, 0), java.time.LocalTime.of(12, 0)));
         }
         booking(MEMBER_BOOKING_CARD, jane, 0, 60);
@@ -190,6 +190,19 @@ class UsageReportControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.cancellations.cards[1].other").value(true))
                 .andExpect(jsonPath("$.cancellations.cards[1].cardId").doesNotExist())
                 .andExpect(jsonPath("$.cancellations.cards[1].byClub").value(1));
+    }
+
+    @Test
+    void givenAnUnpaidBookingThatRanOut_whenReporting_thenTheClubCancelledNothing() throws Exception {
+        // given
+        cancel(booking(MEMBER_BOOKING_CARD, jane, 0, 60), null, CancellationReason.PAYMENT_EXPIRED);
+
+        // when / then
+        mockMvc.perform(get("/api/admin/reports/usage").param("from", "2026-05-01").param("to", "2026-05-10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancellations.cancelled").value(0))
+                .andExpect(jsonPath("$.cancellations.byClub").value(0))
+                .andExpect(jsonPath("$.cancellations.reasons.length()").value(0));
     }
 
     @Test

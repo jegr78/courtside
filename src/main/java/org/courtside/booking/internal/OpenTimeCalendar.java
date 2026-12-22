@@ -1,7 +1,6 @@
 package org.courtside.booking.internal;
 
 import org.courtside.facility.OpeningSchedule;
-import org.courtside.facility.OpeningWeek;
 import org.courtside.shared.OpeningWindow;
 
 import java.time.DayOfWeek;
@@ -20,15 +19,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableSet;
-import java.util.Optional;
 import java.util.TreeSet;
-import java.util.UUID;
 
 final class OpenTimeCalendar {
 
     private final OpeningSchedule schedule;
     private final ZoneId zone;
-    private final Map<UUID, WeekCalendar> calendars = new HashMap<>();
+    private final Map<Map<DayOfWeek, OpeningWindow>, WeekCalendar> calendars = new HashMap<>();
 
     OpenTimeCalendar(OpeningSchedule schedule, ZoneId zone) {
         this.schedule = schedule;
@@ -56,17 +53,27 @@ final class OpenTimeCalendar {
         return hours;
     }
 
+    /** The windows that govern each weekday, each with the days it governs inside the period. */
+    List<GoverningWindow> governing(LocalDate from, LocalDate to) {
+        List<GoverningWindow> windows = new ArrayList<>();
+        for (Segment segment : segments(from, to)) {
+            segment.calendar().week.forEach((day, hours) ->
+                    windows.add(new GoverningWindow(segment.from(), segment.to(), day, hours)));
+        }
+        return windows;
+    }
+
+    record GoverningWindow(LocalDate from, LocalDate to, DayOfWeek day, OpeningWindow hours) {
+    }
+
     private List<Segment> segments(LocalDate from, LocalDate to) {
         List<Segment> segments = new ArrayList<>();
         LocalDate start = from;
         while (!start.isAfter(to)) {
-            LocalDate end = schedule.nextChangeAfter(start).map(next -> next.minusDays(1))
+            LocalDate end = schedule.nextBoundaryAfter(start).map(next -> next.minusDays(1))
                     .filter(last -> last.isBefore(to)).orElse(to);
-            Optional<OpeningWeek> week = schedule.weekOn(start);
-            if (week.isPresent()) {
-                segments.add(new Segment(start, end, calendars.computeIfAbsent(week.get().id(),
-                        id -> new WeekCalendar(week.get().days(), zone))));
-            }
+            segments.add(new Segment(start, end, calendars.computeIfAbsent(schedule.windowsGoverning(start),
+                    days -> new WeekCalendar(days, zone))));
             start = end.plusDays(1);
         }
         return segments;

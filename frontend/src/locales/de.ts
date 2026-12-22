@@ -1860,7 +1860,6 @@ const de = {
   "error.type.not-acceptable": "$t(error.pageDefect)",
   "error.type.not-implemented": "$t(error.pageDefect)",
   "error.type.opening-hours-start-rejected": "Öffnungszeiten können an diesem Tag nicht beginnen.",
-  "error.type.opening-hours-grid-mismatch": "Öffnungs- und Schließzeiten müssen zum Buchungsraster passen.",
   "error.type.opening-hours-version-in-force": "Diese Öffnungszeiten gelten bereits.",
   "error.type.opening-hours-version-not-found": "An diesem Tag beginnen keine geplanten Öffnungszeiten.",
   "error.type.opening-week-incomplete": "Die Woche muss jeden Wochentag genau einmal enthalten.",

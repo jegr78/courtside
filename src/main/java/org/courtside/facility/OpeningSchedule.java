@@ -2,17 +2,17 @@ package org.courtside.facility;
 
 import org.courtside.shared.OpeningWindow;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
- * Every version of the weekly opening hours, ordered by the day each takes effect, and the seasons
- * and holidays that replace them. A date is governed by a holiday covering it, then by a season,
- * then by the latest weekly version that has started on it; before the first version every day is
- * closed.
+ * Weekly versions by start, and what replaces them: a holiday goes before a season before a version.
  */
 public record OpeningSchedule(List<OpeningWeek> weeks, List<OpeningPeriod> periods) {
 
@@ -37,10 +37,23 @@ public record OpeningSchedule(List<OpeningWeek> weeks, List<OpeningPeriod> perio
     }
 
     public Optional<OpeningWindow> windowOn(LocalDate date) {
+        return Optional.ofNullable(windowsGoverning(date).get(date.getDayOfWeek()));
+    }
+
+    /** The windows of the holiday, season or weekly version that governs {@code date}. */
+    public Map<DayOfWeek, OpeningWindow> windowsGoverning(LocalDate date) {
         return periodOn(date, OpeningPeriod.Kind.HOLIDAY)
                 .or(() -> periodOn(date, OpeningPeriod.Kind.SEASON))
-                .map(period -> period.windowOn(date))
-                .orElseGet(() -> weekOn(date).flatMap(week -> week.windowOn(date.getDayOfWeek())));
+                .map(OpeningPeriod::days)
+                .orElseGet(() -> weekOn(date).map(OpeningWeek::days).orElse(Map.of()));
+    }
+
+    /** The first later day on which a weekly version, a season or a holiday starts or has just ended. */
+    public Optional<LocalDate> nextBoundaryAfter(LocalDate date) {
+        return Stream.concat(nextChangeAfter(date).stream(),
+                        periods.stream().flatMap(period -> Stream.of(period.startsOn(), period.endsOn().plusDays(1))))
+                .filter(boundary -> boundary.isAfter(date))
+                .min(Comparator.naturalOrder());
     }
 
     private Optional<OpeningPeriod> periodOn(LocalDate date, OpeningPeriod.Kind kind) {

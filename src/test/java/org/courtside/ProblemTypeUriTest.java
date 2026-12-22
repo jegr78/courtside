@@ -155,7 +155,6 @@ class ProblemTypeUriTest {
             "urn:courtside:error:last-administrator",
             "urn:courtside:error:idempotency-key-reused",
             "urn:courtside:error:login-rate-limited",
-            "urn:courtside:error:opening-hours-grid-mismatch",
             "urn:courtside:error:opening-hours-start-rejected",
             "urn:courtside:error:opening-hours-version-in-force",
             "urn:courtside:error:opening-hours-version-not-found",

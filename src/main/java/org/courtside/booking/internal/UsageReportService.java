@@ -33,6 +33,7 @@ public class UsageReportService {
                        (SELECT MIN(f.starts_at) FROM court_allocation f WHERE f.booking_id = b.id) AS first_start
                 FROM booking b
                 WHERE b.card_id <> :closure
+                  AND b.cancellation_reason IS DISTINCT FROM 'PAYMENT_EXPIRED'
                   AND b.id IN (SELECT a.booking_id FROM court_allocation a
                                WHERE a.starts_at >= :startsAt AND a.starts_at < :endsAt)
                   AND NOT EXISTS (SELECT 1 FROM court_allocation e

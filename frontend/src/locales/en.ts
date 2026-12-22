@@ -1862,7 +1862,6 @@ const en: Record<keyof typeof de, string> = {
   "error.type.not-acceptable": "$t(error.pageDefect)",
   "error.type.not-implemented": "$t(error.pageDefect)",
   "error.type.opening-hours-start-rejected": "Opening hours cannot start on that day.",
-  "error.type.opening-hours-grid-mismatch": "Opening and closing times must fit the booking grid.",
   "error.type.opening-hours-version-in-force": "These opening hours are already in force.",
   "error.type.opening-hours-version-not-found": "No scheduled opening hours start on that day.",
   "error.type.opening-week-incomplete": "The week must name every weekday exactly once.",

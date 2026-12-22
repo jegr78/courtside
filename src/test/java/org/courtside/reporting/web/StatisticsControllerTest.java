@@ -24,8 +24,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.closeTo;
@@ -232,6 +236,57 @@ class StatisticsControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.totals.openMinutes").value(3 * 240))
                 .andExpect(jsonPath(hour(1, 8) + ".openMinutes").value(60))
                 .andExpect(jsonPath(hour(4, 8) + ".openMinutes").value(0));
+    }
+
+    @Test
+    void givenTwoWeeklyVersionsAndASeason_whenReadingTheirWeek_thenABookedHourCountsOnceWhereItWasOpen()
+            throws Exception {
+        // given
+        openEveryDay(LocalTime.of(8, 0), LocalTime.of(20, 0));
+        Map<DayOfWeek, OpeningWindow> later = Arrays.stream(DayOfWeek.values()).collect(Collectors.toMap(
+                Function.identity(), day -> new OpeningWindow(LocalTime.of(9, 0), LocalTime.of(20, 0))));
+        facility.scheduleOpeningHours(LocalDate.of(2026, 5, 19), later);
+        facility.addSeason(LocalDate.of(2026, 5, 22), LocalDate.of(2026, 5, 24), Map.of(DayOfWeek.FRIDAY,
+                new OpeningWindow(LocalTime.of(20, 0), LocalTime.of(22, 0))));
+        UUID centre = facility.createCourt(1, "Centre");
+        allocate(booking(MEMBER_CARD, "CONFIRMED", null), centre,
+                "2026-05-18T06:00:00Z", "2026-05-18T08:00:00Z", "CONFIRMED");
+        allocate(booking(MEMBER_CARD, "CONFIRMED", null), centre,
+                "2026-05-19T06:00:00Z", "2026-05-19T08:00:00Z", "CONFIRMED");
+        allocate(booking(CLOSURE_CARD, "CONFIRMED", null), centre,
+                "2026-05-20T10:00:00Z", "2026-05-20T11:00:00Z", "CONFIRMED");
+        allocate(booking(MEMBER_CARD, "CONFIRMED", null), centre,
+                "2026-05-22T17:00:00Z", "2026-05-22T19:00:00Z", "CONFIRMED");
+
+        // when / then
+        mockMvc.perform(get("/api/admin/statistics/utilisation")
+                        .param("from", "2026-05-18").param("to", "2026-05-24"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.openMinutes").value(720 + 3 * 660 + 120))
+                .andExpect(jsonPath("$.totals.bookedMinutes").value(120 + 60 + 60))
+                .andExpect(jsonPath("$.totals.closedMinutes").value(60))
+                .andExpect(jsonPath(hour(1, 8) + ".bookedMinutes").value(60))
+                .andExpect(jsonPath(hour(2, 8) + ".bookedMinutes").value(0))
+                .andExpect(jsonPath(hour(5, 19) + ".bookedMinutes").value(0))
+                .andExpect(jsonPath(hour(5, 20) + ".bookedMinutes").value(60));
+    }
+
+    @Test
+    void givenAnUnpaidBookingThatRanOut_whenReadingBookings_thenItIsNoCancellation() throws Exception {
+        // given
+        UUID court = facility.createCourt(1, "Centre");
+        UUID unpaid = booking(MEMBER_CARD, "CANCELLED", null);
+        jdbc.sql("UPDATE booking SET cancellation_reason = 'PAYMENT_EXPIRED' WHERE id = :id")
+                .param("id", unpaid).update();
+        allocate(unpaid, court, "2026-05-05T08:00:00Z", "2026-05-05T09:00:00Z", "CANCELLED");
+        allocate(booking(MEMBER_CARD, "CANCELLED", null), court,
+                "2026-05-06T08:00:00Z", "2026-05-06T09:00:00Z", "CANCELLED");
+
+        // when / then
+        mockMvc.perform(get("/api/admin/statistics/bookings")
+                        .param("from", "2026-05-04").param("to", "2026-05-10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.figures.cancelled").value(1));
     }
 
     @Test
@@ -614,7 +669,7 @@ class StatisticsControllerTest extends AbstractIntegrationTest {
 
     private void openEveryDay(LocalTime opensAt, LocalTime closesAt) {
         for (DayOfWeek day : DayOfWeek.values()) {
-            facility.setOpeningHours(day, new OpeningWindow(opensAt, closesAt));
+            facility.openSinceTheBeginning(day, new OpeningWindow(opensAt, closesAt));
         }
     }
 
