@@ -518,8 +518,9 @@ hours narrow the opening hours for one membership type and never widen them. Wit
 open until 11:00 PM, for example, a youth rule set can allow bookings until 8:00 PM. Like the opening
 hours, booking hours end at 11:59 PM at the latest. For a window that lasts until closing, enter the
 facility's closing time as the latest end. The weekly booked hours count the confirmed bookings and
-those awaiting payment that a member booked, by the week they start in. Cancelled bookings and booking kinds that do not count
-against limits, such as training or closures, stay out. Administrators may override the booking
+those awaiting payment that a member booked, by the week they start in. Booking kinds that do not count against limits, such as training
+or closures, stay out, and so do cancelled bookings, except one the member cancels only after it has
+started. Administrators may override the booking
 prohibition, the booking hours, the weekly booked hours and the minimum duration for
 administrative work. Time and court constraints still apply to them.
 
@@ -935,7 +936,9 @@ export*, treasurers directly from the sidebar.
 
 Without a choice of your own it covers the current calendar year, and a period spans at most 366
 days. Every guest place with a fee above zero counts when its booking is confirmed, started within
-the period and is over. Cancelled bookings and bookings not yet played do not count. The fee belongs
+the period and is over. Cancelled bookings and bookings not yet played do not count, except one the
+member cancels only after it has started. If such a booking should cost nothing, cancel it for the
+member instead. The fee belongs
 to the account the booking was made for, also when a guardian booked for their child. If the club
 changed its currency, a member has one row per currency. Guest places from bookings that no longer
 name a member after the retention period, or whose account was closed and anonymised, appear only

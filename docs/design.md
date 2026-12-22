@@ -626,7 +626,8 @@ name the booking, the order, the environment, amounts and reasons, never payer d
 The guest fee report under `/api/treasury` lists, for `TREASURER` and `ADMIN`, each member's charged
 guest places and their sum for a period, by default the current calendar year in the club time
 zone. A guest place counts when its fee is above zero and its booking is confirmed, started within
-the period and has ended. The fee belongs to the booking's `booked_by` account, so a dependant's
+the period and has ended. A booking its holder cancelled after it had started counts too, because it
+was played or forfeited, as a paid one is. A cancellation by the club takes it out. The fee belongs to the booking's `booked_by` account, so a dependant's
 booking is listed under the dependant. Sums are per currency, never converted. Guest places of a
 pseudonymised booking, or of a booking whose account is anonymised, are only counted as unassigned.
 The period is refused with its own `treasury.guestFees.*` codes. The CSV download carries one member
@@ -678,10 +679,12 @@ Entitlement rules are administratively overridable. Opening hours and grid align
 calendar and are not. `NO_COURT_BOOKING`, `MAX_BOOKING_DURATION`, `MIN_BOOKING_DURATION`,
 `BOOKING_HOURS` and `WEEKLY_BOOKED_HOURS` also apply when a member moves an existing booking.
 
+`MAX_OPEN_BOOKINGS` neither counts nor judges a booking on a card that does not count against limits.
+
 `WEEKLY_BOOKED_HOURS` measures the club-local week, Monday 00:00 to Monday 00:00 in the club time
 zone. It sums the confirmed and pending bookings the member booked on cards that count against
-limits, each with its duration once whatever the number of courts, by the week its start falls in. A
-booking on a card that does not count against limits is not judged. Bookings judged together, such
+limits, each with its duration once whatever the number of courts, by the week its start falls in,
+and also one the member cancelled after it had started. A booking on a card that does not count against limits is not judged. Bookings judged together, such
 as the occurrences of a series, count for each other, and a move leaves the moved bookings out of
 the week they leave. The booking grid lock serialises the check with the write, so concurrent
 requests cannot together pass the limit. Taking a waitlist offer is a booking and is judged like

@@ -298,6 +298,37 @@ class GuestFeeReportControllerTest extends AbstractIntegrationTest {
         assertThat(payloads).anySatisfy(payload -> assertThat(payload).contains("\"form\": \"FILE\""));
     }
 
+    @Test
+    void givenBookingsCancelledAroundTheirStart_whenTheReportIsRead_thenOnlyTheHoldersLateCancellationStillCharges()
+            throws Exception {
+        // given
+        UUID byTheHolder = booking(janeAccount, "2026-02-10T10:00:00Z");
+        UUID byTheClub = booking(janeAccount, "2026-02-11T10:00:00Z");
+        UUID beforeTheStart = booking(janeAccount, "2026-02-12T10:00:00Z");
+        for (UUID booked : new UUID[]{byTheHolder, byTheClub, beforeTheStart}) {
+            bookings.chargeGuests(booked, 1, 500, "EUR");
+        }
+        cancel(byTheHolder, janeAccount, "2026-02-10T10:50:00Z");
+        cancel(byTheClub, johnAccount, "2026-02-11T10:50:00Z");
+        cancel(beforeTheStart, janeAccount, "2026-02-12T09:59:00Z");
+
+        // when / then
+        mockMvc.perform(post(REPORT).param("from", "2026-01-01").param("to", "2026-12-31")
+                        .with(csrf()).with(user(as("major.mary"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.members", hasSize(1)))
+                .andExpect(jsonPath("$.members[0].guestPlaces").value(1))
+                .andExpect(jsonPath("$.members[0].sumMinor").value(500));
+    }
+
+    private void cancel(UUID bookingId, UUID by, String at) {
+        jdbc.sql("UPDATE booking SET status = 'CANCELLED', cancelled_by = :by, cancelled_at = :at WHERE id = :id")
+                .param("by", by).param("at", java.sql.Timestamp.from(Instant.parse(at)))
+                .param("id", bookingId).update();
+        jdbc.sql("UPDATE court_allocation SET status = 'CANCELLED' WHERE booking_id = :id")
+                .param("id", bookingId).update();
+    }
+
     private void aTestYear() {
         UUID twoGuests = booking(janeAccount, "2026-02-10T10:00:00Z");
         bookings.chargeGuests(twoGuests, 2, 500, "EUR");

@@ -33,10 +33,11 @@ public class NoShowLimitRule implements BookingRule {
     @Override
     public Prepared prepare() {
         Map<UUID, Optional<Limit>> limits = new HashMap<>();
-        Map<UUID, Long> noShows = new HashMap<>();
+        Map<NoShowWindow, Long> noShows = new HashMap<>();
         return context -> limits.computeIfAbsent(context.membershipTypeId(), this::limitFor)
                 .map(limit -> check(context, limit, context.userAccountId() == null ? 0
-                        : noShows.computeIfAbsent(context.userAccountId(), account -> noShowsOf(account, limit))))
+                        : noShows.computeIfAbsent(new NoShowWindow(context.userAccountId(), limit.windowDays()),
+                                window -> noShowsOf(window.accountId(), limit))))
                 .orElse(List.of());
     }
 
@@ -61,5 +62,8 @@ public class NoShowLimitRule implements BookingRule {
     }
 
     private record Limit(int maxNoShows, int windowDays) {
+    }
+
+    private record NoShowWindow(UUID accountId, int windowDays) {
     }
 }

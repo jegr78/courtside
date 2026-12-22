@@ -25,6 +25,9 @@ public class MaxOpenBookingsRule implements BookingRule {
 
     @Override
     public List<RuleViolation> check(RuleContext context) {
+        if (!bookingCounter.countsAgainstLimits(context.cardId())) {
+            return List.of();
+        }
         Optional<Integer> limit = ruleParameters.findIntParameter(
                 context.membershipTypeId(), RuleType.MAX_OPEN_BOOKINGS, "limit");
         return check(context, limit, () -> bookingCounter.countOpenBookingsOf(
@@ -35,7 +38,9 @@ public class MaxOpenBookingsRule implements BookingRule {
     public Prepared prepare() {
         Map<UUID, Optional<Integer>> limitsByMembership = new HashMap<>();
         Map<UUID, Long> countsByAccount = new HashMap<>();
-        return context -> check(context, limitsByMembership.computeIfAbsent(
+        Map<UUID, Boolean> countingCards = new HashMap<>();
+        return context -> !countingCards.computeIfAbsent(context.cardId(), bookingCounter::countsAgainstLimits)
+                ? List.of() : check(context, limitsByMembership.computeIfAbsent(
                         context.membershipTypeId(), membershipTypeId -> ruleParameters.findIntParameter(
                                 membershipTypeId, RuleType.MAX_OPEN_BOOKINGS, "limit")),
                 () -> countsByAccount.computeIfAbsent(context.userAccountId(),

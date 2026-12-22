@@ -34,6 +34,8 @@ class NoShowLimitRuleTest extends AbstractIntegrationTest {
 
     private static final UUID ACTIVE = UUID.fromString("cccccccc-0000-0000-0000-000000000001");
     private static final UUID STANDARD_RULE_SET = UUID.fromString("aaaaaaaa-0000-0000-0000-000000000001");
+    private static final UUID YOUTH = UUID.fromString("cccccccc-0000-0000-0000-000000000002");
+    private static final UUID YOUTH_RULE_SET = UUID.fromString("aaaaaaaa-0000-0000-0000-000000000002");
     private static final UUID MEMBER_BOOKING_CARD = UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final Instant NOW = Instant.parse("2026-05-12T10:00:00Z");
     private static final TimeSlot THURSDAY = new TimeSlot(Instant.parse("2026-05-14T09:00:00Z"),
@@ -185,6 +187,21 @@ class NoShowLimitRuleTest extends AbstractIntegrationTest {
         assertThat(booked).as("the no-show limit is an overridable membership rule").isNotNull();
         assertThat(rule.isOverridable()).isTrue();
         assertThat(rule.appliesToAMove()).as("a move adds no booking").isFalse();
+    }
+
+    @Test
+    void givenOccurrencesUnderTwoMembershipTypes_whenJudgedTogether_thenEachIsMeasuredByItsOwnWindow() {
+        // given
+        ruleAdmin.setRule(YOUTH_RULE_SET, RuleType.NO_SHOW_LIMIT, Map.of("maxNoShows", 2, "windowDays", 5));
+        bookings.trackAttendance(null);
+        noShowDaysAgo(3);
+        noShowDaysAgo(10);
+        RuleContext youth = new RuleContext(courtId, MEMBER_BOOKING_CARD, THURSDAY, account, YOUTH);
+        var series = rule.prepare();
+
+        // when / then
+        assertThat(series.check(context())).as("two no-shows within 30 days").hasSize(1);
+        assertThat(series.check(youth)).as("one no-show within 5 days").isEmpty();
     }
 
     private void noShowDaysAgo(int days) {

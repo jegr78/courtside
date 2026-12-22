@@ -181,9 +181,11 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
                   JOIN court_allocation a ON a.booking_id = b.id
                   JOIN booking_card c ON c.id = b.card_id
                   WHERE b.booked_by = :bookedBy
-                    AND b.status <> 'CANCELLED'
                     AND c.counts_against_limits
-                  GROUP BY b.id) span
+                  GROUP BY b.id
+                  -- a booking its holder cancels once it has started was played or forfeited
+                  HAVING b.status <> 'CANCELLED'
+                      OR (b.cancelled_by = b.booked_by AND b.cancelled_at >= min(a.starts_at))) span
             WHERE span.starts_at >= :from AND span.starts_at < :until
             """,
             nativeQuery = true)
@@ -197,10 +199,11 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
                   JOIN court_allocation a ON a.booking_id = b.id
                   JOIN booking_card c ON c.id = b.card_id
                   WHERE b.booked_by = :bookedBy
-                    AND b.status <> 'CANCELLED'
                     AND c.counts_against_limits
                     AND b.id NOT IN (:excluded)
-                  GROUP BY b.id) span
+                  GROUP BY b.id
+                  HAVING b.status <> 'CANCELLED'
+                      OR (b.cancelled_by = b.booked_by AND b.cancelled_at >= min(a.starts_at))) span
             WHERE span.starts_at >= :from AND span.starts_at < :until
             """,
             nativeQuery = true)
