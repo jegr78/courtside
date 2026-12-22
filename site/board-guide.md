@@ -989,8 +989,8 @@ erreichen sie über *Datenexport*, Kassenwarte direkt über die Seitenleiste.
 Ohne eigene Auswahl gilt das laufende Kalenderjahr, ein Zeitraum darf höchstens 366 Tage umfassen.
 Es zählt jeder Gastplatz mit einer Gebühr über null aus einer bestätigten Buchung, die im Zeitraum
 begonnen hat und vorbei ist. Stornierte und noch nicht gespielte Buchungen zählen nicht, außer das
-Mitglied storniert erst nach dem Beginn. Soll eine solche Buchung nichts kosten, storniere du sie für
-das Mitglied. Die Gebühr
+Mitglied storniert erst nach dem Beginn. Soll eine solche Buchung nichts kosten, storniere du sie,
+bevor es das Mitglied tut. Hat das Mitglied schon storniert, lass den Betrag bei der Abrechnung weg. Die Gebühr
 gehört dem Konto, für das gebucht wurde, auch wenn ein Elternteil für sein Kind gebucht hat. Hat
 der Verein die Währung gewechselt, steht ein Mitglied für jede Währung in einer eigenen Zeile.
 Gastplätze aus Buchungen, die nach der Aufbewahrungsfrist kein Mitglied mehr nennen oder deren Konto

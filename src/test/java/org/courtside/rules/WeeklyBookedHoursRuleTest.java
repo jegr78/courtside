@@ -255,14 +255,25 @@ class WeeklyBookedHoursRuleTest extends AbstractIntegrationTest {
         ruleAdmin.setRule(STANDARD_RULE_SET, RuleType.WEEKLY_BOOKED_HOURS, TWO_HOURS);
         UUID played = book(WEDNESDAY, LocalTime.of(10, 0), 120, MEMBER_BOOKING_CARD, Role.MEMBER);
         RuleContext another = context(MEMBER_BOOKING_CARD, THURSDAY, LocalTime.of(10, 0), 60);
+        RuleContext moving = new RuleContext(courtId, MEMBER_BOOKING_CARD,
+                clubSlot(THURSDAY, LocalTime.of(10, 0), 60), account, ACTIVE, Set.of(UUID.randomUUID()));
 
         // when
         cancelDuringPlay(played, account);
 
         // then
         assertThat(rule.check(another)).as("time the member played or forfeited stays used").hasSize(1);
+        assertThat(rule.check(moving)).as("a move is judged by the same hours").hasSize(1);
 
         // when
+        jdbc.sql("UPDATE booking SET cancellation_reason = 'PAYMENT_EXPIRED' WHERE id = :id").param("id", played).update();
+
+        // then
+        assertThat(rule.check(another)).as("an unpaid hold was never played").isEmpty();
+        assertThat(rule.check(moving)).isEmpty();
+
+        // when
+        jdbc.sql("UPDATE booking SET cancellation_reason = NULL WHERE id = :id").param("id", played).update();
         cancelDuringPlay(played, UUID.randomUUID());
 
         // then

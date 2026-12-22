@@ -120,6 +120,10 @@ public class FacilityTestFixture {
                 week(open)).id();
     }
 
+    public void changeSeason(UUID seasonId, LocalDate startsOn, LocalDate endsOn, Map<DayOfWeek, OpeningWindow> open) {
+        facilityService.changeOpeningPeriod(seasonId, OpeningPeriod.Kind.SEASON, "Season", startsOn, endsOn, week(open));
+    }
+
     /** A holiday on {@code date} open within {@code window}, or closed without one. */
     public UUID addHoliday(LocalDate date, OpeningWindow window) {
         return facilityService.createOpeningPeriod(OpeningPeriod.Kind.HOLIDAY, "Holiday", date, date,

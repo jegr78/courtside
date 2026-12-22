@@ -20,6 +20,13 @@ public sealed interface AvailabilityChange {
         }
     }
 
+    record PeriodRemoved(PeriodVersion before) implements AvailabilityChange {
+
+        static PeriodRemoved of(OpeningPeriod before) {
+            return new PeriodRemoved(PeriodVersion.of(before));
+        }
+    }
+
     record ClosureStored(@Nullable ClosureVersion before, ClosureVersion after) implements AvailabilityChange {
 
         static ClosureStored of(@Nullable CourtClosure before, CourtClosure after) {

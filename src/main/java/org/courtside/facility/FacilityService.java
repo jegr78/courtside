@@ -529,6 +529,7 @@ public class FacilityService {
         periods.flush();
         events.publishEvent(new FacilityEvent.OpeningPeriodRemoved(
                 row.getId(), row.getKind().name(), row.getStartsOn(), row.getEndsOn()));
+        events.publishEvent(AvailabilityChange.PeriodRemoved.of(row.toPeriod()));
     }
 
     public List<CourtClosure> courtClosures() {

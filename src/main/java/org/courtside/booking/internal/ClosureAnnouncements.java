@@ -25,13 +25,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
-import java.util.function.Function;
 
 @Slf4j
 @Component
@@ -88,21 +88,22 @@ class ClosureAnnouncements {
     @TransactionalEventListener
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     void on(FacilityEvent.OpeningHoursClosed closed) {
-        announce(now -> ImpactService.Period.of(now, closed.effectiveFrom(), closed.until(), timeZone.zoneId()),
-                (period, cursor) -> impact.pageOfClosingWeekday(
-                        DayOfWeek.of(closed.dayOfWeek()), period, cursor, PAGE_SIZE),
-                BookingDisplaced.Closure.DAY_CLOSED);
+        announce(impact.outsideWeeklyHours(DayOfWeek.of(closed.dayOfWeek()), null,
+                periodOf(closed.effectiveFrom(), closed.until())), BookingDisplaced.Closure.DAY_CLOSED);
     }
 
-    // Widening the hours displaces nobody, and the query answers that with an empty page.
+    // Widening the hours displaces nobody, and the query answers that with an empty list.
     @Async("closureAnnouncementExecutor")
     @TransactionalEventListener
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     void on(FacilityEvent.OpeningHoursSet set) {
-        announce(now -> ImpactService.Period.of(now, set.effectiveFrom(), set.until(), timeZone.zoneId()),
-                (period, cursor) -> impact.pageOfOpeningHours(DayOfWeek.of(set.dayOfWeek()),
-                        new OpeningWindow(set.opensAt(), set.closesAt()), period, cursor, PAGE_SIZE),
+        announce(impact.outsideWeeklyHours(DayOfWeek.of(set.dayOfWeek()),
+                new OpeningWindow(set.opensAt(), set.closesAt()), periodOf(set.effectiveFrom(), set.until())),
                 BookingDisplaced.Closure.HOURS_NARROWED);
+    }
+
+    private ImpactService.Period periodOf(LocalDate effectiveFrom, LocalDate until) {
+        return ImpactService.Period.of(clock.instant(), effectiveFrom, until, timeZone.zoneId());
     }
 
     @Async("closureAnnouncementExecutor")
@@ -111,11 +112,24 @@ class ClosureAnnouncements {
     void on(AvailabilityChange.PeriodStored stored) {
         OpeningPeriod period = stored.after().toPeriod();
         Availability current = impact.currentAvailability();
+        OpeningPeriod previous = stored.before() == null ? period : stored.before().toPeriod();
         Availability before = stored.before() == null
-                ? current.withoutPeriod(period.id()) : current.withPeriod(stored.before().toPeriod());
-        announce(impact.newlyUnavailable(before, current.withPeriod(period), period.startsOn(), period.endsOn(),
-                clock.instant()), period.kind() == OpeningPeriod.Kind.HOLIDAY
+                ? current.withoutPeriod(period.id()) : current.withPeriod(previous);
+        announce(impact.newlyUnavailable(before, current.withPeriod(period),
+                ImpactService.earlier(period.startsOn(), previous.startsOn()),
+                ImpactService.later(period.endsOn(), previous.endsOn()), clock.instant()), period.kind() == OpeningPeriod.Kind.HOLIDAY
                 ? BookingDisplaced.Closure.HOLIDAY : BookingDisplaced.Closure.SEASON);
+    }
+
+    // The days it governed fall back to the weekly hours.
+    @Async("closureAnnouncementExecutor")
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    void on(AvailabilityChange.PeriodRemoved removed) {
+        OpeningPeriod period = removed.before().toPeriod();
+        Availability current = impact.currentAvailability();
+        announce(impact.newlyUnavailable(current.withPeriod(period), current.withoutPeriod(period.id()),
+                period.startsOn(), period.endsOn(), clock.instant()), BookingDisplaced.Closure.HOURS_NARROWED);
     }
 
     @Async("closureAnnouncementExecutor")
@@ -142,12 +156,7 @@ class ClosureAnnouncements {
     // out of the cursor's own comparison, and whoever is behind it is never told.
     private void announce(BiFunction<Instant, UUID, ImpactService.ImpactPage> page,
                           BookingDisplaced.Closure closure) {
-        announce(Function.identity(), page, closure);
-    }
-
-    private <P> void announce(Function<Instant, P> window, BiFunction<P, UUID, ImpactService.ImpactPage> page,
-                              BookingDisplaced.Closure closure) {
-        P fixed = window.apply(clock.instant());
+        Instant fixed = clock.instant();
         List<UUID> confirmed = new ArrayList<>();
         List<UUID> held = new ArrayList<>();
         UUID cursor = null;

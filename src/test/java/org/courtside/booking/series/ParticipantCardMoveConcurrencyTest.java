@@ -148,9 +148,10 @@ class ParticipantCardMoveConcurrencyTest extends AbstractIntegrationTest {
 
         // then
         assertThat(outcomes).containsExactly(Outcome.MOVED, Outcome.REJECTED);
-        assertThat(bookings.countCardUsageOverlapping(BALL_MACHINE,
+        assertThat(bookings.cardUsesOverlapping(BALL_MACHINE,
                 Instant.parse("2026-04-07T18:00:00Z"),
-                Instant.parse("2026-04-07T20:00:00Z"))).isOne();
+                Instant.parse("2026-04-07T20:00:00Z"), List.of(new UUID(0, 0))).stream()
+                .mapToLong(BookingRepository.CardUse::getUses).sum()).isOne();
     }
 
     private SeriesCreationResult createSeries() {

@@ -207,59 +207,6 @@ public interface CourtAllocationRepository extends JpaRepository<CourtAllocation
             """, nativeQuery = true)
     long countImpactBookingsByCard(@Param("cardId") UUID cardId, @Param("from") Instant from);
 
-    @Query(value = """
-            SELECT b.id FROM booking b
-            JOIN court_allocation a ON a.booking_id = b.id
-            WHERE a.status <> 'CANCELLED'
-              AND a.starts_at >= :from
-              AND a.starts_at < :until
-              AND date_part('isodow', timezone(:zone, a.starts_at)) = :isoDayOfWeek
-              AND (:closed = true OR CAST(timezone(:zone, a.starts_at) AS time) < :opensAt
-                   OR CAST(timezone(:zone, a.ends_at) AS time) > :closesAt)
-            GROUP BY b.id
-            HAVING :firstPage = true OR (MIN(a.starts_at), b.id) > (
-                SELECT MIN(ca.starts_at), cb.id FROM booking cb
-                JOIN court_allocation ca ON ca.booking_id = cb.id
-                WHERE cb.id = :cursor
-                  AND ca.status <> 'CANCELLED'
-                  AND ca.starts_at >= :from
-                  AND ca.starts_at < :until
-                  AND date_part('isodow', timezone(:zone, ca.starts_at)) = :isoDayOfWeek
-                  AND (:closed = true OR CAST(timezone(:zone, ca.starts_at) AS time) < :opensAt
-                       OR CAST(timezone(:zone, ca.ends_at) AS time) > :closesAt)
-                GROUP BY cb.id
-            )
-            ORDER BY MIN(a.starts_at), b.id
-            """, nativeQuery = true)
-    List<UUID> findImpactBookingIdsByOpeningHours(@Param("from") Instant from,
-                                                  @Param("until") Instant until,
-                                                  @Param("zone") String zone,
-                                                  @Param("isoDayOfWeek") int isoDayOfWeek,
-                                                  @Param("closed") boolean closed,
-                                                  @Param("opensAt") LocalTime opensAt,
-                                                  @Param("closesAt") LocalTime closesAt,
-                                                  @Param("firstPage") boolean firstPage,
-                                                  @Param("cursor") UUID cursor,
-                                                  Pageable pageable);
-
-    @Query(value = """
-            SELECT COUNT(DISTINCT b.id) FROM booking b
-            JOIN court_allocation a ON a.booking_id = b.id
-            WHERE a.status <> 'CANCELLED'
-              AND a.starts_at >= :from
-              AND a.starts_at < :until
-              AND date_part('isodow', timezone(:zone, a.starts_at)) = :isoDayOfWeek
-              AND (:closed = true OR CAST(timezone(:zone, a.starts_at) AS time) < :opensAt
-                   OR CAST(timezone(:zone, a.ends_at) AS time) > :closesAt)
-            """, nativeQuery = true)
-    long countImpactBookingsByOpeningHours(@Param("from") Instant from,
-                                            @Param("until") Instant until,
-                                            @Param("zone") String zone,
-                                            @Param("isoDayOfWeek") int isoDayOfWeek,
-                                            @Param("closed") boolean closed,
-                                            @Param("opensAt") LocalTime opensAt,
-                                            @Param("closesAt") LocalTime closesAt);
-
     @Query("""
             SELECT new org.courtside.booking.internal.BookedSlot(a.booking.id, a.courtId, a.startsAt, a.endsAt)
             FROM CourtAllocation a

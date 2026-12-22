@@ -185,7 +185,8 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
                   GROUP BY b.id
                   -- a booking its holder cancels once it has started was played or forfeited
                   HAVING b.status <> 'CANCELLED'
-                      OR (b.cancelled_by = b.booked_by AND b.cancelled_at >= min(a.starts_at))) span
+                      OR (b.cancelled_by = b.booked_by AND b.cancelled_at >= min(a.starts_at)
+                          AND b.cancellation_reason IS DISTINCT FROM 'PAYMENT_EXPIRED')) span
             WHERE span.starts_at >= :from AND span.starts_at < :until
             """,
             nativeQuery = true)
@@ -203,7 +204,8 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
                     AND b.id NOT IN (:excluded)
                   GROUP BY b.id
                   HAVING b.status <> 'CANCELLED'
-                      OR (b.cancelled_by = b.booked_by AND b.cancelled_at >= min(a.starts_at))) span
+                      OR (b.cancelled_by = b.booked_by AND b.cancelled_at >= min(a.starts_at)
+                          AND b.cancellation_reason IS DISTINCT FROM 'PAYMENT_EXPIRED')) span
             WHERE span.starts_at >= :from AND span.starts_at < :until
             """,
             nativeQuery = true)
@@ -226,22 +228,10 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
             """)
     List<Object[]> findMemberParticipantIdsByBooking(@Param("bookingIds") Collection<UUID> bookingIds);
 
+    /** The uses of a card by other bookings that overlap the slot, one row per booking. */
     @Query("""
-            SELECT count(distinct p) FROM BookingParticipant p
-            JOIN p.booking b
-            JOIN b.allocations a
-            WHERE p.cardId = :cardId
-              AND b.status <> org.courtside.booking.BookingStatus.CANCELLED
-              AND a.status <> org.courtside.booking.BookingStatus.CANCELLED
-              AND a.startsAt < :endsAt
-              AND a.endsAt > :startsAt
-            """)
-    long countCardUsageOverlapping(@Param("cardId") UUID cardId,
-                                   @Param("startsAt") Instant startsAt,
-                                   @Param("endsAt") Instant endsAt);
-
-    @Query("""
-            SELECT count(distinct p) FROM BookingParticipant p
+            SELECT min(a.startsAt) AS startsAt, max(a.endsAt) AS endsAt, count(distinct p) AS uses
+            FROM BookingParticipant p
             JOIN p.booking b
             JOIN b.allocations a
             WHERE p.cardId = :cardId
@@ -250,11 +240,20 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
               AND a.status <> org.courtside.booking.BookingStatus.CANCELLED
               AND a.startsAt < :endsAt
               AND a.endsAt > :startsAt
+            GROUP BY b.id
             """)
-    long countCardUsageOverlappingExcluding(@Param("cardId") UUID cardId,
-                                            @Param("startsAt") Instant startsAt,
-                                            @Param("endsAt") Instant endsAt,
-                                            @Param("excludedBookingIds") Collection<UUID> excludedBookingIds);
+    List<CardUse> cardUsesOverlapping(@Param("cardId") UUID cardId, @Param("startsAt") Instant startsAt,
+                                      @Param("endsAt") Instant endsAt,
+                                      @Param("excludedBookingIds") Collection<UUID> excludedBookingIds);
+
+    interface CardUse {
+
+        Instant getStartsAt();
+
+        Instant getEndsAt();
+
+        long getUses();
+    }
 
     @EntityGraph(attributePaths = "allocations")
     @Query("""

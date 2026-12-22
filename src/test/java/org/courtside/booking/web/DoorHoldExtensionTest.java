@@ -360,6 +360,31 @@ class DoorHoldExtensionTest extends AbstractIntegrationTest {
         assertThat(endsOf(booking)).containsExactly(ENDS);
     }
 
+    @Test
+    @WithMockUser(username = "roe.john", roles = "TRAINER")
+    void givenTheTrainersOwnWaitlistOfferOnTheNextHalfHour_whenTheyExtendOntoIt_thenTheOfferIsClosedAsBooked()
+            throws Exception {
+        // given
+        UUID booking = heldTraining(List.of(court));
+        UUID offer = UUID.randomUUID();
+        jdbc.sql("""
+                        INSERT INTO waitlist_entry (id, account_id, court_id, card_id, starts_at, ends_at, state,
+                                                    joined_at, offered_at, offer_expires_at)
+                        VALUES (:id, :account, :court, :card, :from, :until, 'OFFERED', :now, :now, :from)
+                        """)
+                .param("id", offer).param("account", trainer).param("court", court).param("card", campCard)
+                .param("from", java.sql.Timestamp.from(EXTENDED.minus(30, ChronoUnit.MINUTES)))
+                .param("until", java.sql.Timestamp.from(EXTENDED.plus(30, ChronoUnit.MINUTES)))
+                .param("now", java.sql.Timestamp.from(NOW)).update();
+
+        // when
+        mockMvc.perform(extend(booking, EXTENDED)).andExpect(status().isOk());
+
+        // then
+        assertThat(jdbc.sql("SELECT state FROM waitlist_entry WHERE id = :id").param("id", offer)
+                .query(String.class).single()).isEqualTo("BOOKED");
+    }
+
     private UUID heldTraining(List<UUID> courts) {
         UUID booking = bookings.insertBookingThatHasStarted(courts.getFirst(), campCard,
                 new TimeSlot(NOW.minus(30, ChronoUnit.MINUTES), ENDS), trainer);

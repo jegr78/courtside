@@ -2,6 +2,7 @@ package org.courtside.booking.internal;
 
 import jakarta.persistence.EntityManagerFactory;
 import org.courtside.AbstractIntegrationTest;
+import org.courtside.card.BookingCard;
 import org.courtside.shared.OpeningWindow;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -51,8 +52,8 @@ class ImpactServicePageTest extends AbstractIntegrationTest {
         assertThat(statistics.getQueryExecutionCount()).isZero();
 
         // when
-        ImpactService.ImpactPage page = impact.pageOfOpeningHours(
-                DayOfWeek.MONDAY, WINDOW, new ImpactService.Period(FROM, FROM.plusSeconds(86_400)), null, 100);
+        ImpactService.ImpactPage page = impact.pageOfRetiringCard(
+                BookingCard.COURT_CLOSED, FROM, null, 100);
 
         // then
         assertThat(page.bookings()).isEmpty();
@@ -73,7 +74,7 @@ class ImpactServicePageTest extends AbstractIntegrationTest {
         assertThat(preview.affectedCount()).isZero();
         assertThat(preview.bookings()).isEmpty();
         assertThat(statistics.getQueryExecutionCount())
-                .as("the schedule's three reads, the booking ids and the count")
-                .isEqualTo(5);
+                .as("the schedule read twice at three queries each, and the bookings")
+                .isEqualTo(7);
     }
 }

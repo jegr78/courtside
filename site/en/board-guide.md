@@ -938,7 +938,7 @@ Without a choice of your own it covers the current calendar year, and a period s
 days. Every guest place with a fee above zero counts when its booking is confirmed, started within
 the period and is over. Cancelled bookings and bookings not yet played do not count, except one the
 member cancels only after it has started. If such a booking should cost nothing, cancel it for the
-member instead. The fee belongs
+member before they do. Once the member has cancelled, leave the amount out when you charge them. The fee belongs
 to the account the booking was made for, also when a guardian booked for their child. If the club
 changed its currency, a member has one row per currency. Guest places from bookings that no longer
 name a member after the retention period, or whose account was closed and anonymised, appear only

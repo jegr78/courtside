@@ -1146,7 +1146,7 @@ const en: Record<keyof typeof de, string> = {
   "admin.doorCodes.none": "none",
   "admin.doorCodes.empty": "There is no active door.",
   "admin.guestFees.title": "Guest fees",
-  "admin.guestFees.explain": "Which member brought how many guests in the period and what they owe for them. Confirmed bookings that are over and carry a guest fee above zero count. Nothing is marked as invoiced.",
+  "admin.guestFees.explain": "Which member brought how many guests in the period and what they owe for them. Confirmed bookings that are over and carry a guest fee above zero count, even if the member cancelled after the start. Nothing is marked as invoiced.",
   "admin.guestFees.empty": "No guest fees arose in the period.",
   "admin.guestFees.member": "Member",
   "admin.guestFees.memberNumbers": "Member number",

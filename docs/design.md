@@ -627,7 +627,9 @@ The guest fee report under `/api/treasury` lists, for `TREASURER` and `ADMIN`, e
 guest places and their sum for a period, by default the current calendar year in the club time
 zone. A guest place counts when its fee is above zero and its booking is confirmed, started within
 the period and has ended. A booking its holder cancelled after it had started counts too, because it
-was played or forfeited, as a paid one is. A cancellation by the club takes it out. The fee belongs to the booking's `booked_by` account, so a dependant's
+was played or forfeited, as a paid one is. A cancellation by the club takes it out, but the first cancellation stands, so the club cannot
+cancel again what the holder cancelled. Pseudonymising takes such a late cancellation out as well, because
+nothing then tells whose cancellation it was. The fee belongs to the booking's `booked_by` account, so a dependant's
 booking is listed under the dependant. Sums are per currency, never converted. Guest places of a
 pseudonymised booking, or of a booking whose account is anonymised, are only counted as unassigned.
 The period is refused with its own `treasury.guestFees.*` codes. The CSV download carries one member
@@ -948,7 +950,8 @@ starting on the chosen day, today or later, so the days before it keep the hours
 version that has not started yet can be removed, and the one before it governs its days again. The
 court plan, the opening-hours rule, utilisation statistics and the impact preview each read the
 version in force on the day they evaluate. Members whose bookings a change leaves outside the hours
-are told about the bookings from that day up to the next scheduled version.
+are told about the bookings from that day up to the next scheduled version. Days a season or holiday
+governs keep its hours, so a change of the weekly hours affects none of their bookings.
 
 Seasons and holidays replace the weekly hours for a range of days. Each is a weekly template with a
 first and a last day; a holiday holds the same window, or none, on every weekday. On a given day a
@@ -970,8 +973,9 @@ board corrects a running entry by ending it yesterday and adding a new one from 
 Bookings already on a day that a new entry closes stay, except a paid one, which the club cancels and
 refunds as the credit section describes; the opening-hours rule refuses every booking
 written or moved after it, a closed court with `booking.rule.openingHours.courtClosed`. Storing an
-entry tells the people in each future booking it newly leaves outside the hours or on a closed
-court, naming the kind of entry and never its name; a booking the stored version or another entry
+entry, or removing a season or holiday, tells the people in each future booking it newly leaves outside
+the hours or on a closed court, on the days the entry covered before as well as on those it covers now,
+naming the kind of entry and never its name; a booking the stored version or another entry
 already closed is not announced again, so widening an entry tells nobody twice. The impact preview
 answers the same question for an entry before it is stored, and the availability form shows its
 count while the board edits an entry, saying nothing while the count is zero. Utilisation

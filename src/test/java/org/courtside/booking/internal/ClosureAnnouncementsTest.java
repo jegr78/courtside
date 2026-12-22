@@ -22,7 +22,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -35,7 +34,7 @@ class ClosureAnnouncementsTest {
     private static final ImpactService.Period FROM_NOW = ImpactService.Period.of(NOW, null, null, ZoneOffset.UTC);
 
     @Test
-    void givenSeveralOpeningHoursImpactPages_whenAnnouncing_thenItPublishesEachBookingAfterTheWalk() {
+    void givenSeveralBookingsOutsideTheNewHours_whenAnnouncing_thenItPublishesEach() {
         // given
         ImpactService impact = mock(ImpactService.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
@@ -45,12 +44,9 @@ class ClosureAnnouncementsTest {
                 mock(PlatformTransactionManager.class));
         UUID firstBooking = UUID.randomUUID();
         UUID secondBooking = UUID.randomUUID();
-        UUID cursor = UUID.randomUUID();
         OpeningWindow window = new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(18, 0));
-        when(impact.pageOfOpeningHours(DayOfWeek.MONDAY, window, FROM_NOW, null, 100))
-                .thenReturn(new ImpactService.ImpactPage(cursor, List.of(affected(firstBooking))));
-        when(impact.pageOfOpeningHours(DayOfWeek.MONDAY, window, FROM_NOW, cursor, 100))
-                .thenReturn(new ImpactService.ImpactPage(null, List.of(affected(secondBooking))));
+        when(impact.outsideWeeklyHours(DayOfWeek.MONDAY, window, FROM_NOW))
+                .thenReturn(List.of(affected(firstBooking), affected(secondBooking)));
 
         // when
         announcements.on(new FacilityEvent.OpeningHoursSet(UUID.randomUUID(), DayOfWeek.MONDAY.getValue(),
@@ -58,8 +54,7 @@ class ClosureAnnouncementsTest {
 
         // then
         var ordered = inOrder(impact, events);
-        ordered.verify(impact).pageOfOpeningHours(DayOfWeek.MONDAY, window, FROM_NOW, null, 100);
-        ordered.verify(impact).pageOfOpeningHours(DayOfWeek.MONDAY, window, FROM_NOW, cursor, 100);
+        ordered.verify(impact).outsideWeeklyHours(DayOfWeek.MONDAY, window, FROM_NOW);
         ordered.verify(events).publishEvent(
                 new BookingDisplaced(firstBooking, BookingDisplaced.Closure.HOURS_NARROWED));
         ordered.verify(events).publishEvent(
@@ -82,8 +77,7 @@ class ClosureAnnouncementsTest {
                 .thenReturn(new ImpactService.ImpactPage(null, List.of()));
         when(impact.pageOfRetiringCard(cardId, NOW, null, 100))
                 .thenReturn(new ImpactService.ImpactPage(null, List.of()));
-        when(impact.pageOfClosingWeekday(DayOfWeek.TUESDAY, FROM_NOW, null, 100))
-                .thenReturn(new ImpactService.ImpactPage(null, List.of()));
+        when(impact.outsideWeeklyHours(DayOfWeek.TUESDAY, null, FROM_NOW)).thenReturn(List.of());
 
         // when
         announcements.on(new FacilityEvent.CourtAvailabilityChanged(courtId, false));
@@ -94,7 +88,7 @@ class ClosureAnnouncementsTest {
         // then
         verify(impact).pageOfDeactivating(courtId, NOW, null, 100);
         verify(impact).pageOfRetiringCard(cardId, NOW, null, 100);
-        verify(impact).pageOfClosingWeekday(DayOfWeek.TUESDAY, FROM_NOW, null, 100);
+        verify(impact).outsideWeeklyHours(DayOfWeek.TUESDAY, null, FROM_NOW);
     }
 
     @Test
@@ -108,8 +102,7 @@ class ClosureAnnouncementsTest {
         OpeningWindow window = new OpeningWindow(LocalTime.of(10, 0), LocalTime.of(18, 0));
         ImpactService.Period winter = new ImpactService.Period(
                 Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2027-03-01T00:00:00Z"));
-        when(impact.pageOfOpeningHours(any(), any(), any(), any(), anyInt()))
-                .thenReturn(new ImpactService.ImpactPage(null, List.of()));
+        when(impact.outsideWeeklyHours(any(), any(), any())).thenReturn(List.of());
 
         // when
         announcements.on(new FacilityEvent.OpeningHoursSet(UUID.randomUUID(), DayOfWeek.MONDAY.getValue(),
@@ -117,7 +110,7 @@ class ClosureAnnouncementsTest {
                 LocalDate.of(2026, 11, 1), LocalDate.of(2027, 3, 1)));
 
         // then
-        verify(impact).pageOfOpeningHours(DayOfWeek.MONDAY, window, winter, null, 100);
+        verify(impact).outsideWeeklyHours(DayOfWeek.MONDAY, window, winter);
     }
 
     @Test

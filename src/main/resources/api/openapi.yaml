@@ -8931,7 +8931,8 @@ paths:
       description: |
         One row per member and currency with the charged guest places of the period and their sum.
         A guest place counts when its booking is confirmed, started within the period and has
-        ended, and when its fee is above zero. The fee belongs to the account the booking was made
+        ended, and when its fee is above zero. A booking its holder cancelled after it had started
+        counts like a confirmed one. The fee belongs to the account the booking was made
         for. Guest places whose booking no longer names a member, or names an anonymised account,
         are only counted.
 

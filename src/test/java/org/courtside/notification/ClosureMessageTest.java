@@ -18,6 +18,8 @@ import org.courtside.shared.OpeningWindow;
 import org.courtside.shared.TimeSlot;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -48,6 +50,7 @@ class ClosureMessageTest extends AbstractIntegrationTest {
             UUID.fromString("11111111-1111-1111-1111-111111111111");
 
     private static final LocalDate WEDNESDAY = LocalDate.of(2026, 5, 13);
+    private static final OpeningWindow ALL_DAY = new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(22, 0));
     private static final OpeningWindow UNTIL_FIVE = new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(17, 0));
 
     private static final Instant SIX_PM = Instant.parse("2026-05-13T16:00:00Z");
@@ -222,6 +225,27 @@ class ClosureMessageTest extends AbstractIntegrationTest {
         assertThat(addressesWrittenTo()).contains("jane.doe@example.org");
         assertThat(closuresInTheNotificationCentre()).containsOnly("SEASON");
         assertThat(lastBodyTo("jane.doe@example.org")).contains("Saison", "13. Mai 2026");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void givenASeasonThatKeepsTheEveningOpen_whenItIsShortenedOrRemoved_thenEverybodyItUncoversIsTold(boolean removed) {
+        // given
+        UUID season = facilityFixture.addSeason(WEDNESDAY.minusDays(1), WEDNESDAY.plusDays(30), everyDay(ALL_DAY));
+        facilityFixture.setOpeningHours(DayOfWeek.WEDNESDAY, UNTIL_FIVE);
+        verify(sender, never()).send(any(MimeMessage.class));
+
+        // when
+        if (removed) {
+            facility.removeOpeningPeriod(season);
+        } else {
+            facilityFixture.changeSeason(season, WEDNESDAY.minusDays(1), WEDNESDAY.minusDays(1), everyDay(ALL_DAY));
+        }
+
+        // then
+        assertThat(addressesWrittenTo())
+                .containsExactlyInAnyOrder("jane.doe@example.org", "john.roe@example.org");
+        assertThat(closuresInTheNotificationCentre()).containsOnly(removed ? "HOURS_NARROWED" : "SEASON");
     }
 
     @Test
