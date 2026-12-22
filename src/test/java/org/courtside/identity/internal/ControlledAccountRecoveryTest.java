@@ -107,6 +107,25 @@ class ControlledAccountRecoveryTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void givenAnIpv6NetworkThatSpentItsRescueAttempts_whenAnotherAddressOfItTries_thenItIsLimitedToo() {
+        // given
+        for (int attempt = 0; attempt < 20; attempt++) {
+            assertThat(recovery.redeem("unknown-" + attempt, "no-such-code", "another-unusual-password",
+                    "2001:db8:1:2::" + Integer.toHexString(attempt + 1)))
+                    .isEqualTo(ControlledAccountRecovery.Redemption.INVALID);
+        }
+
+        // when
+        var sameNetwork = recovery.redeem("roe.john", "no-such-code", "another-unusual-password", "2001:db8:1:2:ffff::1");
+        var nextNetwork = recovery.redeem("roe.john", "no-such-code", "another-unusual-password", "2001:db8:1:3::1");
+
+        // then
+        assertThat(sameNetwork).as("one subscriber holds a whole /64")
+                .isEqualTo(ControlledAccountRecovery.Redemption.LIMITED);
+        assertThat(nextNetwork).isEqualTo(ControlledAccountRecovery.Redemption.INVALID);
+    }
+
+    @Test
     void givenPendingRecovery_whenNormalResetOrCredentialIssuanceRuns_thenNeitherInvalidatesTheRecovery() {
         // given
         String oldCode = reset.issueFor(account, () -> { }).code();
@@ -669,6 +688,22 @@ class ControlledAccountRecoveryTest extends AbstractIntegrationTest {
         assertThat(recovery.issueFor(account, replacement).recipientAddress()).isEqualTo("john.roe@example.org");
         assertThatThrownBy(() -> recovery.correctEmailFromMaintenance(account, "not-an-address", true))
                 .isInstanceOf(MfaProofFailedException.class);
+    }
+
+    @Test
+    void givenAnUnusedCredentialMailedToAWrongAddress_whenMaintenanceCorrectsIt_thenTheCredentialStopsWorking() {
+        // given
+        jdbc.sql("""
+                        UPDATE user_account SET password_change_required = true, credentials_expire_at = :expiry
+                        WHERE id = :id
+                        """)
+                .param("expiry", java.time.OffsetDateTime.parse("2099-01-01T00:00:00Z"))
+                .param("id", account).update();
+        // when
+        recovery.correctEmailFromMaintenance(account, "john.roe@example.org", true);
+        // then
+        assertThat(accounts.findById(account).orElseThrow().getPasswordHash())
+                .as("whoever reads the old mailbox cannot sign in").isNull();
     }
 
     @Test

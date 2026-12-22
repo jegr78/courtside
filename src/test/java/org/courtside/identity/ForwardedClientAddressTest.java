@@ -47,6 +47,21 @@ class ForwardedClientAddressTest extends AbstractIntegrationTest {
                 loginSubject(FIRST_CLIENT), loginSubject(SECOND_CLIENT));
     }
 
+    @Test
+    void givenTwoAddressesOfOneIpv6Network_whenEachFailsALogin_thenBothSpendOneAttemptBudget() throws Exception {
+        // given
+        String csrfToken = UUID.randomUUID().toString();
+
+        // when
+        assertThat(attemptLogin(csrfToken, "2001:db8:1:2:aaaa::1").statusCode()).isEqualTo(401);
+        assertThat(attemptLogin(csrfToken, "2001:db8:1:2:bbbb::2").statusCode()).isEqualTo(401);
+        assertThat(attemptLogin(csrfToken, "2001:db8:1:3::1").statusCode()).isEqualTo(401);
+
+        // then
+        assertThat(jdbc.sql("SELECT attempt_count FROM login_attempt_limit WHERE scope = 'ADDRESS'")
+                .query(Integer.class).list()).as("one subscriber holds a whole /64").containsExactlyInAnyOrder(2, 1);
+    }
+
     private List<String> addressSubjects() {
         return jdbc.sql("SELECT subject_hash FROM login_attempt_limit WHERE scope = 'ADDRESS'")
                 .query(String.class).list();

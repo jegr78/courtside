@@ -1785,7 +1785,8 @@ merely by knowing its identifier. An invisible booking answers `404` like an unk
 CSRF uses a double-submit cookie. Only the session endpoint issues its token, so a cookieless service
 worker request cannot replace the token held by a signed-in page.
 
-Rate limiting runs before password verification. Source buckets contain concentrated attempts, and
+Rate limiting runs before password verification. Source buckets contain concentrated attempts, where
+an IPv6 address counts by its /64, and
 a concurrency guard bounds Argon2 work. A blocked source and a full guard are refused before the attempt
 is recorded, so a refusal costs a read and no write. A successful sign-in withdraws only its own attempt from its
 source's bucket, so one valid account cannot reset the failures spent on other accounts from the same

@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.courtside.shared.ClientAddress;
 import org.courtside.identity.CurrentUser;
 import org.courtside.shared.SecurityEventLog;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -46,7 +47,7 @@ class LoginAttemptFilter extends OncePerRequestFilter {
         boolean login = kind == Kind.LOGIN;
         String address = request.getRemoteAddr();
         Optional<String> accountId = currentUser.accountId().map(Object::toString);
-        String loginAddress = "login:" + address;
+        String loginAddress = "login:" + ClientAddress.bucketOf(address);
         Optional<LoginBlock> blocked = login
                 ? protection.loginBlock(loginAddress)
                 : accountId.map(account -> protection.credentialBlock(account, address))

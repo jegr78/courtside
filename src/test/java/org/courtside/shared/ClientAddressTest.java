@@ -1,4 +1,4 @@
-package org.courtside.shared.web;
+package org.courtside.shared;
 
 import org.junit.jupiter.api.Test;
 
@@ -30,5 +30,12 @@ class ClientAddressTest {
     void givenSomethingThatIsNoAddressLiteral_whenBucketing_thenItIsKeptAsGivenWithoutALookup() {
         // when / then
         assertThat(ClientAddress.bucketOf("proxy.example.org")).isEqualTo("proxy.example.org");
+    }
+
+    @Test
+    void givenAConnectionThatNamesNoAddress_whenBucketing_thenAllOfThemShareOneBudget() {
+        // when / then
+        assertThat(ClientAddress.bucketOf(null)).isEqualTo("unknown");
+        assertThat(ClientAddress.bucketOf(" ")).isEqualTo("unknown");
     }
 }

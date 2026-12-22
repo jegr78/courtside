@@ -1,17 +1,20 @@
-package org.courtside.shared.web;
+package org.courtside.shared;
 
 import java.net.Inet4Address;
 import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.util.HexFormat;
 
-final class ClientAddress {
+public final class ClientAddress {
 
     private ClientAddress() {
     }
 
     // One IPv6 subscriber holds a whole /64, so a budget per /128 would let it rotate freely.
-    static String bucketOf(String remoteAddress) {
+    public static String bucketOf(String remoteAddress) {
+        if (remoteAddress == null || remoteAddress.isBlank()) {
+            return "unknown";
+        }
         InetAddress address;
         try {
             address = InetAddress.ofLiteral(remoteAddress);
