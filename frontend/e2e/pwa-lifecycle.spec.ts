@@ -117,6 +117,35 @@ for (const locale of ["de", "en"] as const) {
   });
 }
 
+test("a second visit online reads the current bookings with their actions", async ({ page, journeyService }) => {
+  // given
+  await install(page);
+  await page.goto("/login");
+  await page.getByTestId("username").fill("doe.jane");
+  await page.getByTestId("password").fill("temporary-password");
+  await page.getByTestId("login-submit").click();
+  await page.getByTestId("my-bookings-link").click();
+  const cancel = page.getByTestId("personal-cancel").first();
+  await expect(cancel).toBeVisible();
+  const bookingId = await cancel.getAttribute("data-booking-id");
+  if (!bookingId) throw new Error("The journey needs a booking to change");
+  await expect.poll(() => cachedApiPaths(page)).toContain("/api/my/bookings");
+  await page.getByTestId("court-plan-link").click();
+  await expect(page.getByTestId("court-plan-view")).toBeVisible();
+
+  // when
+  await journeyService.executeSql(`UPDATE booking SET note = 'Changed elsewhere' WHERE id = '${bookingId}'`);
+  const answer = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/my/bookings"
+    && new URL(response.url()).search === "?limit=50");
+  await page.getByTestId("my-bookings-link").click();
+
+  // then
+  const read = await (await answer).json() as { items: { id: string; note?: string }[] };
+  expect(read.items.find((booking) => booking.id === bookingId)?.note, "the page reads the server, not the reduced copy")
+    .toBe("Changed elsewhere");
+  await expect(page.getByTestId("personal-cancel").first(), "the actions are still offered").toBeVisible();
+});
+
 test("logout, another tab and browser history cannot reveal a cached personal view", async ({ context, page }) => {
   // given
   await install(page);
@@ -185,7 +214,7 @@ test("logout outranks a delayed personal-booking revalidation and the cache cont
   await expect(page.getByTestId("my-bookings-page")).toBeVisible();
   await expect.poll(() => cachedApiPaths(page)).toEqual(["/api/my/bookings", "/api/my/door-codes", "/api/my/participations"]);
   const cachedContract = await cachedPersonalBookingContract(page);
-  expect(cachedContract?.pageKeys).toEqual(["clubName", "courts", "items", "refreshedAt", "timeZone"]);
+  expect(cachedContract?.pageKeys).toEqual(["clubName", "courts", "items", "kept", "refreshedAt", "timeZone"]);
   const allowedItemKeys = new Set([
     "access", "cardColor", "cardLabel", "courtIds", "endsAt", "id", "seriesId", "startsAt", "status"
   ]);
@@ -193,7 +222,7 @@ test("logout outranks a delayed personal-booking revalidation and the cache cont
   expect(cachedContract?.itemKeys.every((keys) => keys.every((key) => allowedItemKeys.has(key)))).toBe(true);
   const cachedParticipations = await cachedPersonalBookingContract(page, "/api/my/participations");
   expect(cachedParticipations?.requestPath, "a player's first page is kept beside the bookings").toBe("/api/my/participations?limit=50");
-  expect(cachedParticipations?.pageKeys).toEqual(["items"]);
+  expect(cachedParticipations?.pageKeys).toEqual(["items", "kept"]);
   expect(cachedParticipations?.itemKeys.every((keys) => keys.every((key) => allowedItemKeys.has(key)))).toBe(true);
   let releaseRevalidation: () => void = () => undefined;
   const revalidationReleased = new Promise<void>((resolve) => { releaseRevalidation = resolve; });
@@ -214,7 +243,7 @@ test("logout outranks a delayed personal-booking revalidation and the cache cont
       body: JSON.stringify({ items: [{ note: "private revalidation note" }], refreshedAt: new Date().toISOString() })
     });
   });
-  await page.evaluate(() => fetch("/api/my/bookings?limit=50").then((response) => response.json()));
+  await page.evaluate(() => { void fetch("/api/my/bookings?limit=50").catch(() => undefined); });
   await revalidationObserved;
 
   // when

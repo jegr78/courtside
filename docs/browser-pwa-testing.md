@@ -20,13 +20,15 @@ operations require the network. The precache holds the member surface and every 
 but not the administration surface. Each administration page is its own chunk under `assets/admin/`,
 loaded when an administrator opens it, together with the code only those pages use. The build policy
 refuses a build whose entry or precache holds administration code, or that leaves such code outside
-`assets/admin/`. Workbox uses `NetworkOnly` for every API request except the
-member-owned `GET /api/my/bookings` and `GET /api/my/participations`, which use a seven-day
-`StaleWhileRevalidate` cache for the first page only, of the bookings' `UPCOMING` view; the history
-and every later page stay `NetworkOnly`. Both keep the bookings' access codes, so a player can read
-the code at the door. `GET /api/my/door-codes` uses `NetworkFirst` in the same cache, with the same
-generation and age, so a member online sees a changed code at once and the cached copy, each door's
-name and code, answers only offline. The bookings page also carries the club time zone, the court labels and the
+`assets/admin/`. Workbox uses `NetworkOnly` for every API request except the member-owned
+`GET /api/my/bookings`, `GET /api/my/participations` and `GET /api/my/door-codes`. Those use
+`NetworkFirst` with one seven-day cache, which answers only when the network fails or stays silent
+for five seconds, because the kept copy is reduced to what a member needs at the door. A page that
+already shows the offline view asks for the copy itself, so a silent connection delays it no further,
+and a page answered from the copy names its refresh time. It holds the
+first page only, of the bookings' `UPCOMING` view; the history and every later page stay
+`NetworkOnly`. The bookings and participations keep their access codes, and the door codes keep each
+door's name and code. The bookings page also carries the club time zone, the court labels and the
 club's name, so the cached response is self-contained and the header can still name the club. The PWA journey inspects Cache Storage after
 authenticated activity and offline reloads. A German and an English offline launch must keep that
 member's bookings readable with the response's `refreshedAt` instant as the visible refresh time, keep
@@ -34,7 +36,7 @@ the club's name in the header, raise no build-identity alarm, state that the cou
 refreshed, and reconnect without mixed assets. A launch whose session request gets no answer within
 five seconds, as on a connection that is up but carries nothing, shows the same offline view; the
 request keeps running, and a late answer brings the app back online with that session. Successful login, logout and a server-observed
-expired session (`401`) clear the personal cache; logout plus Back and Forward must not reveal an
+expired session (`401`) clear the personal cache, and no other write does; logout plus Back and Forward must not reveal an
 authenticated view.
 
 The Chromium security journey stores a harmless inert markup payload in every current text shape

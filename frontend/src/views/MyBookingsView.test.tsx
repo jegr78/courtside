@@ -1271,8 +1271,10 @@ it("given an emergency code the club keeps, when the window has not opened yet, 
   expect(within(codes).queryByTestId("request-emergency-code")).not.toBeInTheDocument();
 });
 
-it("given a page opened before a window ended, when the screen's clock has passed it, then the code is no longer shown", async () => {
+it("given a page opened before a window ended, when the clock passes it, then the code goes and the ended booking joins the past", async () => {
   // given
+  vi.useFakeTimers({ now: Date.parse("2026-08-12T16:29:00Z"), toFake: ["Date", "setInterval", "clearInterval"] });
+  onTestFinished(() => { vi.useRealTimers(); });
   vi.spyOn(api, "personalBookings").mockImplementation((options) => Promise.resolve(options?.view
     ? { items: [] }
     : { items: [{
@@ -1282,13 +1284,46 @@ it("given a page opened before a window ended, when the screen's clock has passe
       access: { validFrom: "2026-08-12T15:45:00Z", validUntil: "2026-08-12T16:30:00Z",
         codes: [{ accessPointName: "North gate", code: "135790" }] }
     }] }));
+  render(<MyBookingsView now={new Date("2026-08-12T16:29:00Z")} />);
+  expect(await screen.findByTestId("access-codes")).toBeInTheDocument();
 
   // when
-  render(<MyBookingsView now={new Date("2026-08-12T16:30:00Z")} />);
+  act(() => { vi.advanceTimersByTime(2 * 60_000); });
 
   // then
-  expect(await screen.findByTestId(`booking-${upcomingId}`)).toBeInTheDocument();
+  expect(screen.getByTestId(`booking-${upcomingId}`)).toBeInTheDocument();
   expect(screen.queryByTestId("access-codes")).not.toBeInTheDocument();
+
+  // when
+  act(() => { vi.advanceTimersByTime(31 * 60_000); });
+
+  // then
+  expect(within(screen.getByTestId("past-bookings")).getByTestId(`booking-${upcomingId}`)).toBeInTheDocument();
+  expect(within(screen.getByTestId("upcoming-bookings")).queryByTestId(`booking-${upcomingId}`)).not.toBeInTheDocument();
+});
+
+it("given a page opened before check-in starts, when the page is shown again inside the window, then check-in is offered", async () => {
+  // given
+  vi.useFakeTimers({ now: Date.parse("2026-08-12T15:40:00Z"), toFake: ["Date"] });
+  onTestFinished(() => { vi.useRealTimers(); });
+  vi.spyOn(api, "personalBookings").mockImplementation((options) => Promise.resolve(options?.view
+    ? { items: [] }
+    : { items: [{
+      id: upcomingId, courtIds: ["33333333-3333-3333-3333-333333333333"],
+      startsAt: "2026-08-12T16:00:00Z", endsAt: "2026-08-12T17:00:00Z",
+      cardLabel: "Member booking", cardColor: "#176b55", status: "CONFIRMED",
+      checkIn: { opensAt: "2026-08-12T15:45:00Z", closesAt: "2026-08-12T17:00:00Z", checkedIn: false }
+    }] }));
+  render(<MyBookingsView now={new Date("2026-08-12T15:40:00Z")} />);
+  expect(await screen.findByTestId("check-in-from")).toBeInTheDocument();
+  expect(screen.queryByTestId("check-in")).not.toBeInTheDocument();
+
+  // when
+  vi.setSystemTime(Date.parse("2026-08-12T15:46:00Z"));
+  act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+
+  // then
+  expect(screen.getByTestId("check-in")).toBeInTheDocument();
 });
 
 it("given cached participations, when offline, then a player still sees the gate's code without being offered to withdraw", async () => {

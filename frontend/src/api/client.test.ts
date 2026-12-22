@@ -446,7 +446,7 @@ it("given a booking attempt, when creating it, then the idempotency key and body
   expect(created.id).toBe("33333333-3333-3333-3333-333333333333");
 });
 
-it("given an existing booking, when cancelling it, then the booking URL is deleted", async () => {
+it("given an existing booking, when cancelling it, then the booking URL is deleted and the offline copy stays", async () => {
   // given
   const remove = vi.fn().mockResolvedValue(true);
   vi.stubGlobal("caches", {
@@ -460,6 +460,24 @@ it("given an existing booking, when cancelling it, then the booking URL is delet
 
   // when
   await expect(api.cancelBooking("33333333-3333-3333-3333-333333333333")).resolves.toBeUndefined();
+
+  // then
+  expect(remove, "a member without reception still needs the other bookings' codes").not.toHaveBeenCalled();
+});
+
+it("given kept bookings, when the member signs out, then they are removed", async () => {
+  // given
+  const remove = vi.fn().mockResolvedValue(true);
+  vi.stubGlobal("caches", {
+    open: vi.fn().mockResolvedValue({
+      delete: vi.fn().mockResolvedValue(true), put: vi.fn().mockResolvedValue(undefined)
+    }),
+    delete: remove
+  });
+  server.use(http.post("/api/session/logout", () => new HttpResponse(null, { status: 204 })));
+
+  // when
+  await api.logout();
 
   // then
   expect(remove).toHaveBeenCalledWith("courtside-personal-bookings");

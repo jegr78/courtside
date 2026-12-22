@@ -308,10 +308,10 @@ async function send(path: string, init: RequestInit, notifyUnauthorized: boolean
     }
     throw new ApiError(response.status, problem, retryAfterSeconds(response), requestAttempts);
   }
-  if (write) {
+  if (write && announceSessionChange) {
     await clearPersonalBookingsOfflineData();
     init.signal?.throwIfAborted();
-    if (announceSessionChange) notifyOtherClientsOfSessionChange();
+    notifyOtherClientsOfSessionChange();
   }
   return response;
 }
@@ -336,6 +336,13 @@ function pause(milliseconds: number, signal?: AbortSignal): Promise<void> {
     }, milliseconds);
     signal.addEventListener("abort", cancel, { once: true });
   });
+}
+
+// The service worker marks a page it answers from its reduced copy.
+type KeptPage<T> = T & { kept?: boolean };
+
+function keptCopy(kept = false): RequestInit {
+  return kept ? { headers: { "X-Courtside-Kept-Copy": "1" } } : {};
 }
 
 async function request<T>(path: string, init: RequestInit = {}, notifyUnauthorized = true,
@@ -917,18 +924,18 @@ export const api = {
   cancelBooking: (bookingId: string, reason?: CancellationReason) => request<void>(
     `/api/bookings/${bookingId}?${new URLSearchParams(reason ? { reason } : {})}`, { method: "DELETE" }
   ),
-  personalBookings: (options: { view?: PersonalBookingView; cursor?: string; limit?: number } = {}) => request<PersonalBookingPage>(
+  personalBookings: (options: { view?: PersonalBookingView; cursor?: string; limit?: number; kept?: boolean } = {}) => request<KeptPage<PersonalBookingPage>>(
     `/api/my/bookings?${new URLSearchParams({
       limit: String(options.limit ?? 50),
       ...(options.view ? { view: options.view } : {}),
       ...(options.cursor ? { cursor: options.cursor } : {})
-    })}`
+    })}`, keptCopy(options.kept)
   ).then((page) => ({ ...page, items: withoutEndedAccess(page.items) })),
-  participations: (cursor?: string, limit = 50) => request<ParticipationPage>(
-    `/api/my/participations?${new URLSearchParams({ limit: String(limit), ...(cursor ? { cursor } : {}) })}`
+  participations: (cursor?: string, limit = 50, kept = false) => request<ParticipationPage>(
+    `/api/my/participations?${new URLSearchParams({ limit: String(limit), ...(cursor ? { cursor } : {}) })}`, keptCopy(kept)
   ).then((page) => ({ ...page, items: withoutEndedAccess(page.items) })),
   ownCredit: (options: CreditPageOptions = {}) => request<CreditLedgerPage>(`/api/my/credit?${creditPageQuery(options)}`),
-  doorCodes: () => request<AccessCode[]>("/api/my/door-codes"),
+  doorCodes: (kept = false) => request<AccessCode[]>("/api/my/door-codes", keptCopy(kept)),
   groundsDoorCodes: () => request<DoorCode[]>("/api/grounds/door-codes", { method: "POST" }),
   withdrawParticipation: (bookingId: string) => request<void>(
     `/api/my/participations/${bookingId}`, { method: "DELETE" }

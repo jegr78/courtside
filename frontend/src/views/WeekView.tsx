@@ -10,6 +10,7 @@ import {
   type ReservedSlot
 } from "../api/client";
 import { warnAbout } from "../api/failureWarning";
+import { offlineMemberState } from "../offlineBookings";
 import { useReportedFailure } from "../failures/useReportedFailure";
 import { Alert } from "../components/Alert";
 import { LoadFailure } from "../components/LoadFailure";
@@ -91,6 +92,13 @@ interface DayPlanCellProps {
   extendDrag: (courtId: string, slot: string) => void;
 }
 const systemClock = () => new Date();
+
+// A member who never returns to their bookings would otherwise carry the state before this change to the door.
+function refreshKeptBookings(): void {
+  void offlineMemberState()
+    .then((kept) => kept ? api.personalBookings() : undefined)
+    .catch((failure: unknown) => warnAbout("The offline bookings were not refreshed", failure));
+}
 
 export function WeekView({ today, clock = systemClock, canBook = true,
   canChooseSeveralCourts = false, offline = false, currency, memberFeatures = true }: WeekViewProps) {
@@ -635,6 +643,7 @@ export function WeekView({ today, clock = systemClock, canBook = true,
       created={async () => {
         setBookingSelection(undefined);
         setSuccess(t("booking.created"));
+        refreshKeptBookings();
         try {
           await refreshDate(bookingSelection.date);
         } catch (failure) {
@@ -668,6 +677,7 @@ export function WeekView({ today, clock = systemClock, canBook = true,
       cancelled={async () => {
         setCancellation(undefined);
         setSuccess(t("booking.cancelledSuccess"));
+        refreshKeptBookings();
         try {
           await refreshDate(selectedDate);
         } catch (failure) {
