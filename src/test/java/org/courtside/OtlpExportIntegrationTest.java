@@ -54,6 +54,7 @@ class OtlpExportIntegrationTest extends AbstractIntegrationTest {
     @DynamicPropertySource
     static void configureCollector(DynamicPropertyRegistry properties) {
         properties.add("management.tracing.export.otlp.enabled", () -> true);
+        properties.add("management.opentelemetry.tracing.export.schedule-delay", () -> "100ms");
         properties.add("management.otlp.metrics.export.enabled", () -> true);
         properties.add("management.opentelemetry.tracing.export.otlp.endpoint",
                 () -> COLLECTOR.endpoint("/v1/traces"));
