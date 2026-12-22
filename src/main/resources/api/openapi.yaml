@@ -7781,6 +7781,8 @@ paths:
         the players are told. The holder cancelling their own booking may not: a `reason` then
         answers `400` with `urn:courtside:error:cancellation-reason-not-allowed` and cancels
         nothing.
+        Once the booking has started, its guest fees stay due and its hours stay used unless
+        somebody else cancels it and names a `reason`.
       security:
         - sessionCookie: []
           csrfToken: []
@@ -9040,8 +9042,8 @@ paths:
       description: |
         One row per member and currency with the charged guest places of the period and their sum.
         A guest place counts when its booking is confirmed, started within the period and has
-        ended, and when its fee is above zero. A booking its holder cancelled after it had started
-        counts like a confirmed one. The fee belongs to the account the booking was made
+        ended, and when its fee is above zero. A booking cancelled after it had started counts
+        like a confirmed one, unless the club named a reason for the cancellation. The fee belongs to the account the booking was made
         for. Guest places whose booking no longer names a member, or names an anonymised account,
         are only counted.
 

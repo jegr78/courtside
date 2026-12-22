@@ -40,7 +40,8 @@ hold ends by itself. Create a new series at the top of the page.
 
 When you cancel somebody else's appointment, you may choose a reason: court condition, weather, club
 event, maintenance work or another reason. The member who booked and the players are told it. There
-is no free text. When you cancel or move dates of somebody else's series, its holder receives one
+is no free text. Once the appointment has started, the guest fee and the hours stay with the member
+who booked. If you name a reason, both are dropped. When you cancel or move dates of somebody else's series, its holder receives one
 message covering every affected date.
 
 ## The overview
@@ -159,7 +160,8 @@ Open *Club → Deadlines and reminders*.
   record under *Appointments* whether its players came. A booking with nothing recorded never counts
   as a no-show. **Free the court after** cancels a member booking nobody checked in for 5 to 120
   minutes after its start and frees the court. Left empty, Courtside frees no court. The booker and
-  the players receive a message when a court is freed. A freed court does not count as a no-show.
+  the players receive a message when a court is freed. A freed court does not count as a no-show,
+  but the guest fee and the hours stay. If the club had closed the court, both are dropped.
 
 ![Lifetimes for one-time passwords and codes and the reminder before a booking.](../screenshots/en/deadlines.png)
 
@@ -519,8 +521,8 @@ open until 11:00 PM, for example, a youth rule set can allow bookings until 8:00
 hours, booking hours end at 11:59 PM at the latest. For a window that lasts until closing, enter the
 facility's closing time as the latest end. The weekly booked hours count the confirmed bookings and
 those awaiting payment that a member booked, by the week they start in. Booking kinds that do not count against limits, such as training
-or closures, stay out, and so do cancelled bookings, except one the member cancels only after it has
-started. Administrators may override the booking
+or closures, stay out, and so do cancelled bookings. A booking cancelled or freed only after its
+start still counts, unless the club named a reason. Administrators may override the booking
 prohibition, the booking hours, the weekly booked hours and the minimum duration for
 administrative work. Time and court constraints still apply to them.
 
@@ -939,9 +941,9 @@ export*, treasurers directly from the sidebar.
 
 Without a choice of your own it covers the current calendar year, and a period spans at most 366
 days. Every guest place with a fee above zero counts when its booking is confirmed, started within
-the period and is over. Cancelled bookings and bookings not yet played do not count, except one the
-member cancels only after it has started. If such a booking should cost nothing, cancel it for the
-member before they do. Once the member has cancelled, leave the amount out when you charge them. The fee belongs
+the period and is over. Cancelled bookings and bookings not yet played do not count, unless they
+were cancelled or freed only after their start. If such a booking should cost nothing, name a reason
+when you cancel it. If it is already cancelled, leave the amount out when you charge the member. The fee belongs
 to the account the booking was made for, also when a guardian booked for their child. If the club
 changed its currency, a member has one row per currency. Guest places from bookings that no longer
 name a member after the retention period, or whose account was closed and anonymised, appear only

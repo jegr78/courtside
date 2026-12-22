@@ -183,10 +183,9 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
                   WHERE b.booked_by = :bookedBy
                     AND c.counts_against_limits
                   GROUP BY b.id
-                  -- a booking its holder cancels once it has started was played or forfeited
+                  -- once started a booking was played or forfeited, unless the club names a reason it answers for
                   HAVING b.status <> 'CANCELLED'
-                      OR (b.cancelled_by = b.booked_by AND b.cancelled_at >= min(a.starts_at)
-                          AND b.cancellation_reason IS DISTINCT FROM 'PAYMENT_EXPIRED')) span
+                      OR (b.cancelled_at >= min(a.starts_at) AND b.cancellation_reason IS NULL)) span
             WHERE span.starts_at >= :from AND span.starts_at < :until
             """,
             nativeQuery = true)
@@ -204,8 +203,7 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
                     AND b.id NOT IN (:excluded)
                   GROUP BY b.id
                   HAVING b.status <> 'CANCELLED'
-                      OR (b.cancelled_by = b.booked_by AND b.cancelled_at >= min(a.starts_at)
-                          AND b.cancellation_reason IS DISTINCT FROM 'PAYMENT_EXPIRED')) span
+                      OR (b.cancelled_at >= min(a.starts_at) AND b.cancellation_reason IS NULL)) span
             WHERE span.starts_at >= :from AND span.starts_at < :until
             """,
             nativeQuery = true)

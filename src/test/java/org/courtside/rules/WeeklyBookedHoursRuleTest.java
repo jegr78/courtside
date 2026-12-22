@@ -250,7 +250,7 @@ class WeeklyBookedHoursRuleTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void givenABookingCancelledAfterItsStart_whenBookingAgain_thenOnlyTheHoldersOwnCancellationStillCounts() {
+    void givenABookingCancelledAfterItsStart_whenBookingAgain_thenItsHoursStayUsedUnlessTheClubNamesAReason() {
         // given
         ruleAdmin.setRule(STANDARD_RULE_SET, RuleType.WEEKLY_BOOKED_HOURS, TWO_HOURS);
         UUID played = book(WEDNESDAY, LocalTime.of(10, 0), 120, MEMBER_BOOKING_CARD, Role.MEMBER);
@@ -274,10 +274,24 @@ class WeeklyBookedHoursRuleTest extends AbstractIntegrationTest {
 
         // when
         jdbc.sql("UPDATE booking SET cancellation_reason = NULL WHERE id = :id").param("id", played).update();
+        cancelDuringPlay(played, null);
+
+        // then
+        assertThat(rule.check(another)).as("nobody came and Courtside freed the court").hasSize(1);
+
+        // when
         cancelDuringPlay(played, UUID.randomUUID());
 
         // then
-        assertThat(rule.check(another)).as("the club gives the time back").isEmpty();
+        assertThat(rule.check(another)).as("the club freed the court of somebody who did not come").hasSize(1);
+        assertThat(rule.check(moving)).hasSize(1);
+
+        // when
+        jdbc.sql("UPDATE booking SET cancellation_reason = 'WEATHER' WHERE id = :id").param("id", played).update();
+
+        // then
+        assertThat(rule.check(another)).as("the club answers for the reason it names").isEmpty();
+        assertThat(rule.check(moving)).isEmpty();
     }
 
     private void cancelDuringPlay(UUID bookingId, UUID by) {

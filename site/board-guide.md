@@ -41,7 +41,9 @@ von selbst. Neue Serien legst du am Anfang der Seite an.
 
 Stornierst du den Termin einer anderen Person, kannst du einen Grund wählen: Zustand des Platzes,
 Wetter, Veranstaltung des Vereins, Wartungsarbeiten oder ein anderer Grund. Die Person, die gebucht
-hat, und die Mitspieler erfahren den Grund. Ein Freitext ist nicht vorgesehen. Stornierst oder
+hat, und die Mitspieler erfahren den Grund. Ein Freitext ist nicht vorgesehen. Hat der Termin schon
+begonnen, bleiben Gastgebühr und Stunden bei der Person stehen, die gebucht hat. Nennst du einen Grund,
+entfällt beides. Stornierst oder
 verlegst du Termine einer fremden Serie, bekommt die Person, der die Serie gehört, eine einzige
 Nachricht über alle betroffenen Termine.
 
@@ -169,7 +171,8 @@ Statusleiste der installierten App übernimmt die Primärfarbe beim nächsten Ö
   zählt nie als Nichterscheinen. **Platz freigeben nach** storniert eine Mitgliederbuchung, für die 5
   bis 120 Minuten nach Beginn niemand eingecheckt hat, und gibt den Platz frei. Leer gelassen gibt
   Courtside keinen Platz frei. Bucher und Mitspieler bekommen bei einer Freigabe eine Nachricht. Eine
-  Freigabe zählt nicht als Nichterscheinen.
+  Freigabe zählt nicht als Nichterscheinen, aber Gastgebühr und Stunden bleiben stehen.
+  Hatte der Verein den Platz gesperrt, entfällt beides.
 
 ![Die Fristen für Einmalpasswörter und Codes und die Erinnerung vor einer Buchung.](screenshots/de/deadlines.png)
 
@@ -546,8 +549,8 @@ nie. Hat die Anlage zum Beispiel bis 23:00 Uhr geöffnet, kann ein Jugendregelwe
 Fenster bis Betriebsschluss, trage die Schließzeit der Anlage als spätestes Ende ein.
 Die gebuchten Stunden pro Woche zählen die bestätigten und die noch auf Zahlung wartenden Buchungen,
 die ein Mitglied selbst gebucht hat, nach der Woche ihres Beginns. Buchungsarten, die nicht gegen Limits
-zählen, wie Training oder Sperrungen, bleiben außen vor, ebenso stornierte Buchungen, außer das
-Mitglied storniert erst nach dem Beginn. Administratoren können das Buchungsverbot,
+zählen, wie Training oder Sperrungen, bleiben außen vor, ebenso stornierte Buchungen. Wurde eine
+Buchung erst nach dem Beginn storniert oder freigegeben, zählt sie weiter, außer der Verein nannte einen Grund. Administratoren können das Buchungsverbot,
 die Buchungszeiten, die gebuchten Stunden pro Woche und die Mindestdauer für Verwaltungsaufgaben
 übergehen. Das Zeit- und Platzraster gilt auch für sie.
 
@@ -992,9 +995,9 @@ erreichen sie über *Datenexport*, Kassenwarte direkt über die Seitenleiste.
 
 Ohne eigene Auswahl gilt das laufende Kalenderjahr, ein Zeitraum darf höchstens 366 Tage umfassen.
 Es zählt jeder Gastplatz mit einer Gebühr über null aus einer bestätigten Buchung, die im Zeitraum
-begonnen hat und vorbei ist. Stornierte und noch nicht gespielte Buchungen zählen nicht, außer das
-Mitglied storniert erst nach dem Beginn. Soll eine solche Buchung nichts kosten, storniere du sie,
-bevor es das Mitglied tut. Hat das Mitglied schon storniert, lass den Betrag bei der Abrechnung weg. Die Gebühr
+begonnen hat und vorbei ist. Stornierte und noch nicht gespielte Buchungen zählen nicht, außer sie
+wurden erst nach dem Beginn storniert oder freigegeben. Soll eine solche Buchung nichts kosten, nenne
+beim Stornieren einen Grund. Ist sie schon storniert, lass den Betrag bei der Abrechnung weg. Die Gebühr
 gehört dem Konto, für das gebucht wurde, auch wenn ein Elternteil für sein Kind gebucht hat. Hat
 der Verein die Währung gewechselt, steht ein Mitglied für jede Währung in einer eigenen Zeile.
 Gastplätze aus Buchungen, die nach der Aufbewahrungsfrist kein Mitglied mehr nennen oder deren Konto

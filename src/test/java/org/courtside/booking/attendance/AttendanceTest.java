@@ -9,13 +9,17 @@ import org.courtside.booking.testfixture.BookingTestFixture;
 import org.courtside.facility.testfixture.FacilityTestFixture;
 import org.courtside.identity.Role;
 import org.courtside.identity.testfixture.IdentityTestFixture;
+import org.courtside.shared.CancellationReason;
+import org.courtside.shared.OpeningWindow;
 import org.courtside.shared.TimeSlot;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Set;
@@ -61,6 +65,9 @@ class AttendanceTest extends AbstractIntegrationTest {
     @BeforeEach
     void setUp() {
         courtId = facility.createCourt(1, "Court 1");
+        for (DayOfWeek day : DayOfWeek.values()) {
+            facility.setOpeningHours(day, new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(22, 0)));
+        }
         member = identity.createEnabledAccount(identity.createPerson("Jane", "Doe", "jane@example.org"), "jane",
                 Set.of(Role.MEMBER));
         board = identity.createEnabledAccount(identity.createPerson("Mary", "Major", "mary@example.org"), "mary",
@@ -195,6 +202,23 @@ class AttendanceTest extends AbstractIntegrationTest {
         assertThat(allocationStatusOf(due)).as("the court is free again").isEqualTo("CANCELLED");
         assertThat(eventTypesAbout(due)).containsExactly("booking.attendance.released");
         assertThat(attendance.outcomeOf(due)).as("a release records no no-show").isEmpty();
+        assertThat(bookingRows.findById(due).orElseThrow().getCancellationReason())
+                .as("nobody came, so fee and hours stay").isNull();
+    }
+
+    @Test
+    void givenACourtTheClubTookOutOfService_whenItsBookingIsReleased_thenTheClubAnswersForItWithAReason() {
+        // given
+        bookings.trackAttendance(15);
+        UUID due = startingMinutesFromNow(-20, MEMBER_BOOKING_CARD);
+        facility.deactivateCourt(courtId);
+
+        // when
+        release.releaseDue();
+
+        // then
+        assertThat(bookingRows.findById(due).orElseThrow().getCancellationReason())
+                .as("the holder could not play, so neither fee nor hours stay").isEqualTo(CancellationReason.OTHER);
     }
 
     @Test
