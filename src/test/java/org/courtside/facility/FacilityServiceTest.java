@@ -1,5 +1,6 @@
 package org.courtside.facility;
 
+import org.courtside.facility.testfixture.FacilityTestFixture;
 import org.courtside.facility.internal.CourtRepository;
 import org.courtside.facility.internal.WeeklyOpeningHours;
 import org.courtside.AbstractIntegrationTest;
@@ -30,6 +31,9 @@ class FacilityServiceTest extends AbstractIntegrationTest {
     private FacilityService facilityService;
 
     @Autowired
+    private FacilityTestFixture facilityFixture;
+
+    @Autowired
     private CourtRepository courtRepository;
 
     @Test
@@ -52,7 +56,7 @@ class FacilityServiceTest extends AbstractIntegrationTest {
     @Test
     void givenOpeningHoursSetForAWeekday_whenReadingThatDay_thenTheWindowIsReturned() {
         // given
-        facilityService.setOpeningHours(DayOfWeek.MONDAY, EIGHT_TO_TWENTY_TWO);
+        facilityFixture.openSinceTheBeginning(DayOfWeek.MONDAY, EIGHT_TO_TWENTY_TWO);
 
         // when
         var result = facilityService.openingSchedule().windowOn(A_MONDAY_IN_JUNE);
@@ -73,7 +77,7 @@ class FacilityServiceTest extends AbstractIntegrationTest {
     @Test
     void givenAWeekScheduledForNovember_whenReadingBeforeAndAfterIt_thenEachDayKeepsItsOwnHours() {
         // given
-        facilityService.setOpeningHours(DayOfWeek.MONDAY, EIGHT_TO_TWENTY_TWO);
+        facilityFixture.openSinceTheBeginning(DayOfWeek.MONDAY, EIGHT_TO_TWENTY_TWO);
 
         // when
         facilityService.scheduleOpeningHours(NOVEMBER_FIRST, week(Map.of(DayOfWeek.MONDAY, TEN_TO_SIX)));
@@ -89,10 +93,10 @@ class FacilityServiceTest extends AbstractIntegrationTest {
     @Test
     void givenHoursInForceSinceTheBeginning_whenAWeekIsSavedToday_thenEarlierWeeksKeepTheirHours() {
         // given
-        facilityService.setOpeningHours(DayOfWeek.MONDAY, EIGHT_TO_TWENTY_TWO);
+        facilityFixture.openSinceTheBeginning(DayOfWeek.MONDAY, EIGHT_TO_TWENTY_TWO);
 
         // when
-        facilityService.setWeeklyOpeningHours(week(Map.of()));
+        facilityService.scheduleOpeningHours(null, week(Map.of()));
 
         // then
         OpeningSchedule schedule = facilityService.openingSchedule();
@@ -141,7 +145,7 @@ class FacilityServiceTest extends AbstractIntegrationTest {
     @Test
     void givenAScheduledWeek_whenItIsRemoved_thenTheWeekBeforeItGovernsItsDaysAgain() {
         // given
-        facilityService.setOpeningHours(DayOfWeek.MONDAY, EIGHT_TO_TWENTY_TWO);
+        facilityFixture.openSinceTheBeginning(DayOfWeek.MONDAY, EIGHT_TO_TWENTY_TWO);
         facilityService.scheduleOpeningHours(NOVEMBER_FIRST, week(Map.of(DayOfWeek.MONDAY, TEN_TO_SIX)));
 
         // when
@@ -154,7 +158,7 @@ class FacilityServiceTest extends AbstractIntegrationTest {
     @Test
     void givenTheWeekInForceToday_whenRemovingIt_thenItIsRefusedAsInForce() {
         // given
-        facilityService.setWeeklyOpeningHours(week(Map.of(DayOfWeek.MONDAY, EIGHT_TO_TWENTY_TWO)));
+        facilityService.scheduleOpeningHours(null, week(Map.of(DayOfWeek.MONDAY, EIGHT_TO_TWENTY_TWO)));
 
         // when / then
         assertThatThrownBy(() -> facilityService.removeScheduledOpeningHours(TODAY))
@@ -172,28 +176,16 @@ class FacilityServiceTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void givenOpeningHoursOutsideTheBookingGrid_whenSavingThem_thenTheyAreRejected() {
-        // when / then
-        assertThatThrownBy(() -> facilityService.setOpeningHours(
-                DayOfWeek.MONDAY,
-                new OpeningWindow(LocalTime.of(8, 15), LocalTime.of(20, 15))))
-                .isInstanceOf(OpeningHoursGridMismatchException.class)
-                .satisfies(failure -> assertThat(
-                        ((OpeningHoursGridMismatchException) failure).getCode())
-                        .isEqualTo("facility.openingHours.slotGridMismatch"));
-    }
-
-    @Test
     void givenAStoredMonday_whenAWeekWithAMisalignedDayIsSaved_thenMondayKeepsItsWindow() {
         // given
-        facilityService.setOpeningHours(DayOfWeek.MONDAY,
+        facilityFixture.openSinceTheBeginning(DayOfWeek.MONDAY,
                 EIGHT_TO_TWENTY_TWO);
         List<WeeklyOpeningHours> week = week(Map.of(
                 DayOfWeek.MONDAY, new OpeningWindow(LocalTime.of(9, 0), LocalTime.of(21, 0)),
                 DayOfWeek.SATURDAY, new OpeningWindow(LocalTime.of(8, 15), LocalTime.of(20, 15))));
 
         // when / then
-        assertThatThrownBy(() -> facilityService.setWeeklyOpeningHours(week))
+        assertThatThrownBy(() -> facilityService.scheduleOpeningHours(null, week))
                 .isInstanceOf(WeeklyOpeningHoursRejectedException.class);
         assertThat(facilityService.openingSchedule().windowOn(A_MONDAY_IN_JUNE)).contains(EIGHT_TO_TWENTY_TWO);
     }
@@ -201,8 +193,9 @@ class FacilityServiceTest extends AbstractIntegrationTest {
     @Test
     void givenAWeek_whenSavingIt_thenEveryWeekdayComesBackInOrder() {
         // when
-        List<WeeklyOpeningHours> stored = facilityService.setWeeklyOpeningHours(week(Map.of(
+        facilityService.scheduleOpeningHours(null, week(Map.of(
                 DayOfWeek.TUESDAY, new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(22, 0)))));
+        List<WeeklyOpeningHours> stored = facilityService.weeklyOpeningHours();
 
         // then
         assertThat(stored).extracting(WeeklyOpeningHours::dayOfWeek)
@@ -217,7 +210,7 @@ class FacilityServiceTest extends AbstractIntegrationTest {
         List<WeeklyOpeningHours> six = week(Map.of()).subList(0, 6);
 
         // when / then
-        assertThatThrownBy(() -> facilityService.setWeeklyOpeningHours(six))
+        assertThatThrownBy(() -> facilityService.scheduleOpeningHours(null, six))
                 .isInstanceOf(OpeningWeekIncompleteException.class);
     }
 

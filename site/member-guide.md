@@ -311,7 +311,8 @@ Die konkrete Zahl steht in der Meldung. Ändere die markierten Angaben und sende
 3. Bestätige die Stornierung.
 
 Courtside gibt den Platz sofort frei. Ist die Stornierungsfrist abgelaufen, bleibt die Buchung
-bestehen und Courtside nennt dir die geltende Frist.
+bestehen und Courtside nennt dir die geltende Frist. Stornierst du erst nach dem Beginn, bleibt eine
+Gastgebühr fällig und die Stunden zählen weiter gegen dein Wochenlimit.
 
 Bis zu ihrem Termin steht die stornierte Buchung im eingeklappten Abschnitt der stornierten
 Buchungen unter den bevorstehenden. So verdrängt sie keine Buchung, die noch gilt. Danach findest du

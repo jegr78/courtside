@@ -3,7 +3,6 @@ package org.courtside.config;
 import org.courtside.AbstractIntegrationTest;
 import org.courtside.facility.testfixture.FacilityTestFixture;
 import org.courtside.config.internal.ConfigService;
-import org.courtside.facility.FacilityService;
 import org.courtside.booking.BookingService;
 import org.courtside.booking.BookingRulesViolatedException;
 import org.courtside.booking.CreateBookingCommand;
@@ -11,7 +10,7 @@ import org.courtside.booking.ParticipantSpec;
 import org.courtside.identity.Role;
 import org.courtside.identity.testfixture.IdentityTestFixture;
 import org.courtside.member.testfixture.MemberTestFixture;
-import org.courtside.facility.OpeningHoursGridMismatchException;
+import org.courtside.facility.WeeklyOpeningHoursRejectedException;
 import org.courtside.rules.RuleViolation;
 import org.courtside.shared.OpeningWindow;
 import org.courtside.shared.TimeSlot;
@@ -47,9 +46,6 @@ class BookingGridCoordinationTest extends AbstractIntegrationTest {
 
     @Autowired
     private ConfigService config;
-
-    @Autowired
-    private FacilityService facility;
 
     @Autowired
     private BookingService bookings;
@@ -90,7 +86,7 @@ class BookingGridCoordinationTest extends AbstractIntegrationTest {
             assertThat(gridChanged.await(5, TimeUnit.SECONDS)).isTrue();
 
             // when
-            Future<?> openingHoursChange = pool.submit(() -> facility.setOpeningHours(
+            Future<?> openingHoursChange = pool.submit(() -> facilityFixture.setOpeningHours(
                     DayOfWeek.MONDAY,
                     new OpeningWindow(LocalTime.of(8, 30), LocalTime.of(20, 30))));
 
@@ -101,7 +97,7 @@ class BookingGridCoordinationTest extends AbstractIntegrationTest {
             gridChange.get(5, TimeUnit.SECONDS);
             assertThatThrownBy(() -> openingHoursChange.get(5, TimeUnit.SECONDS))
                     .isInstanceOf(ExecutionException.class)
-                    .hasCauseInstanceOf(OpeningHoursGridMismatchException.class);
+                    .hasCauseInstanceOf(WeeklyOpeningHoursRejectedException.class);
         } finally {
             allowCommit.countDown();
         }
@@ -115,7 +111,7 @@ class BookingGridCoordinationTest extends AbstractIntegrationTest {
         UUID personId = identity.createPerson("Jane", "Doe", "jane@example.org");
         UUID accountId = identity.createEnabledAccount(personId, "doe.jane", Set.of(Role.MEMBER));
         members.holdRunningMembership(personId);
-        facility.setOpeningHours(DayOfWeek.TUESDAY,
+        facilityFixture.setOpeningHours(DayOfWeek.TUESDAY,
                 new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(22, 0)));
         CreateBookingCommand command = new CreateBookingCommand(
                 List.of(courtId),

@@ -545,8 +545,9 @@ nie. Hat die Anlage zum Beispiel bis 23:00 Uhr geöffnet, kann ein Jugendregelwe
 20:00 Uhr erlauben. Wie die Öffnungszeiten enden Buchungszeiten spätestens um 23:59 Uhr. Gilt ein
 Fenster bis Betriebsschluss, trage die Schließzeit der Anlage als spätestes Ende ein.
 Die gebuchten Stunden pro Woche zählen die bestätigten und die noch auf Zahlung wartenden Buchungen,
-die ein Mitglied selbst gebucht hat, nach der Woche ihres Beginns. Stornierte Buchungen und Buchungsarten, die nicht gegen Limits
-zählen, wie Training oder Sperrungen, bleiben außen vor. Administratoren können das Buchungsverbot,
+die ein Mitglied selbst gebucht hat, nach der Woche ihres Beginns. Buchungsarten, die nicht gegen Limits
+zählen, wie Training oder Sperrungen, bleiben außen vor, ebenso stornierte Buchungen, außer das
+Mitglied storniert erst nach dem Beginn. Administratoren können das Buchungsverbot,
 die Buchungszeiten, die gebuchten Stunden pro Woche und die Mindestdauer für Verwaltungsaufgaben
 übergehen. Das Zeit- und Platzraster gilt auch für sie.
 
@@ -987,7 +988,9 @@ erreichen sie über *Datenexport*, Kassenwarte direkt über die Seitenleiste.
 
 Ohne eigene Auswahl gilt das laufende Kalenderjahr, ein Zeitraum darf höchstens 366 Tage umfassen.
 Es zählt jeder Gastplatz mit einer Gebühr über null aus einer bestätigten Buchung, die im Zeitraum
-begonnen hat und vorbei ist. Stornierte und noch nicht gespielte Buchungen zählen nicht. Die Gebühr
+begonnen hat und vorbei ist. Stornierte und noch nicht gespielte Buchungen zählen nicht, außer das
+Mitglied storniert erst nach dem Beginn. Soll eine solche Buchung nichts kosten, storniere du sie,
+bevor es das Mitglied tut. Hat das Mitglied schon storniert, lass den Betrag bei der Abrechnung weg. Die Gebühr
 gehört dem Konto, für das gebucht wurde, auch wenn ein Elternteil für sein Kind gebucht hat. Hat
 der Verein die Währung gewechselt, steht ein Mitglied für jede Währung in einer eigenen Zeile.
 Gastplätze aus Buchungen, die nach der Aufbewahrungsfrist kein Mitglied mehr nennen oder deren Konto

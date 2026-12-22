@@ -9,6 +9,7 @@ import org.courtside.facility.CourtNotFoundException;
 import org.courtside.facility.FacilityService;
 import org.courtside.facility.OpeningPeriod;
 import org.courtside.shared.OpeningWindow;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,7 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import org.courtside.config.ClubTimeZone;
@@ -90,25 +92,33 @@ public class ImpactService {
 
     /** Bookings the week starting on {@code effectiveFrom}, today when null, would leave closed on {@code day}. */
     public Impact ofClosingWeekday(DayOfWeek day, LocalDate effectiveFrom, UUID cursor, int limit) {
-        Period period = scheduledPeriod(effectiveFrom);
-        return openingHoursImpact(day, true, LocalTime.MIN, LocalTime.MAX, period, cursor, limit);
-    }
-
-    ImpactPage pageOfClosingWeekday(DayOfWeek day, Period period, UUID cursor, int limit) {
-        return openingHoursPage(day, true, LocalTime.MIN, LocalTime.MAX, period, cursor, limit);
+        validateLimit(limit);
+        return pagedImpact(outsideWeeklyHours(day, null, scheduledPeriod(effectiveFrom)), cursor, limit);
     }
 
     /** Bookings a window starting on {@code effectiveFrom}, today when null, would no longer cover. */
     public Impact ofOpeningHours(DayOfWeek day, OpeningWindow window, LocalDate effectiveFrom,
                                  UUID cursor, int limit) {
-        OpeningWindow required = OpeningWindow.required(window);
-        Period period = scheduledPeriod(effectiveFrom);
-        return openingHoursImpact(day, false, required.opensAt(), required.closesAt(), period, cursor, limit);
+        validateLimit(limit);
+        return pagedImpact(outsideWeeklyHours(day, OpeningWindow.required(window), scheduledPeriod(effectiveFrom)),
+                cursor, limit);
     }
 
-    ImpactPage pageOfOpeningHours(DayOfWeek day, OpeningWindow window, Period period, UUID cursor, int limit) {
-        OpeningWindow required = OpeningWindow.required(window);
-        return openingHoursPage(day, false, required.opensAt(), required.closesAt(), period, cursor, limit);
+    /** Bookings on {@code day} outside {@code window}, all when null, on dates no season or holiday governs. */
+    List<AffectedBooking> outsideWeeklyHours(DayOfWeek day, @Nullable OpeningWindow window, Period period) {
+        ZoneId zone = timeZone.zoneId();
+        List<OpeningPeriod> replacing = facility.openingSchedule().periods();
+        Map<UUID, List<BookedSlot>> byBooking = new LinkedHashMap<>();
+        allocations.findOccupyingSlotsStartingBetween(period.from(), period.until()).stream()
+                .filter(slot -> {
+                    LocalDateTime start = LocalDateTime.ofInstant(slot.startsAt(), zone);
+                    return start.getDayOfWeek() == day
+                            && (window == null || start.toLocalTime().isBefore(window.opensAt())
+                                    || LocalTime.ofInstant(slot.endsAt(), zone).isAfter(window.closesAt()))
+                            && replacing.stream().noneMatch(replaced -> replaced.covers(start.toLocalDate()));
+                })
+                .forEach(slot -> byBooking.computeIfAbsent(slot.bookingId(), ignored -> new ArrayList<>()).add(slot));
+        return byBooking.values().stream().map(ImpactService::affectedBy).toList();
     }
 
     /** Bookings that storing this season or holiday, replacing {@code periodId} when given, would newly leave closed. */
@@ -124,8 +134,9 @@ public class ImpactService {
         }
         OpeningPeriod proposed = new OpeningPeriod(periodId == null ? UUID.randomUUID() : periodId,
                 kind, "", startsOn, endsOn, days);
-        return pagedImpact(newlyUnavailable(current, current.withPeriod(proposed), startsOn, endsOn,
-                clock.instant()), cursor, limit);
+        OpeningPeriod stored = current.period(proposed.id()).orElse(proposed);
+        return pagedImpact(newlyUnavailable(current, current.withPeriod(proposed),
+                earlier(startsOn, stored.startsOn()), later(endsOn, stored.endsOn()), clock.instant()), cursor, limit);
     }
 
     /** Bookings that storing this closure, replacing {@code closureId} when given, would newly leave closed. */
@@ -167,6 +178,14 @@ public class ImpactService {
                 .filter(booking -> !after.admits(booking, zone) && before.admits(booking, zone))
                 .map(ImpactService::affectedBy)
                 .toList();
+    }
+
+    static LocalDate earlier(LocalDate first, LocalDate second) {
+        return first.isBefore(second) ? first : second;
+    }
+
+    static LocalDate later(LocalDate first, LocalDate second) {
+        return first.isAfter(second) ? first : second;
     }
 
     private static Instant startOfDay(LocalDate date, ZoneId zone) {
@@ -216,20 +235,6 @@ public class ImpactService {
                 facility.openingSchedule().nextChangeAfter(start).orElse(null), timeZone.zoneId());
     }
 
-    private Impact openingHoursImpact(DayOfWeek day, boolean closed, LocalTime opensAt, LocalTime closesAt,
-                                      Period period, UUID cursor, int limit) {
-        List<UUID> bookingIds = openingHoursBookingIds(
-                day, closed, opensAt, closesAt, period, cursor, limit);
-        long affectedCount = allocations.countImpactBookingsByOpeningHours(
-                period.from(), period.until(), timeZone.id(), day.getValue(), closed, opensAt, closesAt);
-        return impactOf(bookingIds, affectedCount, limit);
-    }
-
-    private ImpactPage openingHoursPage(DayOfWeek day, boolean closed, LocalTime opensAt,
-                                        LocalTime closesAt, Period period, UUID cursor, int limit) {
-        return pageOf(openingHoursBookingIds(day, closed, opensAt, closesAt, period, cursor, limit), limit);
-    }
-
     private List<UUID> deactivatingBookingIds(UUID courtId, Instant from, UUID cursor, int limit) {
         validateLimit(limit);
         facility.findCourt(courtId).orElseThrow(
@@ -244,14 +249,6 @@ public class ImpactService {
                 () -> new CardNotFoundException("No booking card with id " + cardId));
         return allocations.findImpactBookingIdsByCard(
                 cardId, from, cursor == null, cursorOrFirstPage(cursor), page(limit));
-    }
-
-    private List<UUID> openingHoursBookingIds(DayOfWeek day, boolean closed, LocalTime opensAt,
-                                              LocalTime closesAt, Period period, UUID cursor, int limit) {
-        validateLimit(limit);
-        return allocations.findImpactBookingIdsByOpeningHours(
-                period.from(), period.until(), timeZone.id(), day.getValue(), closed, opensAt, closesAt,
-                cursor == null, cursorOrFirstPage(cursor), page(limit));
     }
 
     private Impact impactOf(List<UUID> bookingIds, long affectedCount, int limit) {

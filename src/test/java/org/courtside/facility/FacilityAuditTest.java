@@ -1,8 +1,10 @@
 package org.courtside.facility;
 
 import org.courtside.AbstractIntegrationTest;
+import org.courtside.facility.testfixture.FacilityTestFixture;
 import org.courtside.audit.testfixture.AuditTestFixture;
 import org.courtside.audit.testfixture.AuditTestFixture.RecordedEvent;
+import org.courtside.facility.internal.OpeningHoursRepository;
 import org.courtside.facility.internal.WeeklyOpeningHours;
 import org.courtside.shared.OpeningWindow;
 import org.junit.jupiter.api.Test;
@@ -23,6 +25,12 @@ class FacilityAuditTest extends AbstractIntegrationTest {
 
     @Autowired
     private FacilityService facility;
+
+    @Autowired
+    private FacilityTestFixture facilityFixture;
+
+    @Autowired
+    private OpeningHoursRepository openingHours;
 
     @Autowired
     private AuditTestFixture audit;
@@ -153,10 +161,11 @@ class FacilityAuditTest extends AbstractIntegrationTest {
     @Test
     void givenOpeningHours_whenAWindowIsSet_thenTheLogCarriesTheWindow() {
         // when
-        OpeningHours hours = facility.setOpeningHours(DayOfWeek.SATURDAY,
+        facilityFixture.setOpeningHours(DayOfWeek.SATURDAY,
                 new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(22, 0)));
 
         // then
+        OpeningHours hours = storedHours();
         assertThat(audit.latestPayload(hours.getId(), FacilityEvent.OpeningHoursSet.TYPE))
                 .containsEntry("openingHoursId", hours.getId().toString())
                 .containsEntry("dayOfWeek", DayOfWeek.SATURDAY.getValue())
@@ -169,10 +178,10 @@ class FacilityAuditTest extends AbstractIntegrationTest {
     @Test
     void givenOpeningHours_whenSetAgainWithTheStoredWindow_thenNothingIsRecorded() {
         // given
-        facility.setOpeningHours(DayOfWeek.SATURDAY, new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(22, 0)));
+        facilityFixture.setOpeningHours(DayOfWeek.SATURDAY, new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(22, 0)));
 
         // when
-        facility.setOpeningHours(DayOfWeek.SATURDAY, new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(22, 0)));
+        facilityFixture.setOpeningHours(DayOfWeek.SATURDAY, new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(22, 0)));
 
         // then
         assertThat(audit.eventsOfType(FacilityEvent.OpeningHoursSet.TYPE)).hasSize(1);
@@ -181,11 +190,12 @@ class FacilityAuditTest extends AbstractIntegrationTest {
     @Test
     void givenOpeningHours_whenTheDayIsClosed_thenTheLogCarriesTheDay() {
         // given
-        OpeningHours hours = facility.setOpeningHours(DayOfWeek.SATURDAY,
+        facilityFixture.setOpeningHours(DayOfWeek.SATURDAY,
                 new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(22, 0)));
+        OpeningHours hours = storedHours();
 
         // when
-        facility.closeOn(DayOfWeek.SATURDAY);
+        facilityFixture.closeOn(DayOfWeek.SATURDAY);
 
         // then
         List<RecordedEvent> closed = audit.eventsOfType(FacilityEvent.OpeningHoursClosed.TYPE);
@@ -201,10 +211,10 @@ class FacilityAuditTest extends AbstractIntegrationTest {
     void givenAStoredWeek_whenTheSameWeekIsSavedAgain_thenNothingIsRecorded() {
         // given
         List<WeeklyOpeningHours> week = week(DayOfWeek.SATURDAY, LocalTime.of(8, 0), LocalTime.of(22, 0));
-        facility.setWeeklyOpeningHours(week);
+        facility.scheduleOpeningHours(null, week);
 
         // when
-        facility.setWeeklyOpeningHours(week);
+        facility.scheduleOpeningHours(null, week);
 
         // then
         assertThat(audit.eventsOfType(FacilityEvent.OpeningHoursSet.TYPE)).hasSize(1);
@@ -214,10 +224,10 @@ class FacilityAuditTest extends AbstractIntegrationTest {
     @Test
     void givenAStoredWeek_whenOnlyOneDayChanges_thenTheLogNamesThatDayAlone() {
         // given
-        facility.setWeeklyOpeningHours(week(DayOfWeek.SATURDAY, LocalTime.of(8, 0), LocalTime.of(22, 0)));
+        facility.scheduleOpeningHours(null, week(DayOfWeek.SATURDAY, LocalTime.of(8, 0), LocalTime.of(22, 0)));
 
         // when
-        facility.setWeeklyOpeningHours(week(DayOfWeek.SATURDAY, LocalTime.of(9, 0), LocalTime.of(21, 0)));
+        facility.scheduleOpeningHours(null, week(DayOfWeek.SATURDAY, LocalTime.of(9, 0), LocalTime.of(21, 0)));
 
         // then
         List<RecordedEvent> set = audit.eventsOfType(FacilityEvent.OpeningHoursSet.TYPE);
@@ -231,10 +241,10 @@ class FacilityAuditTest extends AbstractIntegrationTest {
     @Test
     void givenAStoredWeek_whenTheWeekSendsADayWithoutAWindow_thenThatDayIsLoggedAsClosed() {
         // given
-        facility.setWeeklyOpeningHours(week(DayOfWeek.SATURDAY, LocalTime.of(8, 0), LocalTime.of(22, 0)));
+        facility.scheduleOpeningHours(null, week(DayOfWeek.SATURDAY, LocalTime.of(8, 0), LocalTime.of(22, 0)));
 
         // when
-        facility.setWeeklyOpeningHours(week(null, null, null));
+        facility.scheduleOpeningHours(null, week(null, null, null));
 
         // then
         List<RecordedEvent> closed = audit.eventsOfType(FacilityEvent.OpeningHoursClosed.TYPE);
@@ -248,7 +258,7 @@ class FacilityAuditTest extends AbstractIntegrationTest {
         // given
         facility.scheduleOpeningHours(LocalDate.of(2027, 3, 1),
                 week(DayOfWeek.SATURDAY, LocalTime.of(8, 0), LocalTime.of(22, 0)));
-        facility.setOpeningHours(DayOfWeek.SATURDAY, new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(22, 0)));
+        facilityFixture.setOpeningHours(DayOfWeek.SATURDAY, new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(22, 0)));
 
         // when
         facility.scheduleOpeningHours(LocalDate.of(2026, 11, 1),
@@ -263,7 +273,7 @@ class FacilityAuditTest extends AbstractIntegrationTest {
     @Test
     void givenAScheduledWeek_whenItIsRemoved_thenTheLogCarriesTheRestoredHoursForItsDays() {
         // given
-        facility.setOpeningHours(DayOfWeek.SATURDAY, new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(22, 0)));
+        facilityFixture.setOpeningHours(DayOfWeek.SATURDAY, new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(22, 0)));
         facility.scheduleOpeningHours(LocalDate.of(2026, 11, 1),
                 week(DayOfWeek.SATURDAY, LocalTime.of(7, 0), LocalTime.of(23, 0)));
 
@@ -273,6 +283,10 @@ class FacilityAuditTest extends AbstractIntegrationTest {
         // then
         assertThat(setFrom("2026-11-01")).extracting(payload -> payload.get("opensAt"))
                 .as("the scheduled window, then the restored one").containsExactlyInAnyOrder("07:00:00", "08:00:00");
+    }
+
+    private OpeningHours storedHours() {
+        return openingHours.findAll().getFirst();
     }
 
     private List<Map<String, Object>> setFrom(String effectiveFrom) {
@@ -293,7 +307,7 @@ class FacilityAuditTest extends AbstractIntegrationTest {
     @Test
     void givenNoOpeningHours_whenTheDayIsClosed_thenNothingIsRecorded() {
         // when
-        facility.closeOn(DayOfWeek.SUNDAY);
+        facilityFixture.closeOn(DayOfWeek.SUNDAY);
 
         // then
         assertThat(audit.eventsOfType(FacilityEvent.OpeningHoursClosed.TYPE)).isEmpty();

@@ -11,6 +11,7 @@ import org.courtside.facility.FacilityService;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -44,7 +45,7 @@ class BookingStatisticsService implements BookingStatistics {
     private static final String BOOKINGS_STARTING_IN_THE_PERIOD = BOUNDS + """
             ,
             started AS (
-                SELECT b.id, b.status, b.series_id, b.booked_by
+                SELECT b.id, b.status, b.series_id, b.booked_by, b.cancellation_reason
                 FROM booking b
                 WHERE b.card_id <> :closure
                   AND b.id IN (SELECT a.booking_id FROM court_allocation a
@@ -57,6 +58,10 @@ class BookingStatisticsService implements BookingStatistics {
 
     private static final String UTILISATION = "WITH " + BOUNDS + """
             ,
+            governing AS MATERIALIZED (
+                SELECT * FROM jsonb_to_recordset(CAST(:governing AS jsonb))
+                    AS g(from_day date, to_day date, day_of_week integer, opens_at time, closes_at time)
+            ),
             held AS (
                 SELECT a.booking_id, a.court_id, b.card_id, b.card_id = :closure AS closure,
                        GREATEST(a.starts_at, bounds.starts_at) AS starts_at,
@@ -81,8 +86,9 @@ class BookingStatisticsService implements BookingStatistics {
                 CROSS JOIN LATERAL (
                     SELECT timezone(:zone, CAST(day.local_day AS date) + o.opens_at) AS opens_at,
                            timezone(:zone, CAST(day.local_day AS date) + o.closes_at) AS closes_at
-                    FROM opening_hours o
+                    FROM governing o
                     WHERE o.day_of_week = EXTRACT(ISODOW FROM day.local_day)
+                      AND CAST(day.local_day AS date) BETWEEN o.from_day AND o.to_day
                 ) w
                 WHERE GREATEST(h.starts_at, w.opens_at) < LEAST(h.ends_at, w.closes_at)
             ),
@@ -141,6 +147,8 @@ class BookingStatisticsService implements BookingStatistics {
                 CAST('1 ' || :granularity AS interval)) AS bucket(starts_on)
             """;
 
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
     private final JdbcClient jdbc;
     private final FacilityService facility;
     private final CardService cards;
@@ -161,8 +169,8 @@ class BookingStatisticsService implements BookingStatistics {
         requirePeriod(from, to);
         Granularity granularity = ChronoUnit.DAYS.between(from, to) + 1 <= WEEKLY_UP_TO_DAYS
                 ? Granularity.WEEK : Granularity.MONTH;
-        List<Fact> facts = facts(from, to, granularity);
         OpenTimeCalendar calendar = calendar();
+        List<Fact> facts = facts(from, to, granularity, calendar);
         List<Court> courts = facility.allCourts().stream()
                 .sorted(Comparator.comparingInt(Court::getNumber)).toList();
         long openMinutes = calendar.openSeconds(from, to) / 60;
@@ -181,8 +189,9 @@ class BookingStatisticsService implements BookingStatistics {
     @Override
     public UtilisationTotals utilisationTotals(LocalDate from, LocalDate to) {
         requirePeriod(from, to);
-        long openMinutes = calendar().openSeconds(from, to) / 60;
-        List<Fact> facts = facts(from, to, Granularity.WEEK);
+        OpenTimeCalendar calendar = calendar();
+        long openMinutes = calendar.openSeconds(from, to) / 60;
+        List<Fact> facts = facts(from, to, Granularity.WEEK, calendar);
         return totals(openMinutes, countedCourts(facility.allCourts(), facts), facts, "COURT");
     }
 
@@ -191,7 +200,9 @@ class BookingStatisticsService implements BookingStatistics {
         requirePeriod(from, to);
         return jdbc.sql("WITH " + BOOKINGS_STARTING_IN_THE_PERIOD + """
                         SELECT COUNT(*) FILTER (WHERE s.status = 'CONFIRMED') AS confirmed,
-                               COUNT(*) FILTER (WHERE s.status = 'CANCELLED') AS cancelled,
+                               COUNT(*) FILTER (WHERE s.status = 'CANCELLED'
+                                                  AND s.cancellation_reason IS DISTINCT FROM 'PAYMENT_EXPIRED')
+                                   AS cancelled,
                                COUNT(*) FILTER (WHERE s.status = 'CONFIRMED'
                                                   AND s.series_id IS NOT NULL) AS series,
                                COUNT(*) FILTER (WHERE s.status = 'CONFIRMED'
@@ -262,11 +273,16 @@ class BookingStatisticsService implements BookingStatistics {
                 .single();
     }
 
-    private List<Fact> facts(LocalDate from, LocalDate to, Granularity granularity) {
+    private List<Fact> facts(LocalDate from, LocalDate to, Granularity granularity, OpenTimeCalendar calendar) {
         // The planner cannot size the generated series, and compiling for its estimate costs more than the query.
         jdbc.sql("SET LOCAL jit = off").update();
         Map<String, Object> parameters = new HashMap<>(periodParameters(from, to));
         parameters.put("granularity", granularity == Granularity.WEEK ? "week" : "month");
+        parameters.put("governing", JSON.writeValueAsString(calendar.governing(from, to).stream()
+                .map(window -> Map.of("from_day", window.from().toString(), "to_day", window.to().toString(),
+                        "day_of_week", window.day().getValue(), "opens_at", window.hours().opensAt().toString(),
+                        "closes_at", window.hours().closesAt().toString()))
+                .toList()));
         return jdbc.sql(UTILISATION).params(parameters).query(BookingStatisticsService::fact).list();
     }
 

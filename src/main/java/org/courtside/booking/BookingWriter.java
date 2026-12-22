@@ -363,6 +363,7 @@ class BookingWriter implements SeriesOccurrenceCancellation, BookingDrafts, Unat
             }
             throw e;
         }
+        reservations.booked(booking.getBookedBy(), bookingId, courtIds, added);
         events.publishEvent(new BookingExtended(bookingId, extendedBy, previousEndsAt, endsAt));
     }
 

@@ -17,6 +17,7 @@ import org.courtside.shared.TimeSlot;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -62,6 +63,9 @@ class WeeklyBookedHoursRuleTest extends AbstractIntegrationTest {
 
     @Autowired
     private MemberTestFixture members;
+
+    @Autowired
+    private JdbcClient jdbc;
 
     private UUID account;
     private UUID courtId;
@@ -243,6 +247,48 @@ class WeeklyBookedHoursRuleTest extends AbstractIntegrationTest {
         assertThat(rule.appliesToAMove()).as("a move can lengthen a booking or carry it into a fuller week")
                 .isTrue();
         assertThat(rule.isOverridable()).isTrue();
+    }
+
+    @Test
+    void givenABookingCancelledAfterItsStart_whenBookingAgain_thenOnlyTheHoldersOwnCancellationStillCounts() {
+        // given
+        ruleAdmin.setRule(STANDARD_RULE_SET, RuleType.WEEKLY_BOOKED_HOURS, TWO_HOURS);
+        UUID played = book(WEDNESDAY, LocalTime.of(10, 0), 120, MEMBER_BOOKING_CARD, Role.MEMBER);
+        RuleContext another = context(MEMBER_BOOKING_CARD, THURSDAY, LocalTime.of(10, 0), 60);
+        RuleContext moving = new RuleContext(courtId, MEMBER_BOOKING_CARD,
+                clubSlot(THURSDAY, LocalTime.of(10, 0), 60), account, ACTIVE, Set.of(UUID.randomUUID()));
+
+        // when
+        cancelDuringPlay(played, account);
+
+        // then
+        assertThat(rule.check(another)).as("time the member played or forfeited stays used").hasSize(1);
+        assertThat(rule.check(moving)).as("a move is judged by the same hours").hasSize(1);
+
+        // when
+        jdbc.sql("UPDATE booking SET cancellation_reason = 'PAYMENT_EXPIRED' WHERE id = :id").param("id", played).update();
+
+        // then
+        assertThat(rule.check(another)).as("an unpaid hold was never played").isEmpty();
+        assertThat(rule.check(moving)).isEmpty();
+
+        // when
+        jdbc.sql("UPDATE booking SET cancellation_reason = NULL WHERE id = :id").param("id", played).update();
+        cancelDuringPlay(played, UUID.randomUUID());
+
+        // then
+        assertThat(rule.check(another)).as("the club gives the time back").isEmpty();
+    }
+
+    private void cancelDuringPlay(UUID bookingId, UUID by) {
+        jdbc.sql("""
+                        UPDATE booking SET status = 'CANCELLED', cancelled_by = :by,
+                               cancelled_at = (SELECT min(starts_at) + interval '90 minutes' FROM court_allocation
+                                               WHERE booking_id = :id)
+                        WHERE id = :id
+                        """).param("by", by).param("id", bookingId).update();
+        jdbc.sql("UPDATE court_allocation SET status = 'CANCELLED' WHERE booking_id = :id")
+                .param("id", bookingId).update();
     }
 
     private UUID book(LocalDate day, LocalTime start, int minutes, UUID cardId, Role role) {

@@ -5,6 +5,7 @@ import org.courtside.facility.FacilityService;
 import org.courtside.facility.OpeningPeriod;
 import org.courtside.facility.internal.WeeklyOpeningHours;
 import org.courtside.shared.OpeningWindow;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -20,6 +21,7 @@ import java.util.stream.Collectors;
 public class FacilityTestFixture {
 
     private final FacilityService facilityService;
+    private final JdbcClient jdbc;
 
     public UUID createCourt(int number, String name) {
         return facilityService.createCourt(number, name).getId();
@@ -75,8 +77,32 @@ public class FacilityTestFixture {
         facilityService.setCourtActive(courtId, false);
     }
 
+    /** Saves today's week with one changed day, as a board does; days before today keep their hours. */
     public void setOpeningHours(DayOfWeek day, OpeningWindow window) {
-        facilityService.setOpeningHours(day, window);
+        saveTodaysWeekWith(new WeeklyOpeningHours(day, window.opensAt(), window.closesAt()));
+    }
+
+    public void closeOn(DayOfWeek day) {
+        saveTodaysWeekWith(new WeeklyOpeningHours(day, null, null));
+    }
+
+    private void saveTodaysWeekWith(WeeklyOpeningHours changed) {
+        facilityService.scheduleOpeningHours(null, facilityService.weeklyOpeningHours().stream()
+                .map(stored -> stored.dayOfWeek() == changed.dayOfWeek() ? changed : stored)
+                .toList());
+    }
+
+    /** Hours of the version that has governed since the beginning, for tests about past days. */
+    public void openSinceTheBeginning(DayOfWeek day, OpeningWindow window) {
+        jdbc.sql("""
+                        INSERT INTO opening_hours (id, version_id, day_of_week, opens_at, closes_at)
+                        SELECT gen_random_uuid(), id, :day, :opensAt, :closesAt
+                        FROM opening_hours_version WHERE effective_from IS NULL
+                        ON CONFLICT (version_id, day_of_week)
+                        DO UPDATE SET opens_at = EXCLUDED.opens_at, closes_at = EXCLUDED.closes_at
+                        """)
+                .param("day", day.getValue()).param("opensAt", window.opensAt())
+                .param("closesAt", window.closesAt()).update();
     }
 
     /** Schedules a week from {@code effectiveFrom}; weekdays missing from {@code open} are closed. */
@@ -92,6 +118,10 @@ public class FacilityTestFixture {
     public UUID addSeason(LocalDate startsOn, LocalDate endsOn, Map<DayOfWeek, OpeningWindow> open) {
         return facilityService.createOpeningPeriod(OpeningPeriod.Kind.SEASON, "Season", startsOn, endsOn,
                 week(open)).id();
+    }
+
+    public void changeSeason(UUID seasonId, LocalDate startsOn, LocalDate endsOn, Map<DayOfWeek, OpeningWindow> open) {
+        facilityService.changeOpeningPeriod(seasonId, OpeningPeriod.Kind.SEASON, "Season", startsOn, endsOn, week(open));
     }
 
     /** A holiday on {@code date} open within {@code window}, or closed without one. */

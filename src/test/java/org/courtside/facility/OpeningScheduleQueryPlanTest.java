@@ -2,6 +2,7 @@ package org.courtside.facility;
 
 import jakarta.persistence.EntityManagerFactory;
 import org.courtside.AbstractIntegrationTest;
+import org.courtside.facility.testfixture.FacilityTestFixture;
 import org.courtside.SqlStatementCounter;
 import org.courtside.facility.internal.WeeklyOpeningHours;
 import org.courtside.shared.OpeningWindow;
@@ -20,6 +21,9 @@ class OpeningScheduleQueryPlanTest extends AbstractIntegrationTest {
 
     @Autowired
     private FacilityService facility;
+
+    @Autowired
+    private FacilityTestFixture facilityFixture;
 
     @Autowired
     private EntityManagerFactory entities;
@@ -69,11 +73,11 @@ class OpeningScheduleQueryPlanTest extends AbstractIntegrationTest {
         var monday = LocalDate.of(2026, 6, 1);
         var initial = new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(22, 0));
         var corrected = new OpeningWindow(LocalTime.of(10, 0), LocalTime.of(18, 0));
-        facility.setOpeningHours(DayOfWeek.MONDAY, initial);
+        facilityFixture.openSinceTheBeginning(DayOfWeek.MONDAY, initial);
         assertThat(facility.openingSchedule().windowOn(monday)).contains(initial);
 
         // when
-        facility.setOpeningHours(DayOfWeek.MONDAY, corrected);
+        facilityFixture.openSinceTheBeginning(DayOfWeek.MONDAY, corrected);
         facility.scheduleOpeningHours(LocalDate.of(2026, 11, 1), Arrays.stream(DayOfWeek.values())
                 .map(day -> new WeeklyOpeningHours(day, null, null)).toList());
 

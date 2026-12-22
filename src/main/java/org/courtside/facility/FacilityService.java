@@ -363,32 +363,6 @@ public class FacilityService {
                 .toList();
     }
 
-    /** Changes one day of the week in force today, including the days that week already governed. */
-    @Transactional
-    public OpeningHours setOpeningHours(DayOfWeek day, OpeningWindow window) {
-        OpeningWindow required = OpeningWindow.required(window);
-        bookingGridCoordination.lock();
-        BookingSlotDuration slotDuration = bookingGridSettings.slotDuration();
-        if (!slotDuration.isAligned(required.opensAt())
-                || !slotDuration.isAligned(required.closesAt())) {
-            throw new OpeningHoursGridMismatchException(slotDuration.minutes());
-        }
-        OpeningHoursVersion version = versionInForceToday();
-        return store(version, day, required, openingSchedule().nextChangeAfter(today()).orElse(null));
-    }
-
-    /** Closes one day of the week in force today, including the days that week already governed. */
-    @Transactional
-    public void closeOn(DayOfWeek day) {
-        bookingGridCoordination.lock();
-        close(versionInForceToday(), day, openingSchedule().nextChangeAfter(today()).orElse(null));
-    }
-
-    @Transactional
-    public List<WeeklyOpeningHours> setWeeklyOpeningHours(List<WeeklyOpeningHours> week) {
-        return weekdaysOf(scheduleOpeningHours(null, week));
-    }
-
     /**
      * Stores a week that takes effect on {@code effectiveFrom}, today when it is null. A week that
      * already starts on that day is replaced; earlier weeks keep governing the days before it.
@@ -511,26 +485,6 @@ public class FacilityService {
         return windows;
     }
 
-    private OpeningHoursVersion versionInForceToday() {
-        return openingSchedule().weekOn(today())
-                .flatMap(week -> versions.findById(week.id()))
-                .orElseGet(() -> versions.findByEffectiveFromIsNull()
-                        .orElseGet(() -> versions.save(new OpeningHoursVersion(null))));
-    }
-
-    private OpeningHours store(OpeningHoursVersion version, DayOfWeek day, OpeningWindow window,
-                               LocalDate until) {
-        boolean changed = openingHours.findByVersionIdAndDayOfWeek(version.getId(), day.getValue())
-                .map(hours -> !hours.getOpensAt().equals(window.opensAt())
-                        || !hours.getClosesAt().equals(window.closesAt()))
-                .orElse(true);
-        OpeningHours saved = upsert(version, day, window);
-        if (changed) {
-            publishSet(saved, window, version.getEffectiveFrom(), until);
-        }
-        return saved;
-    }
-
     private OpeningHours upsert(OpeningHoursVersion version, DayOfWeek day, OpeningWindow window) {
         return openingHours.findByVersionIdAndDayOfWeek(version.getId(), day.getValue())
                 .map(hours -> {
@@ -538,14 +492,6 @@ public class FacilityService {
                     return hours;
                 })
                 .orElseGet(() -> openingHours.save(new OpeningHours(version.getId(), day, window)));
-    }
-
-    private void close(OpeningHoursVersion version, DayOfWeek day, LocalDate until) {
-        openingHours.findByVersionIdAndDayOfWeek(version.getId(), day.getValue()).ifPresent(hours -> {
-            events.publishEvent(new FacilityEvent.OpeningHoursClosed(hours.getId(), day.getValue(),
-                    version.getId(), version.getEffectiveFrom(), until));
-            openingHours.deleteByVersionIdAndDayOfWeek(version.getId(), day.getValue());
-        });
     }
 
     private void publishSet(OpeningHours row, OpeningWindow window, LocalDate effectiveFrom,
@@ -583,6 +529,7 @@ public class FacilityService {
         periods.flush();
         events.publishEvent(new FacilityEvent.OpeningPeriodRemoved(
                 row.getId(), row.getKind().name(), row.getStartsOn(), row.getEndsOn()));
+        events.publishEvent(AvailabilityChange.PeriodRemoved.of(row.toPeriod()));
     }
 
     public List<CourtClosure> courtClosures() {

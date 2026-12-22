@@ -1,6 +1,7 @@
 package org.courtside.facility.web;
 
 import org.courtside.AbstractIntegrationTest;
+import org.courtside.facility.testfixture.FacilityTestFixture;
 import org.courtside.facility.FacilityService;
 import org.courtside.facility.OpeningPeriod;
 import org.courtside.facility.internal.CourtRepository;
@@ -39,6 +40,9 @@ class OpeningHoursControllerTest extends AbstractIntegrationTest {
     private FacilityService facility;
 
     @Autowired
+    private FacilityTestFixture facilityFixture;
+
+    @Autowired
     private CourtRepository courts;
 
     private MockMvc mockMvc;
@@ -73,7 +77,7 @@ class OpeningHoursControllerTest extends AbstractIntegrationTest {
     @Test
     void whenListingPublicly_thenEveryWeekdayIsPresentEvenWhenClosed() throws Exception {
         // given
-        facility.setOpeningHours(
+        facilityFixture.setOpeningHours(
                 DayOfWeek.MONDAY, new OpeningWindow(LocalTime.of(8, 0), LocalTime.of(22, 0)));
 
         // when / then

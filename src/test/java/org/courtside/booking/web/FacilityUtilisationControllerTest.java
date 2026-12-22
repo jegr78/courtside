@@ -335,7 +335,7 @@ class FacilityUtilisationControllerTest extends AbstractIntegrationTest {
 
     private void openEveryDay(LocalTime opensAt, LocalTime closesAt) {
         for (DayOfWeek day : DayOfWeek.values()) {
-            facility.setOpeningHours(day, new OpeningWindow(opensAt, closesAt));
+            facility.openSinceTheBeginning(day, new OpeningWindow(opensAt, closesAt));
         }
     }
 

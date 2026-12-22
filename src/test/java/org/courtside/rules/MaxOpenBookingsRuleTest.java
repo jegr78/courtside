@@ -269,6 +269,25 @@ class MaxOpenBookingsRuleTest extends AbstractIntegrationTest {
                 Set.of(role), null, participants, null));
     }
 
+    @Test
+    void givenAFullLimit_whenJudgingACardOutsideTheLimits_thenTheRuleLeavesItAloneInASeriesToo() {
+        // given
+        book("2026-05-13T16:00:00Z");
+        book("2026-05-13T17:00:00Z");
+        RuleContext memberHour = contextFor(STANDARD);
+        RuleContext training = new RuleContext(courtId, TRAINING_CARD, memberHour.slot(), member, STANDARD);
+
+        // when
+        var single = rule.check(training);
+        var series = rule.prepare();
+
+        // then
+        assertThat(single).as("a trainer at the limit still enters a training").isEmpty();
+        assertThat(series.check(training)).isEmpty();
+        assertThat(series.check(memberHour)).extracting(RuleViolation::code)
+                .containsExactly("booking.rule.maxOpenBookings.exceeded");
+    }
+
     private RuleContext contextFor(UUID membershipTypeId) {
         Instant start = Instant.parse("2026-05-13T18:00:00Z");
         return new RuleContext(

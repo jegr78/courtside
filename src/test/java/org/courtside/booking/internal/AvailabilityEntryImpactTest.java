@@ -184,6 +184,20 @@ class AvailabilityEntryImpactTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void givenASeasonThatKeepsTheEveningOpen_whenPreviewingItShortened_thenTheBookingItUncoversIsCounted() {
+        // given
+        UUID season = facility.addSeason(WEDNESDAY.minusDays(1), WEDNESDAY.plusDays(1), everyDay(ALL_DAY));
+        facility.setOpeningHours(DayOfWeek.WEDNESDAY, UNTIL_FIVE);
+
+        // when
+        ImpactService.Impact preview = impact.ofOpeningPeriod(season, OpeningPeriod.Kind.SEASON,
+                WEDNESDAY.minusDays(1), WEDNESDAY.minusDays(1), everyDay(ALL_DAY), null, 100);
+
+        // then
+        assertThat(preview.affectedCount()).isOne();
+    }
+
+    @Test
     void givenDatesAtTheEndOfTheCalendar_whenPreviewingASeason_thenNothingIsCounted() {
         // when
         ImpactService.Impact preview = impact.ofOpeningPeriod(null, OpeningPeriod.Kind.SEASON,
@@ -191,6 +205,23 @@ class AvailabilityEntryImpactTest extends AbstractIntegrationTest {
 
         // then
         assertThat(preview.affectedCount()).isZero();
+    }
+
+    @Test
+    void givenASeasonThatKeepsTheEveningOpen_whenTheWeeklyHoursNarrow_thenItsBookingIsNotAffected() {
+        // given
+        ImpactService.Impact withoutSeason = impact.ofOpeningHours(DayOfWeek.WEDNESDAY, UNTIL_FIVE, null, null, 100);
+        facility.addSeason(WEDNESDAY.minusDays(1), WEDNESDAY.plusDays(1), everyDay(ALL_DAY));
+
+        // when
+        ImpactService.Impact narrowed = impact.ofOpeningHours(DayOfWeek.WEDNESDAY, UNTIL_FIVE, null, null, 100);
+        ImpactService.Impact closed = impact.ofClosingWeekday(DayOfWeek.WEDNESDAY, null, null, 100);
+
+        // then
+        assertThat(withoutSeason.bookings()).as("the weekly hours govern the day without a season")
+                .extracting(ImpactService.AffectedBooking::bookingId).containsExactly(bookingId);
+        assertThat(narrowed.affectedCount()).as("the season's hours govern the day").isZero();
+        assertThat(closed.affectedCount()).isZero();
     }
 
     private static Map<DayOfWeek, OpeningWindow> everyDay(OpeningWindow window) {

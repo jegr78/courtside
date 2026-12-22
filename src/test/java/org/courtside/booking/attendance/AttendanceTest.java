@@ -198,6 +198,24 @@ class AttendanceTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void givenAReleaseTimeAndDoorsHeldOpen_whenTheBookingIsReleased_thenTheHoldEndsAndIsAudited() {
+        // given
+        bookings.trackAttendance(15);
+        UUID due = startingMinutesFromNow(-20, MEMBER_BOOKING_CARD);
+        bookings.holdDoorsOpenAt(due, bookingRows.findById(due).orElseThrow().getBookedBy(),
+                java.time.Instant.parse("2026-05-12T09:45:00Z"));
+
+        // when
+        release.releaseDue();
+
+        // then
+        assertThat(jdbc.sql("SELECT count(*) FROM door_hold WHERE booking_id = :id AND ended_at IS NULL")
+                .param("id", due).query(Long.class).single()).as("no hold outlives its booking").isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM domain_event WHERE event_type = 'booking.doorHold.ended'")
+                .query(Long.class).single()).isOne();
+    }
+
+    @Test
     void givenAReleaseTime_whenTheMemberCheckedIn_thenTheBookingStands() {
         // given
         bookings.trackAttendance(15);

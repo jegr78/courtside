@@ -31,6 +31,7 @@ import org.courtside.member.RosterEvent;
 import org.courtside.shared.AccountClosed;
 import org.courtside.shared.BookingCancelled;
 import org.courtside.shared.BookingDisplaced;
+import org.courtside.shared.BookingReleased;
 import org.courtside.shared.ParticipantWithdrew;
 import org.courtside.shared.SeriesCancelled;
 import org.courtside.shared.SeriesMoved;
@@ -146,6 +147,11 @@ public class DoorHoldService {
     @EventListener
     public void on(BookingCancelled cancelled) {
         endAll(List.of(cancelled.bookingId()), cancelled.cancelledByAccountId());
+    }
+
+    @EventListener
+    public void on(BookingReleased released) {
+        endAll(List.of(released.bookingId()), null);
     }
 
     // A displaced booking may stay confirmed, but the court or card it held is out of service.

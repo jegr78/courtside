@@ -214,10 +214,44 @@ class ParticipantCardBookingTest extends AbstractIntegrationTest {
         bookings.saveAndFlush(booking);
 
         // when
-        long usage = bookings.countCardUsageOverlapping(BALL_MACHINE, SIX_PM, SEVEN_PM);
+        long usage = bookings.cardUsesOverlapping(BALL_MACHINE, SIX_PM, SEVEN_PM, List.of(new UUID(0, 0))).stream()
+                .mapToLong(BookingRepository.CardUse::getUses).sum();
 
         // then
         assertThat(usage).isOne();
+    }
+
+    @Test
+    void givenTwoBallMachinesUsedOneAfterTheOther_whenBookingAcrossBoth_thenOneIsFreeAtEveryMoment() {
+        // given
+        jdbc.sql("UPDATE participant_card SET capacity = 2 WHERE id = :id").param("id", BALL_MACHINE).update();
+        UUID secondCourt = facilityFixture.createCourt(2, "Court 2");
+        UUID thirdCourt = facilityFixture.createCourt(3, "Court 3");
+        useBallMachine(courtId, SIX_PM, SEVEN_PM);
+        useBallMachine(courtId, SEVEN_PM, EIGHT_PM);
+
+        // when
+        UUID across = bookBallMachine(secondCourt, SIX_PM, EIGHT_PM);
+
+        // then
+        assertThat(across).isNotNull();
+        assertThatThrownBy(() -> bookBallMachine(thirdCourt, SEVEN_PM, EIGHT_PM))
+                .as("both machines are out at seven")
+                .isInstanceOfSatisfying(ParticipantsInvalidException.class, failure ->
+                        assertThat(failure.getCode()).isEqualTo("booking.participants.cardUnavailable"));
+    }
+
+    private void useBallMachine(UUID court, Instant from, Instant until) {
+        Booking booking = new Booking(MEMBER_BOOKING_CARD, UUID.randomUUID(), null, from);
+        booking.allocate(court, new TimeSlot(from, until));
+        booking.addParticipant(ParticipantSpec.card(BALL_MACHINE));
+        bookings.saveAndFlush(booking);
+    }
+
+    private UUID bookBallMachine(UUID court, Instant from, Instant until) {
+        return bookingService.create(new CreateBookingCommand(List.of(court), MEMBER_BOOKING_CARD,
+                new TimeSlot(from, until), bookerAccountId, bookerPersonId, Set.of(Role.MEMBER), null,
+                List.of(ParticipantSpec.card(BALL_MACHINE)), null));
     }
 
     private UUID bookOnCourt(UUID court, List<ParticipantSpec> participants) {

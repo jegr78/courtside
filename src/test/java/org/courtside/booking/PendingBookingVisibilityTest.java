@@ -193,9 +193,10 @@ class PendingBookingVisibilityTest extends AbstractIntegrationTest {
         Instant now = START.minus(Duration.ofHours(2));
 
         // when
-        long cardUsage = bookings.countCardUsageOverlapping(BALL_MACHINE, START, END);
-        long cardUsageExcluding = bookings.countCardUsageOverlappingExcluding(BALL_MACHINE, START, END,
-                List.of(UUID.randomUUID()));
+        long cardUsage = bookings.cardUsesOverlapping(BALL_MACHINE, START, END, List.of(new UUID(0, 0))).stream()
+                .mapToLong(BookingRepository.CardUse::getUses).sum();
+        long cardUsageExcluding = bookings.cardUsesOverlapping(BALL_MACHINE, START, END, List.of(UUID.randomUUID())).stream()
+                .mapToLong(BookingRepository.CardUse::getUses).sum();
         boolean upcomingBooked = bookings.existsUpcomingBookedBy(otherAccount, now);
         boolean upcomingCharged = bookings.existsUpcomingCharged(now);
 
