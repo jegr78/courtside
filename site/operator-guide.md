@@ -60,9 +60,10 @@ candidate=/srv/courtside/candidate/courtside-deployment-<Version>
 
 Ein Update erstellt zuerst eine Recovery Unit. Es verspricht kein automatisches Datenbank-Downgrade,
 falls eine neue Anwendungsmigration bereits gelaufen ist. Beim gebündelten Wechsel von PostgreSQL 17
-oder 18 auf 19 stellt der Launcher den Dump dagegen in einem neuen Volume wieder her und aktiviert bei
-einem fehlgeschlagenen Zielstart automatisch das unangetastete alte Volume. Bewahre die vorherige
-Release-Version auf und prüfe die Wiederherstellung regelmäßig auf einem leeren PostgreSQL-19-Ziel.
+oder 18 auf 19 hält der Launcher dagegen die Anwendung vor dem Dump an, stellt ihn in einem neuen Volume
+wieder her und aktiviert bei einem fehlgeschlagenen Zielstart automatisch das unangetastete alte Volume.
+Bewahre die vorherige Release-Version auf und prüfe die Wiederherstellung regelmäßig auf einem leeren
+PostgreSQL-19-Ziel.
 
 Alte Releases und Recovery Units räumt `prune` auf. Es behält die neuesten Recovery Units, sieben,
 wenn `--retain` nichts anderes sagt. Eine Recovery Unit, die du selbst kopiert oder umbenannt hast,

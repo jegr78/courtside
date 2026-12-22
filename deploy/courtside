@@ -40,6 +40,8 @@ database_target_volume_cleanup=""
 mail_restart_required=false
 declare -a mail_restart_compose=()
 mail_source_resume_required=false
+declare -a application_resume_compose=()
+database_client_image=""
 declare -a mail_source_compose=()
 declare -a mail_transition_secret_forms=()
 
@@ -134,6 +136,11 @@ cleanup() {
   if [ -n "$database_target_volume_cleanup" ] && [ "${#docker_command[@]}" -gt 0 ]; then
     "${docker_command[@]}" volume rm "$database_target_volume_cleanup" >/dev/null 2>&1 || true
   fi
+  # A committed transaction already points at the new database, so the old application must stay down.
+  if [ "${#application_resume_compose[@]}" -gt 0 ] && [ ! -e "$installation_directory/.courtside-transaction" ]; then
+    "${application_resume_compose[@]}" up -d app >/dev/null 2>&1 \
+      || printf 'The application stays stopped; start it with: %s up\n' "$installation_directory/current/courtside" >&2
+  fi
   if [ "$mail_restart_required" = true ] && [ "${#mail_restart_compose[@]}" -gt 0 ]; then
     if "${mail_restart_compose[@]}" up -d --wait mail >/dev/null 2>&1; then
       rm -f -- "$installation_directory/.courtside-mail-backup-interrupted"
@@ -144,6 +151,7 @@ cleanup() {
     rm -rf -- "$temporary_path"
   fi
   if [ "$owns_lock" = true ] && [ -n "$lock_directory" ]; then
+    rm -f -- "$installation_directory"/.pg-backup.*
     rm -f -- "$lock_directory/owner"
     rmdir -- "$lock_directory" 2>/dev/null || true
   fi
@@ -1109,14 +1117,9 @@ release_postgres_major() {
   printf '%s' "$major"
 }
 
-database_backup() {
-  local destination=$1 image connection authority database host port pg_environment
-  compose_command
-  if [ "$config_recipe" != existing-infrastructure ]; then
-    "${compose[@]}" exec -T db pg_dump --format=custom --no-owner -U courtside courtside > "$destination"
-    "${compose[@]}" exec -T db pg_restore --list < "$destination" >/dev/null
-    return 0
-  fi
+external_database_tool() {
+  local image=$1 tool=$2 connection authority database host port pg_environment
+  shift 2
   connection=${config_database_url#jdbc:postgresql://}
   authority=${connection%%/*}
   database=${connection#*/}
@@ -1126,19 +1129,32 @@ database_backup() {
   [ "$port" != "$authority" ] || port=5432
   [[ "$host" =~ ^[A-Za-z0-9.-]+$ ]] && [[ "$port" =~ ^[0-9]+$ ]] \
     && [[ "$database" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]] \
-    || refuse "external database URL cannot be represented safely for backup"
+    || refuse "external database URL cannot be represented safely for the PostgreSQL tools"
   pg_environment=$(mktemp "$installation_directory/.pg-backup.XXXXXX")
-  temporary_path=$pg_environment
   chmod 600 "$pg_environment"
   docker_environment_line PGPASSWORD "$(environment_value "$installation_directory/config/.env" COURTSIDE_DATABASE_PASSWORD)" \
     > "$pg_environment"
-  image=$(postgres_image)
-  "${docker_command[@]}" run --rm --network host --env-file "$pg_environment" "$image" \
-    pg_dump --format=custom --no-owner --host "$host" --port "$port" \
-    --username "$config_database_username" "$database" > "$destination"
-  "${docker_command[@]}" run --rm --network none "$image" pg_restore --list < "$destination" >/dev/null
+  if ! "${docker_command[@]}" run --rm --network host --env-file "$pg_environment" "$image" \
+    "$tool" --host "$host" --port "$port" --username "$config_database_username" "$@" "$database"; then
+    rm -f -- "$pg_environment"
+    return 1
+  fi
   rm -f -- "$pg_environment"
-  temporary_path=""
+}
+
+database_backup() {
+  local destination=$1 image
+  compose_command
+  if [ "$config_recipe" != existing-infrastructure ]; then
+    "${compose[@]}" exec -T db pg_dump --format=custom --no-owner -U courtside courtside > "$destination"
+    "${compose[@]}" exec -T db pg_restore --list < "$destination" >/dev/null
+    return 0
+  fi
+  image=$database_client_image
+  [ -n "$image" ] || image=$(postgres_image)
+  external_database_tool "$image" pg_dump --format=custom --no-owner > "$destination" \
+    || refuse "the external database could not be dumped"
+  "${docker_command[@]}" run --rm -i --network none "$image" pg_restore --list < "$destination" >/dev/null
 }
 
 backup_mail_stores() {
@@ -2226,6 +2242,19 @@ command_update_check() {
   fi
 }
 
+# The operator upgrades an external server, so the release only asks whether that has happened.
+require_external_database_major() {
+  local archive=$1 version
+  database_client_image=$(sed -n \
+    "s/^[[:space:]]*image: \(postgres:$database_target_major-alpine@sha256:[0-9a-f]*\)$/\1/p" \
+    "$archive/compose.yaml" | head -n 1)
+  version=$(external_database_tool "$database_client_image" psql -tAc 'show server_version_num') \
+    || refuse "the version of the external database could not be read"
+  [[ "$version" =~ ^[0-9]{6}$ ]] || refuse "the external database reports an unknown version"
+  [ "${version:0:2}" = "$database_target_major" ] \
+    || refuse "release $manifest_version needs PostgreSQL $database_target_major and the external database runs ${version:0:2}; upgrade the server first, then update"
+}
+
 prepare_database_major_update() {
   local archive=$1 source_major target_major safe_release target_database_image upgrade_database_image
   database_major_update=false
@@ -2244,8 +2273,10 @@ prepare_database_major_update() {
   fi
   [ "$source_major" -lt "$target_major" ] \
     || refuse "unsupported bundled PostgreSQL major update $source_major to $target_major"
-  [ "$config_recipe" != existing-infrastructure ] \
-    || refuse "database major update is unavailable for an external database"
+  if [ "$config_recipe" = existing-infrastructure ]; then
+    require_external_database_major "$archive"
+    return 0
+  fi
   [ "$config_recovery_material" = included ] \
     || refuse "database major update requires recovery material to be included"
   ! contains_word "${config_overlays//,/ }" custom-image \
@@ -2495,6 +2526,10 @@ command_update() {
     mail_source_compose=("${compose[@]}")
     mail_source_resume_required=true
     "${compose[@]}" stop app || refuse "mail transition could not stop application submission"
+  elif [ "$database_major_update" = true ]; then
+    compose_command
+    application_resume_compose=("${compose[@]}")
+    "${compose[@]}" stop app || refuse "database major update could not stop the application before its dump"
   fi
   create_backup 7
   manifest_version=$target_release
@@ -2543,6 +2578,7 @@ command_update() {
   printf '%s\n' "$target_release" > "$transaction/current-release"
   chmod 600 "$transaction/current-release"
   mv "$transaction" "$installation_directory/.courtside-transaction"
+  application_resume_compose=()
   temporary_path=""
   database_target_volume_cleanup=""
   apply_configuration_transaction

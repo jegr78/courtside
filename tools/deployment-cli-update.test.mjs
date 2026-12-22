@@ -56,7 +56,12 @@ test("given an installed PostgreSQL 17 release, when the candidate launcher upda
     const invocations = readFileSync(context.dockerLog, "utf8");
     assert.match(invocations, /compose\.database-upgrade\.yaml.* up -d --wait db/);
     assert.match(invocations, /compose\.database-upgrade\.yaml.* pg_restore .*--single-transaction/);
-    assert.ok(invocations.indexOf("pg_restore") < invocations.lastIndexOf(" stop app"));
+    const stopped = invocations.indexOf(" stop app");
+    const dumped = invocations.indexOf("pg_dump --format=custom");
+    assert.ok(stopped >= 0 && stopped < dumped, "nothing can be written after the dump, because the application stopped before it");
+    assert.ok(dumped < invocations.indexOf("pg_restore --no-owner"), "the dump taken after the stop is the one restored");
+    assert.doesNotMatch(invocations.slice(stopped, invocations.lastIndexOf(" rm -f app")), / up -d app$/m,
+      "the old application stays down until the new release starts");
   });
 });
 
@@ -243,7 +248,7 @@ test("given a PostgreSQL 17 restore failure, when update runs, then the old rele
   });
 });
 
-test("given the old application cannot stop after restore, when the major update exits, then it removes only the unselected target volume", () => {
+test("given the application cannot stop, when a major update runs, then it refuses before the dump and starts the application again", () => {
   fixture((context) => {
     // given
     usePostgres17(context.archive);
@@ -259,12 +264,151 @@ test("given the old application cannot stop after restore, when the major update
 
     // then
     assert.equal(result.status, 2);
+    assert.match(result.stderr, /could not stop the application before its dump/);
     assert.match(readFileSync(join(context.target, "config", "installation.conf"), "utf8"),
       /^release=0\.1\.0$/m);
-    assert.match(readFileSync(context.dockerLog, "utf8"),
-      /volume rm example-club_db-pg19-0\.1\.1/);
+    const invocations = readFileSync(context.dockerLog, "utf8");
+    assert.doesNotMatch(invocations, /pg_dump/);
+    assert.match(invocations, / up -d app$/m, "the old application runs again");
   });
 });
+
+for (const [failure, situation] of [
+  ["pg_dump --format=custom", "the dump fails"],
+  ["image pull", "the pull fails"],
+  ["pg_restore --no-owner --single-transaction", "the restore fails"],
+  ["rm -f app", "the stopped application cannot be removed"]]) {
+  test(`given ${situation}, when a major update exits, then the old application runs again on the old release`, () => {
+    fixture((context) => {
+      // given
+      usePostgres18(context.archive);
+      const initialized = initialize(context);
+      assert.equal(initialized.status, 0, initialized.stderr);
+      const next = releaseArchive(context.root, "0.1.1");
+      writeFileSync(join(context.root, "docker-fail-match"), failure);
+      rmSync(context.dockerLog, { force: true });
+
+      // when
+      const result = run(next, context.target,
+        ["update", "--archive", next, "--yes"], context.environment);
+
+      // then
+      assert.notEqual(result.status, 0);
+      assert.match(readFileSync(join(context.target, "config", "installation.conf"), "utf8"),
+        /^release=0\.1\.0$/m);
+      const invocations = readFileSync(context.dockerLog, "utf8");
+      assert.ok(invocations.search(/ up -d app$/m) > invocations.indexOf(" stop app"), "the stop is taken back");
+    });
+  });
+}
+
+for (const [situation, script, resumes] of [
+  ["the new selection cannot be stored", "exit 1", true],
+  ["a signal arrives right after the new selection is stored", '"$real" "$@"; kill -TERM "$PPID"; exit 0', false]]) {
+  test(`given ${situation}, when a major update exits, then the old application ${resumes ? "runs again" : "stays down"}`, () => {
+    fixture((context) => {
+      // given
+      usePostgres18(context.archive);
+      const initialized = initialize(context);
+      assert.equal(initialized.status, 0, initialized.stderr);
+      const next = releaseArchive(context.root, "0.1.1");
+      writeFileSync(join(context.root, "bin", "mv"), `#!/bin/sh
+real=${executable("mv")}
+case "$*" in *"/.courtside-transaction") ${script} ;; esac
+exec "$real" "$@"
+`, { mode: 0o755 });
+      rmSync(context.dockerLog, { force: true });
+
+      // when
+      const result = run(next, context.target,
+        ["update", "--archive", next, "--yes"], context.environment);
+
+      // then
+      assert.notEqual(result.status, 0);
+      const invocations = readFileSync(context.dockerLog, "utf8");
+      assert.match(invocations, / rm -f app$/m, "the update reached the point of selection");
+      assert.equal(/ up -d app$/m.test(invocations), resumes,
+        "writes to the old database after the selection would be lost");
+      assert.equal(existsSync(join(context.target, ".courtside-transaction")), !resumes);
+    });
+  });
+}
+
+test("given an application that cannot start again, when a major update exits, then the operator reads how to start it", () => {
+  fixture((context) => {
+    // given
+    usePostgres18(context.archive);
+    const initialized = initialize(context);
+    assert.equal(initialized.status, 0, initialized.stderr);
+    const next = releaseArchive(context.root, "0.1.1");
+    writeFileSync(join(context.root, "docker-fail-match"), " app");
+
+    // when
+    const result = run(next, context.target,
+      ["update", "--archive", next, "--yes"], context.environment);
+
+    // then
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /The application stays stopped; start it with: \S+\/current\/courtside up/);
+  });
+});
+
+const externalDatabase = {
+  recipe: "existing-infrastructure",
+  database_url: "jdbc:postgresql://database.example.org:5432/courtside",
+  database_username: "courtside",
+};
+
+test("given an external server on the new major, when the update runs, then it dumps with the new release's tools and moves no volume", () => {
+  fixture((context) => {
+    // given
+    usePostgres18(context.archive);
+    const environment = { ...context.environment, COURTSIDE_DATABASE_PASSWORD: "external-private-value" };
+    const initialized = initialize(context, externalDatabase, environment);
+    assert.equal(initialized.status, 0, initialized.stderr);
+    const next = releaseArchive(context.root, "0.1.1");
+    rmSync(context.dockerLog, { force: true });
+
+    // when
+    const result = run(next, context.target, ["update", "--archive", next, "--yes"], environment);
+
+    // then
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(readFileSync(join(context.target, "config", "installation.conf"), "utf8"), /^release=0\.1\.1$/m);
+    const invocations = readFileSync(context.dockerLog, "utf8");
+    assert.match(invocations, /postgres:19-alpine@\S+ pg_dump --host database\.example\.org --port 5432 --username courtside --format=custom --no-owner courtside$/m,
+      "older tools refuse a newer server");
+    assert.doesNotMatch(invocations, /database-upgrade/);
+    assert.doesNotMatch(invocations, /external-private-value/);
+    assert.deepEqual(readdirSync(context.target).filter((name) => name.startsWith(".pg-backup.")), []);
+  });
+});
+
+for (const [version, expected] of [
+  ["180006", /release 0\.1\.1 needs PostgreSQL 19 and the external database runs 18; upgrade the server first, then update/],
+  ["unreadable", /the external database reports an unknown version/]]) {
+  test(`given an external server that reports ${version}, when the update runs, then it refuses before the dump`, () => {
+    fixture((context) => {
+      // given
+      usePostgres18(context.archive);
+      const environment = { ...context.environment, COURTSIDE_DATABASE_PASSWORD: "external-private-value" };
+      const initialized = initialize(context, externalDatabase, environment);
+      assert.equal(initialized.status, 0, initialized.stderr);
+      const next = releaseArchive(context.root, "0.1.1");
+      writeFileSync(join(context.root, "docker-server-version"), `${version}\n`);
+      rmSync(context.dockerLog, { force: true });
+
+      // when
+      const result = run(next, context.target, ["update", "--archive", next, "--yes"], environment);
+
+      // then
+      assert.equal(result.status, 2);
+      assert.match(result.stderr, expected);
+      assert.doesNotMatch(readFileSync(context.dockerLog, "utf8"), /pg_dump| stop app/);
+      assert.match(readFileSync(join(context.target, "config", "installation.conf"), "utf8"), /^release=0\.1\.0$/m);
+    });
+  });
+}
 
 test("given the stopped application cannot be removed, when the major update exits, then the old release stays selected and the target volume goes", () => {
   fixture((context) => {
@@ -338,17 +482,8 @@ test("given an operator override, when a PostgreSQL major update is requested, t
   });
 });
 
-test("given external database or custom image ownership, when a PostgreSQL major update is requested, then it fails closed before Docker", () => {
+test("given a custom image or separated identities, when a PostgreSQL major update is requested, then it fails closed before Docker", () => {
   for (const scenario of [
-    {
-      changes: {
-        recipe: "existing-infrastructure",
-        database_url: "jdbc:postgresql://database.example.org:5432/courtside",
-        database_username: "courtside",
-      },
-      environment: { COURTSIDE_DATABASE_PASSWORD: "external-private-value" },
-      expected: /external database/,
-    },
     {
       changes: {
         overlays: "custom-image",

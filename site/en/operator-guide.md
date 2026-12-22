@@ -58,8 +58,8 @@ candidate=/srv/courtside/candidate/courtside-deployment-<version>
 
 An update creates a recovery unit first. It does not promise an automatic database downgrade after
 a newer application migration has run. For a bundled PostgreSQL major update, from 17 or 18 to 19,
-the launcher instead restores the dump into a new volume and automatically reactivates the untouched
-old volume when target startup fails. Retain the previous release and regularly test recovery against
+the launcher stops the application before the dump, restores the dump into a new volume and
+automatically reactivates the untouched old volume when target startup fails. Retain the previous release and regularly test recovery against
 an empty PostgreSQL 19 target.
 
 `prune` removes old releases and recovery units. It keeps the newest recovery units, seven unless
