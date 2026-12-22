@@ -1,12 +1,13 @@
 # Changelog
 
-## [0.6.0-rc.5](https://github.com/jegr78/courtside/compare/v0.6.0-rc.4...v0.6.0-rc.5) (2026-12-22)
-
+## 0.6.0 (2026-11-30)
 
 ### Features
 
 * let a booking's note, card and guest names be corrected after it is made ([#2187](https://github.com/jegr78/courtside/issues/2187)) ([e4ebcef](https://github.com/jegr78/courtside/commit/e4ebcefb4f8ad1101f888fbe3df0fed6d098332b)), refs [#2177](https://github.com/jegr78/courtside/issues/2177)
-
+* update an installation from a published release tag ([#2110](https://github.com/jegr78/courtside/issues/2110)) ([565ec62](https://github.com/jegr78/courtside/commit/565ec62da601e3d661ecfe3067f856952787b68a)), closes [#2107](https://github.com/jegr78/courtside/issues/2107)
+* let a club pace outgoing mail to fit its relay's hourly limit ([#2093](https://github.com/jegr78/courtside/issues/2093)) ([b657a64](https://github.com/jegr78/courtside/commit/b657a6472aebab60e3332854d2d682c13f93b29c))
+* run the bundled database on PostgreSQL 19 ([#2076](https://github.com/jegr78/courtside/issues/2076)) ([4a551b1](https://github.com/jegr78/courtside/commit/4a551b15143d1a61537313722a14db28ad84d5d0))
 
 ### Bug fixes
 
@@ -14,7 +15,6 @@
 * bound anonymous attempts per network and username reminders per account ([#2179](https://github.com/jegr78/courtside/issues/2179)) ([1e4c163](https://github.com/jegr78/courtside/commit/1e4c1631c9e1a8a92766d7aae4d26950cfc715e4))
 * Bump the "dependencies" group with 3 updates across multiple ecosystems ([#2140](https://github.com/jegr78/courtside/issues/2140)) ([f5baad4](https://github.com/jegr78/courtside/commit/f5baad4e8fd47c0631e8cdf6d0ad34ceb7f87d47))
 * Bump the "dependencies" group with 6 updates across multiple ecosystems ([#2160](https://github.com/jegr78/courtside/issues/2160)) ([5865cdc](https://github.com/jegr78/courtside/commit/5865cdceedcdea9a474dedb40276eb3edd3461d7))
-* Bump the dependencies group in /frontend with 3 updates ([5865cdc](https://github.com/jegr78/courtside/commit/5865cdceedcdea9a474dedb40276eb3edd3461d7))
 * complete the data access answer and keep chosen passwords and pending registrations ([#2183](https://github.com/jegr78/courtside/issues/2183)) ([d7e2022](https://github.com/jegr78/courtside/commit/d7e202249064bc278917364d2a56ed58f8c87739))
 * keep bookings current, typed work safe and failed reads repeatable in the web client ([#2181](https://github.com/jegr78/courtside/issues/2181)) ([c363ab2](https://github.com/jegr78/courtside/commit/c363ab29ed47bf899cdbe53ce72f2a279ee91d2c))
 * keep every write when an update moves the database to a new PostgreSQL major ([#2178](https://github.com/jegr78/courtside/issues/2178)) ([fe3f33f](https://github.com/jegr78/courtside/commit/fe3f33f3cf55dcee7014eb1ce42195faf4635b4e)), refs [#2161](https://github.com/jegr78/courtside/issues/2161)
@@ -24,27 +24,6 @@
 * serve built files without loading the session ([#2156](https://github.com/jegr78/courtside/issues/2156)) ([a9441eb](https://github.com/jegr78/courtside/commit/a9441eb54e7e1dddd47358393c731dfbd5c6347a))
 * settle limits, statistics and follow-ups with the bookings they belong to ([#2180](https://github.com/jegr78/courtside/issues/2180)) ([cdaf489](https://github.com/jegr78/courtside/commit/cdaf48963a03b2bd4c6b8f36398c3fd8371fc36c))
 * tell IPv6 visitors apart in the public recipes ([#2185](https://github.com/jegr78/courtside/issues/2185)) ([8e155ec](https://github.com/jegr78/courtside/commit/8e155eca953d58a8ed824441a869c16915640e67))
-
-
-### Documentation
-
-* move the tracker rules from CLAUDE.md into docs/tracker.md ([b9eef4d](https://github.com/jegr78/courtside/commit/b9eef4d8c9cc6ded7bb8d70bd46a8262868502cd))
-
-
-### Build and dependencies
-
-* build the frontend with the Node release the deployment pins ([#2159](https://github.com/jegr78/courtside/issues/2159)) ([628b277](https://github.com/jegr78/courtside/commit/628b277078d99d176f122e1a5b2c7b6a62fc4196)), refs [#2148](https://github.com/jegr78/courtside/issues/2148)
-
-## 0.6.0 (2026-11-30)
-
-### Features
-
-* update an installation from a published release tag ([#2110](https://github.com/jegr78/courtside/issues/2110)) ([565ec62](https://github.com/jegr78/courtside/commit/565ec62da601e3d661ecfe3067f856952787b68a)), closes [#2107](https://github.com/jegr78/courtside/issues/2107)
-* let a club pace outgoing mail to fit its relay's hourly limit ([#2093](https://github.com/jegr78/courtside/issues/2093)) ([b657a64](https://github.com/jegr78/courtside/commit/b657a6472aebab60e3332854d2d682c13f93b29c))
-* run the bundled database on PostgreSQL 19 ([#2076](https://github.com/jegr78/courtside/issues/2076)) ([4a551b1](https://github.com/jegr78/courtside/commit/4a551b15143d1a61537313722a14db28ad84d5d0))
-
-### Bug fixes
-
 * Bump the "dependencies" group with 5 updates across multiple ecosystems ([#2135](https://github.com/jegr78/courtside/issues/2135)) ([0d2a93e](https://github.com/jegr78/courtside/commit/0d2a93ef00392c309f719d87dd715e89741ec56c))
 * bump the deployment images, frontend packages, Lighthouse, Maven and the release-please action ([#2121](https://github.com/jegr78/courtside/issues/2121)) ([79199b5](https://github.com/jegr78/courtside/commit/79199b52c8fc72b199e12aab315f4a19e7260a90))
 * pin the Playwright browser image where Dependabot moves it ([#2129](https://github.com/jegr78/courtside/issues/2129)) ([561cd17](https://github.com/jegr78/courtside/commit/561cd1788074d3ae27ef5477744186815544aa8a))
@@ -67,8 +46,13 @@
 * keep the fuzzer within its request share under Schemathesis 4.34 ([#2075](https://github.com/jegr78/courtside/issues/2075)) ([dbf8120](https://github.com/jegr78/courtside/commit/dbf8120405bf8b171de3174bfdb1ac9307389ae0))
 * read Schemathesis findings from its report instead of patching it ([#2070](https://github.com/jegr78/courtside/issues/2070)) ([a478d1e](https://github.com/jegr78/courtside/commit/a478d1e328e7c320dd7bcc673ceabc4a0a65cc75))
 
+### Documentation
+
+* move the tracker rules from CLAUDE.md into docs/tracker.md ([b9eef4d](https://github.com/jegr78/courtside/commit/b9eef4d8c9cc6ded7bb8d70bd46a8262868502cd))
+
 ### Build and dependencies
 
+* build the frontend with the Node release the deployment pins ([#2159](https://github.com/jegr78/courtside/issues/2159)) ([628b277](https://github.com/jegr78/courtside/commit/628b277078d99d176f122e1a5b2c7b6a62fc4196)), refs [#2148](https://github.com/jegr78/courtside/issues/2148)
 * **deps-dev:** bump protobufjs from 7.6.5 to 7.6.6 in /frontend ([#2123](https://github.com/jegr78/courtside/issues/2123)) ([83720cd](https://github.com/jegr78/courtside/commit/83720cd46cfd652a14e6522814b08a1bbd0821ac))
 
 ### Chores
