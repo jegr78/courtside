@@ -21,9 +21,9 @@ public interface PersonRepository extends JpaRepository<Person, UUID> {
     // One grouped query for a whole page: a board about to send a credential should see whether the
     // address it goes to belongs to more than one person.
     @Query("""
-            SELECT person.email, COUNT(person) FROM Person person
-            WHERE person.email IN :addresses AND person.email <> ''
-            GROUP BY person.email
+            SELECT LOWER(person.email), COUNT(person) FROM Person person
+            WHERE LOWER(person.email) IN :addresses AND person.email <> ''
+            GROUP BY LOWER(person.email)
             """)
     List<Object[]> countByAddressIn(@Param("addresses") Collection<String> addresses);
 

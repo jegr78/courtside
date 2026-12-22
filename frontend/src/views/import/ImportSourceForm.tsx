@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ChangeEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type CanonicalField, type ImportSource, type ImportSourceRequest, type MembershipType } from "../../api/client";
-import { EncodingUnreadableHereError, NotUtf8Error, looksLikeHeader, readCsvColumn, readCsvHeader, readCsvRows, suggestSeparator } from "../../import/read-csv";
+import { EncodingUnreadableHereError, NotUtf8Error, looksLikeHeader, readCsvColumn, readCsvHeader, readCsvPosition, readCsvRows, suggestSeparator } from "../../import/read-csv";
 import { Button } from "../../components/Button";
 import { TextField } from "../../components/TextField";
 import { FileInput } from "../../components/FileInput";
@@ -159,7 +159,7 @@ export function ImportSourceForm({ source, types, disabled, save }: {
       </option>);
   }
 
-  const categoryColumn = mapping.MEMBERSHIP_TYPE;
+  const categoryColumn = mode === "POSITION" ? positions.MEMBERSHIP_TYPE : mapping.MEMBERSHIP_TYPE;
   const birthDateMapped = mode === "POSITION" ? Boolean(positions.BIRTH_DATE) : Boolean(mapping.BIRTH_DATE);
   const knownValues = [...new Set([...Object.keys(categories), ...readValues])];
   const mapped = new Set(Object.values(mapping).filter(Boolean));
@@ -200,9 +200,7 @@ export function ImportSourceForm({ source, types, disabled, save }: {
       const rows = await readCsvRows(file, chosenEncoding, chosenSeparator);
       setSample(rows);
       setColumnCount((current) => current || (rows[0] ? String(rows[0].length) : ""));
-      if (categoryColumn) {
-        setReadValues(await readCsvColumn(file, categoryColumn, chosenEncoding, chosenSeparator));
-      }
+      await readCategories(mode, categoryColumn, file, chosenEncoding, chosenSeparator);
     } catch (failure) {
       if (!(failure instanceof EncodingUnreadableHereError)) throw failure;
       showUnreadableHere();
@@ -218,8 +216,28 @@ export function ImportSourceForm({ source, types, disabled, save }: {
 
   async function mapField(field: CanonicalField, column: string) {
     setMapping((current) => ({ ...current, [field]: column }));
-    if (field !== "MEMBERSHIP_TYPE") return;
-    setReadValues(chosen && column ? await readCsvColumn(chosen, column, encoding, separator) : []);
+    if (field === "MEMBERSHIP_TYPE") await readCategories("HEADER", column);
+  }
+
+  async function placeField(field: CanonicalField, position: string) {
+    setPositions((current) => ({ ...current, [field]: position }));
+    if (field === "MEMBERSHIP_TYPE") await readCategories("POSITION", position);
+  }
+
+  async function changeMode(next: ColumnMode) {
+    setMode(next);
+    await readCategories(next, next === "POSITION" ? positions.MEMBERSHIP_TYPE : mapping.MEMBERSHIP_TYPE);
+  }
+
+  async function readCategories(readBy: ColumnMode, column: string | undefined, file = chosen,
+                                chosenEncoding = encoding, chosenSeparator = separator) {
+    if (!file || !column || (file === chosen && chosenEncoding === encoding && unreadableHere)) {
+      setReadValues([]);
+      return;
+    }
+    setReadValues(readBy === "POSITION"
+      ? await readCsvPosition(file, Number(column), chosenEncoding, chosenSeparator)
+      : await readCsvColumn(file, column, chosenEncoding, chosenSeparator));
   }
 
   function requested(): ImportSourceRequest {
@@ -306,7 +324,7 @@ export function ImportSourceForm({ source, types, disabled, save }: {
       <legend className="font-semibold">{t("admin.import.columnMode")}</legend>
       {(["HEADER", "POSITION"] as ColumnMode[]).map((option) => <label key={option} className="flex items-center gap-2">
         <input data-testid={`column-mode-${option}`} type="radio" name={`${group}-mode`} disabled={disabled}
-               checked={mode === option} onChange={() => setMode(option)} />
+               checked={mode === option} onChange={() => void changeMode(option)} />
         {t(`admin.import.columnMode${option}`)}
       </label>)}
       <p className="text-sm">{t(`admin.import.columnModeHint${mode}`)}</p>
@@ -344,7 +362,7 @@ export function ImportSourceForm({ source, types, disabled, save }: {
       {FIELDS.map((field) => <div key={field} className="grid gap-1">
         <label className="font-semibold" htmlFor={`${group}-position-${field}`}>{t(`admin.import.field.${field}`)}</label>
         <select data-testid={`position-${field}`} id={`${group}-position-${field}`} className="rounded-md border p-2" disabled={disabled}
-                value={positions[field] ?? ""} onChange={(event) => setPositions({ ...positions, [field]: event.target.value })}>
+                value={positions[field] ?? ""} onChange={(event) => void placeField(field, event.target.value)}>
           <option value="">{t("admin.import.noColumn")}</option>
           {Array.from({ length: Number(columnCount) || 0 }, (_, index) => String(index + 1)).map((position) =>
             <option key={position} value={position}>{t("admin.import.columnNumber", { position })}</option>)}

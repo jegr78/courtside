@@ -161,7 +161,9 @@ export function ImportPreviewPanel({ sourceId, sourceEncoding, columnMode, previ
       <Section testId="row-errors" heading={t("admin.import.rowErrors", { shown: preview.rowErrors.length })}>
         <ul className="grid gap-1">
           {preview.rowErrors.map((error) => <li key={error.rowNumber} data-testid={`row-error-${error.rowNumber}`}>
-            {t("admin.import.row", { row: error.rowNumber })} — {violationMessage(error.code, error.params, t)}
+            {typeof error.params.memberNumber === "string"
+              ? t("admin.import.rowOfMember", { row: error.rowNumber, memberNumber: error.params.memberNumber })
+              : t("admin.import.row", { row: error.rowNumber })} — {violationMessage(error.code, error.params, t)}
           </li>)}
         </ul>
       </Section>

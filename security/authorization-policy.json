@@ -4,7 +4,7 @@
   "purpose": "This is the normative authorization policy for the shipped Courtside API. OpenAPI defines the transport shape; this policy defines who may perform each operation, which resource attributes narrow that permission, and which protected fields each projection may read or write.",
   "openApiFieldInventorySha256": "68e0aba7095fae981bded771c0dacf119dff86d89d7e94badc78fae0740f9b2a",
   "protectedFieldInventorySha256": "b6eee19a6a1ab96a40f359d3f33c29264682efdbd4715ee1df2f885ad5aa0e97",
-  "productionAuthorizationSha256": "214e5513eda690ea1c7c9bc64b67d70ff1df47077ca42e27baaea536b427e088",
+  "productionAuthorizationSha256": "9470aa56b7426f980471bd41096f1e97bec8492f98fe61d047fa6152bb2798b4",
   "ordinaryFields": [
     "Problem.detail",
     "Problem.fieldErrors",

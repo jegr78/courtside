@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -592,6 +593,30 @@ class SnapshotParserTest {
                     assertThat(error.code()).isEqualTo("import.snapshot.row.cellsUnexpected");
                 });
         assertThat(snapshot.rows()).extracting(CsvSnapshot.SnapshotRow::externalId).containsExactly("4711");
+        assertThat(snapshot.undecidedNumbers()).as("the left-out value may stand in another column than the category")
+                .containsExactlyInAnyOrder("4712", "Mary", "4713");
+    }
+
+    @Test
+    void givenStrayQuotesJoiningTwoMembers_whenParsing_thenTheFileIsRefusedInsteadOfLosingOne() {
+        // given
+        String joined = """
+                Member number,First name,Last name,Email
+                4711,"Jane,Doe,jane.doe@example.org
+                4712,John,Roe",john.roe@example.org
+                """;
+        String unclosed = """
+                Member number,First name,Last name,Email
+                4711,"Jane,Doe,jane.doe@example.org
+                """;
+
+        // when / then
+        for (String content : List.of(joined, unclosed)) {
+            assertThatThrownBy(() -> SnapshotParser.parse(content.getBytes(StandardCharsets.UTF_8), COLUMNS,
+                    StandardCharsets.UTF_8, ',', Set.of()))
+                    .isInstanceOfSatisfying(SnapshotHeaderInvalidException.class, refusal ->
+                            assertThat(refusal.getCode()).isEqualTo("import.snapshot.unreadable"));
+        }
     }
 
     @Test
@@ -611,6 +636,25 @@ class SnapshotParserTest {
         assertThat(snapshot.rows()).extracting(CsvSnapshot.SnapshotRow::externalId)
                 .containsExactly("4711", "4712");
         assertThat(snapshot.leftOutRows()).as("a value no row carries is not reported").isEmpty();
+    }
+
+    @Test
+    void givenRowsWithLostOrAddedCells_whenParsing_thenEveryPlaceTheMemberNumberMayStandIsReported() {
+        // given
+        Map<Integer, CanonicalField> numberLast = Map.of(1, CanonicalField.FIRST_NAME,
+                2, CanonicalField.LAST_NAME, 3, CanonicalField.EXTERNAL_ID);
+
+        // when
+        CsvSnapshot snapshot = SnapshotParser.parsePositions("""
+                Jane,Doe,4711
+                John,4712
+                Mary,Ann,Major,4713
+                Richard
+                """.getBytes(StandardCharsets.UTF_8), numberLast, 3, StandardCharsets.UTF_8, ',', Set.of());
+
+        // then
+        assertThat(snapshot.errors()).extracting(CsvSnapshot.RowError::memberNumbers).containsExactly(
+                List.of("4712"), List.of("Major", "4713"), List.of("Richard"));
     }
 
     private static CsvSnapshot parse(String content) {

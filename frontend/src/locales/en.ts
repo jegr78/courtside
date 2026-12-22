@@ -586,6 +586,7 @@ const en: Record<keyof typeof de, string> = {
   "admin.import.duplicates": "Possible duplicates ({{shown}})",
   "admin.import.duplicatesExplain": "These rows resemble existing people. The import creates them but does not create an account. Check whether they are different people. For a duplicate, link the member number to the existing person.",
   "admin.import.row": "Row {{row}}",
+  "admin.import.rowOfMember": "Row {{row}}, member number {{memberNumber}}",
   "admin.import.kind.CREATE": "New",
   "admin.import.kind.UPDATE": "Change",
   "admin.import.kind.END_MEMBERSHIP": "Membership ends",

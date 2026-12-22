@@ -2667,10 +2667,14 @@ components:
             An i18n key; the client renders it. The row is skipped, the file is not. A row is also
             reported here when it carries a value this instance cannot store — empty, holding a line
             break, too long, or not a usable address — so a preview never promises a change that the
-            execution would then refuse.
+            execution would then refuse. A person named by a row with too many or too few cells
+            counts as present in a full snapshot.
         params:
           type: object
           additionalProperties: true
+          description: |
+            `memberNumber` names the member of a row with too many or too few cells when exactly one
+            of its cells holds a member number this source has linked.
 
     ImportPossibleDuplicate:
       type: object

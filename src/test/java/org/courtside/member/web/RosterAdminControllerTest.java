@@ -1151,7 +1151,7 @@ class RosterAdminControllerTest extends AbstractIntegrationTest {
         // given
         UUID parent = identity.createPerson("Jane", "Doe", "family.doe@example.org");
         identity.createPerson("John", "Doe", "family.doe@example.org");
-        identity.createPerson("Mary", "Doe", "family.doe@example.org");
+        identity.createPerson("Mary", "Doe", "Family.Doe@Example.org");
 
         // when
         String body = mockMvc.perform(get("/api/admin/roster/{personId}", parent))

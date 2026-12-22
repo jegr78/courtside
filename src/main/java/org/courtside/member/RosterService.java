@@ -132,7 +132,7 @@ public class RosterService {
         Person saved = persons.save(person);
         events.publishEvent(new RosterEvent.PersonAdded(saved.getId()));
         return toEntry(saved, null, null, clock.instant(),
-                addressSharing(List.of(saved)).get(saved.getEmail()));
+                addressSharing(List.of(saved)).get(Person.addressKey(saved.getEmail())));
     }
 
     @Transactional
@@ -609,7 +609,7 @@ public class RosterService {
         return people.stream()
                 .map(person -> this.toEntry(person, accountsByPerson.get(person.getId()),
                         membershipsByPerson.get(person.getId()), now,
-                        sharing.get(person.getEmail())))
+                        sharing.get(Person.addressKey(person.getEmail()))))
                 .toList();
     }
 
@@ -621,6 +621,7 @@ public class RosterService {
         Set<String> addresses = people.stream()
                 .map(Person::getEmail)
                 .filter(address -> !address.isEmpty())
+                .map(Person::addressKey)
                 .collect(Collectors.toSet());
         if (addresses.isEmpty()) {
             return Map.of();

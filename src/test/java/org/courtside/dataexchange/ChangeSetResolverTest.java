@@ -559,6 +559,21 @@ class ChangeSetResolverTest {
         assertThat(resolved.sharedAddresses()).isEmpty();
     }
 
+    @Test
+    void givenTwoSpellingsOfOneAddress_whenBothWouldGetAnAccount_thenTheyShareTheMailbox() {
+        // given
+        CsvSnapshot snapshot = snapshotOf(
+                row(1, "4711", "Jane", "Doe", Map.of(CanonicalField.EMAIL, "House@example.org")),
+                row(2, "4712", "John", "Roe", Map.of(CanonicalField.EMAIL, "house@Example.org")));
+
+        // when
+        ResolvedChangeSet resolved = resolve(snapshot, SnapshotMode.FULL_SNAPSHOT, granting());
+
+        // then
+        assertThat(resolved.sharedAddresses()).extracting(ResolvedChangeSet.SharedAddress::sharedBy)
+                .containsExactly(2, 2);
+    }
+
     private static CurrentRoster granting() {
         return new CurrentRoster(Map.of(), Map.of(), Set.of(ACTIVE_TYPE), Map.of(),
                 Set.of(ACTIVE_TYPE), Set.of(), Map.of());

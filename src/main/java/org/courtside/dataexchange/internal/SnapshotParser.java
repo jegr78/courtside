@@ -8,6 +8,7 @@ import org.courtside.dataexchange.CanonicalField;
 import org.courtside.dataexchange.SnapshotUploadUnsupportedException;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.io.StringReader;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
@@ -26,6 +27,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 public final class SnapshotParser {
 
@@ -51,9 +53,9 @@ public final class SnapshotParser {
             List<String> headerNames = parser.getHeaderNames();
             Map<String, CanonicalField> header = headerOf(headerNames, columns, requiredFields(banding));
             String categoryColumn = keyOf(header, CanonicalField.MEMBERSHIP_TYPE);
-            return read(parser, header, headerNames.size(), ignoredColumns(headerNames, columns),
+            return read(parser, header, headerNames, ignoredColumns(headerNames, columns),
                     categoryColumn == null ? -1 : headerNames.indexOf(categoryColumn), leftOutCategories, banding);
-        } catch (IOException e) {
+        } catch (IOException | UncheckedIOException e) {
             throw new SnapshotHeaderInvalidException("import.snapshot.unreadable", Map.of());
         }
     }
@@ -77,7 +79,7 @@ public final class SnapshotParser {
                         Map.of("expected", columnCount, "found", found));
             }
             return readPositions(records, positions, columnCount, leftOutCategories, banding);
-        } catch (IOException e) {
+        } catch (IOException | UncheckedIOException e) {
             throw new SnapshotHeaderInvalidException("import.snapshot.unreadable", Map.of());
         }
     }
@@ -90,17 +92,23 @@ public final class SnapshotParser {
         Map<String, Integer> leftOut = new TreeMap<>();
         Integer categoryPosition = keyOf(positions, CanonicalField.MEMBERSHIP_TYPE);
         int categoryIndex = categoryPosition == null ? -1 : categoryPosition - 1;
+        Integer numberPosition = keyOf(positions, CanonicalField.EXTERNAL_ID);
+        int numberIndex = numberPosition == null ? -1 : numberPosition - 1;
         Set<String> seen = new HashSet<>();
+        Set<String> undecided = new HashSet<>();
         int rowNumber = 0;
         for (CSVRecord record : records) {
             rowNumber++;
+            requireOneLine(record, columnCount);
             if (countedAsLeftOut(leftOut, leftOutCategories, record, categoryIndex, columnCount)) {
+                undecided.addAll(memberNumbersOfMalformed(record, numberIndex, columnCount));
                 continue;
             }
             if (record.size() != columnCount) {
                 errors.add(new CsvSnapshot.RowError(rowNumber, record.size() < columnCount
                         ? "import.snapshot.row.columnsMissing" : "import.snapshot.row.columnsUnexpected",
-                        Map.of("expected", columnCount, "found", record.size())));
+                        Map.of("expected", columnCount, "found", record.size()),
+                        memberNumbersIn(record, numberIndex, columnCount)));
                 continue;
             }
             Map<CanonicalField, String> values = new EnumMap<>(CanonicalField.class);
@@ -114,7 +122,7 @@ public final class SnapshotParser {
                 ignored.add(String.valueOf(position));
             }
         }
-        return new CsvSnapshot(rows, errors, ignored, leftOut, ageFallback);
+        return new CsvSnapshot(rows, errors, ignored, leftOut, ageFallback, undecided);
     }
 
     private static void addRow(List<CsvSnapshot.SnapshotRow> rows, List<CsvSnapshot.RowError> errors,
@@ -159,27 +167,44 @@ public final class SnapshotParser {
     }
 
     private static CsvSnapshot read(CSVParser parser, Map<String, CanonicalField> header,
-                                    int cellsPerRow, List<String> ignoredColumns, int categoryIndex,
+                                    List<String> headerNames, List<String> ignoredColumns, int categoryIndex,
                                     Set<String> leftOutCategories, AgeBanding banding) {
         List<CsvSnapshot.SnapshotRow> rows = new ArrayList<>();
         Map<String, Integer> ageFallback = new TreeMap<>();
         List<CsvSnapshot.RowError> errors = new ArrayList<>();
         Map<String, Integer> leftOut = new TreeMap<>();
         Set<String> seen = new HashSet<>();
+        Set<String> undecided = new HashSet<>();
+        int cellsPerRow = headerNames.size();
+        int numberIndex = headerNames.indexOf(keyOf(header, CanonicalField.EXTERNAL_ID));
         int rowNumber = 0;
         for (CSVRecord record : parser) {
             rowNumber++;
+            requireOneLine(record, cellsPerRow);
             if (countedAsLeftOut(leftOut, leftOutCategories, record, categoryIndex, cellsPerRow)) {
+                undecided.addAll(memberNumbersOfMalformed(record, numberIndex, cellsPerRow));
                 continue;
             }
-            CsvSnapshot.RowError shape = shapeErrorOf(record, rowNumber, cellsPerRow);
+            CsvSnapshot.RowError shape = shapeErrorOf(record, rowNumber, cellsPerRow, numberIndex);
             if (shape != null) {
                 errors.add(shape);
                 continue;
             }
             addRow(rows, errors, seen, rowNumber, valuesOf(record, header), banding, ageFallback);
         }
-        return new CsvSnapshot(rows, errors, ignoredColumns, leftOut, ageFallback);
+        return new CsvSnapshot(rows, errors, ignoredColumns, leftOut, ageFallback, undecided);
+    }
+
+    // Two stray quotes join several lines into one record, and the members in it would look absent.
+    private static void requireOneLine(CSVRecord record, int cellsPerRow) {
+        if (record.size() != cellsPerRow
+                && record.stream().anyMatch(cell -> cell.indexOf('\n') >= 0 || cell.indexOf('\r') >= 0)) {
+            throw new SnapshotHeaderInvalidException("import.snapshot.unreadable", Map.of());
+        }
+    }
+
+    private static List<String> memberNumbersOfMalformed(CSVRecord record, int numberIndex, int cellsPerRow) {
+        return record.size() == cellsPerRow ? List.of() : memberNumbersIn(record, numberIndex, cellsPerRow);
     }
 
     // A left-out row is absent from the snapshot: only its category cell is read, and only counted.
@@ -214,16 +239,33 @@ public final class SnapshotParser {
                 .findFirst().orElse(null);
     }
 
-    private static CsvSnapshot.RowError shapeErrorOf(CSVRecord record, int rowNumber, int headerSize) {
+    private static CsvSnapshot.RowError shapeErrorOf(CSVRecord record, int rowNumber, int headerSize,
+                                                     int numberIndex) {
         if (record.size() < headerSize) {
             return new CsvSnapshot.RowError(rowNumber, "import.snapshot.row.cellsMissing",
-                    Map.of("expected", headerSize, "found", record.size()));
+                    Map.of("expected", headerSize, "found", record.size()),
+                    memberNumbersIn(record, numberIndex, headerSize));
         }
         if (record.size() > headerSize) {
             return new CsvSnapshot.RowError(rowNumber, "import.snapshot.row.cellsUnexpected",
-                    Map.of("expected", headerSize, "found", record.size()));
+                    Map.of("expected", headerSize, "found", record.size()),
+                    memberNumbersIn(record, numberIndex, headerSize));
         }
         return null;
+    }
+
+    // A cell lost or added before the member number shifts it by at most the difference in cells.
+    private static List<String> memberNumbersIn(CSVRecord record, int numberIndex, int cellsPerRow) {
+        if (numberIndex < 0) {
+            return List.of();
+        }
+        int shifted = numberIndex + record.size() - cellsPerRow;
+        return IntStream.rangeClosed(Math.min(numberIndex, shifted), Math.max(numberIndex, shifted))
+                .filter(index -> index >= 0 && index < record.size())
+                .mapToObj(index -> FormulaCharacters.withoutTheEscape(record.get(index).strip()))
+                .filter(MemberNumber::isUsable)
+                .distinct()
+                .toList();
     }
 
     private static Map<CanonicalField, String> valuesOf(CSVRecord record,

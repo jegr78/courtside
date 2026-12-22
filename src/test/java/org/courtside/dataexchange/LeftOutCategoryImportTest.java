@@ -139,6 +139,36 @@ class LeftOutCategoryImportTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void givenAMemberWhoseMalformedRowLooksLeftOut_whenTheNextFullSnapshotIsPreviewed_thenTheirMembershipStays() {
+        // given
+        executions.execute(preview(FULL_EXPORT, SnapshotMode.FULL_SNAPSHOT).previewId(), false, actor);
+
+        // when
+        PreviewSummary next = preview(FULL_EXPORT.replace("4712,John,Roe,john.roe@example.org,active",
+                "4712,John,Roe,john.roe@example.org,active,resigned"), SnapshotMode.FULL_SNAPSHOT);
+
+        // then
+        assertThat(next.leftOutRows()).isEqualTo(Map.of("resigned", 3, "deceased", 1));
+        assertThat(next.changeSet().changes()).as("a malformed row never ends the membership it names").isEmpty();
+    }
+
+    @Test
+    void givenTheClubHoldsTheAddressInAnotherLetterCase_whenANewMemberIsPreviewed_thenBothReadersAreCounted() {
+        // given
+        identity.createPerson("Mary", "Major", "new.member@example.org");
+
+        // when
+        PreviewSummary preview = preview("""
+                Member number,First name,Last name,Email,Status
+                4799,Jane,Major,New.Member@Example.org,active
+                """, SnapshotMode.UPDATE_ONLY);
+
+        // then
+        assertThat(preview.changeSet().sharedAddresses()).singleElement()
+                .satisfies(shared -> assertThat(shared.sharedBy()).isEqualTo(2));
+    }
+
+    @Test
     void givenAMemberWhoseCategoryChangesToALeftOutValue_whenTheFileIsOnlyAnUpdate_thenTheirMembershipStays() {
         // given
         executions.execute(preview(FULL_EXPORT, SnapshotMode.FULL_SNAPSHOT).previewId(), false, actor);

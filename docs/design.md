@@ -1325,7 +1325,11 @@ now carries a left-out value, through the same path, removal threshold and accou
 person missing from the file. A value that is neither mapped nor left out stops the snapshot. In a
 row with too many or too few cells, a stray separator in a name or an address, the category is
 read at its column and at that column shifted by the difference; a left-out value in either
-leaves the row out, and otherwise it fails as a row.
+leaves the row out, and otherwise it fails as a row. The member number of such a row, left out or
+failed, is read the same way, so the person it names counts as present and keeps the membership. A
+row without a readable member number protects nobody: it stands among the invalid rows of the preview,
+and the member it meant stands among the ending memberships. A row with the wrong number of cells that
+spans several lines refuses the file, because stray quotes may have joined several members into it.
 
 A mapped category value can also be split by age. A source then maps a `BIRTH_DATE` column, which it
 can never own, and lists for that value lower age bounds starting at 0, each naming a membership
@@ -1356,7 +1360,8 @@ values, so describing a source uploads no personal data. Uploading a
 snapshot creates a preview with creations, changes, ending memberships, invalid rows, possible
 duplicates, shared mailboxes and accounts to create. It writes no roster data.
 
-Execution applies the reviewed change set in one transaction. It refuses stale previews. Runs for
+Execution applies the reviewed change set in one transaction. It refuses stale previews,
+also when a member number it would write to was unlinked or linked to somebody else. Runs for
 one source serialize, and success supersedes older previews. Repeating the same snapshot makes no
 further changes.
 

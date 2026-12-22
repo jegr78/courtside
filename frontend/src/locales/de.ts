@@ -584,6 +584,7 @@ const de = {
   "admin.import.duplicates": "Mögliche Dubletten ({{shown}})",
   "admin.import.duplicatesExplain": "Diese Zeilen ähneln vorhandenen Personen. Der Import legt sie trotzdem an, erstellt aber noch kein Konto. Prüfe, ob es verschiedene Personen sind. Bei einer Dublette verknüpfst du die Mitgliedsnummer mit der vorhandenen Person.",
   "admin.import.row": "Zeile {{row}}",
+  "admin.import.rowOfMember": "Zeile {{row}}, Mitgliedsnummer {{memberNumber}}",
   "admin.import.kind.CREATE": "Neu",
   "admin.import.kind.UPDATE": "Änderung",
   "admin.import.kind.END_MEMBERSHIP": "Mitgliedschaft endet",

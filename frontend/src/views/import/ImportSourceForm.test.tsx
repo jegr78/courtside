@@ -434,6 +434,27 @@ describe("ImportSourceForm by position", () => {
     expect(request.columns).toBeUndefined();
   });
 
+  it("given a category column assigned by position, when its values are mapped, then the request carries the mapping", async () => {
+    // given
+    const save = vi.fn().mockResolvedValue(existing);
+    show(undefined, save);
+    await userEvent.click(screen.getByTestId("column-mode-POSITION"));
+    await userEvent.upload(screen.getByTestId("source-file"), file("4711;Jane;Doe;A\n4712;John;Roe;B\n"));
+    await screen.findByTestId("column-sample");
+    await userEvent.type(screen.getByTestId("source-key"), "headerless-system");
+
+    // when
+    await userEvent.selectOptions(screen.getByTestId("position-MEMBERSHIP_TYPE"), "4");
+    await userEvent.selectOptions(await screen.findByTestId("category-A"), "type-1");
+    await userEvent.selectOptions(screen.getByTestId("category-B"), "not-in-roster");
+    await userEvent.click(screen.getByTestId("save-source"));
+
+    // then
+    expect(save.mock.calls[0][0]).toEqual(expect.objectContaining({
+      columnMode: "POSITION", membershipTypes: { A: "type-1" }, leftOutCategories: ["B"]
+    }));
+  });
+
   it("given an export whose first row looks like a header, when read by position, then that row is marked", async () => {
     // given
     show(undefined, vi.fn());

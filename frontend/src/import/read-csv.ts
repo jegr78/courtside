@@ -22,9 +22,17 @@ export async function readCsvColumn(file: File, header: string, encoding = "UTF-
   const text = decode(new Uint8Array(await file.arrayBuffer()), encoding);
   const [columns = [], ...rows] = splitRecords(text, separator ?? separatorOf(text));
   const index = columns.indexOf(header);
-  if (index < 0) return [];
-  const values = rows.map((row) => row[index] ?? "").filter((value) => value.length > 0);
-  return [...new Set(values)];
+  return index < 0 ? [] : distinctValues(rows, index);
+}
+
+// Counted from one, and from the first row on, because a file read by position has no header.
+export async function readCsvPosition(file: File, position: number, encoding = "UTF-8", separator?: string): Promise<string[]> {
+  const text = decode(new Uint8Array(await file.arrayBuffer()), encoding);
+  return distinctValues(splitRecords(text, separator ?? separatorOf(text)), position - 1);
+}
+
+function distinctValues(rows: string[][], index: number): string[] {
+  return [...new Set(rows.map((row) => row[index] ?? "").filter((value) => value.length > 0))];
 }
 
 // The first rows only, for a board to see which numbered column holds what; nothing leaves the browser.
