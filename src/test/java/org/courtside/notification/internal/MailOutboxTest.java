@@ -66,6 +66,9 @@ class MailOutboxTest extends AbstractIntegrationTest {
     @MockitoSpyBean
     private MailPace pace;
 
+    @MockitoSpyBean
+    private java.time.Clock clock;
+
     @Autowired
     private MailOutbox outbox;
 
@@ -516,6 +519,46 @@ class MailOutboxTest extends AbstractIntegrationTest {
         verify(sender, times(1)).send(any(MimeMessage.class));
         assertThat(output).as("neither pass gave up on the lock, so both really met at the pace")
                 .doesNotContain("Delivering queued messages stopped");
+    }
+
+    @Test
+    void givenAnotherPassSpendsTheSlotWhileThisOneWaits_whenItReachesThePace_thenItReadsTheClockAgainAndWaits()
+            throws Exception {
+        // given
+        doReturn(Optional.of(Duration.ofSeconds(24))).when(pace).interval();
+        UUID accountId = member("pacedlate");
+        queuedRow(accountId, MessageKind.ACCOUNT_USERNAME_REMINDER, "<paced-late@example.org>", "{}");
+        CountDownLatch holding = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> holder = threads.submit(() -> transactions.executeWithoutResult(status -> {
+                jdbc.sql("UPDATE mail_relay_pace SET next_slot_at = :at WHERE id = 1")
+                        .param("at", java.sql.Timestamp.from(NOW.plusSeconds(24).plusMillis(1))).update();
+                holding.countDown();
+                try {
+                    release.await(30, TimeUnit.SECONDS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }));
+            assertThat(holding.await(30, TimeUnit.SECONDS)).isTrue();
+
+            // when
+            Future<?> pass = threads.submit(outbox::deliverDue);
+            await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(waitingOnALock()).isPositive());
+            doReturn(NOW.plusMillis(1)).when(clock).instant();
+            release.countDown();
+            holder.get(30, TimeUnit.SECONDS);
+            pass.get(30, TimeUnit.SECONDS);
+        } finally {
+            release.countDown();
+            threads.shutdownNow();
+        }
+
+        // then
+        verify(sender, never()).send(any(MimeMessage.class));
+        assertThat(states(List.of(accountId))).as("the slot the other pass spent still holds").containsExactly("QUEUED");
     }
 
     @Test

@@ -362,7 +362,7 @@ another change holds the account row does not wait for it and leaves the time un
 created or the board last corrected its email address.** The account stays disabled until the mailed
 code is redeemed, which deletes the row and enables the account. A code no longer redeems once the
 board has acted on the account, which moves its security epoch, or once the club stops admitting
-external bookings. The code hash is empty until the mailer issues the message. Correcting the email
+external bookings. Ending sessions is not such an act, because a disabled account has none. The code hash is empty until the mailer issues the message. Correcting the email
 address empties the hash, so the code mailed to the old address stops redeeming, sets `expires_at`
 to 24 hours after the correction and queues a new message to the corrected address. Once the row has lapsed, the hourly
 identity cleanup removes it together with a still disabled account and its person, but only while

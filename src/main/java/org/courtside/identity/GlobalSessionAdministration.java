@@ -22,7 +22,7 @@ public class GlobalSessionAdministration {
     public void endAll() {
         recentAuthentication.requireRecent();
         UUID actorId = currentUser.accountId().orElseThrow();
-        List<UserAccount> holders = accounts.findAll();
+        List<UserAccount> holders = accounts.findAll().stream().filter(UserAccount::isEnabled).toList();
         List<UUID> revoked = holders.stream().map(UserAccount::getId).toList();
         List<String> usernames = holders.stream().map(UserAccount::getUsername).toList();
         accounts.revokeEverySession();

@@ -11421,7 +11421,8 @@ paths:
       description: |
         Requires a full re-authentication no older than five minutes. The account's durable
         security epoch advances before its stored sessions are removed, so an in-flight request
-        cannot restore stale authority.
+        cannot restore stale authority. A disabled account holds no session, so its epoch and a
+        pending registration code stay as they are.
       security:
         - sessionCookie: []
           csrfToken: []

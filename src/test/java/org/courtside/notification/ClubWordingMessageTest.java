@@ -86,6 +86,7 @@ class ClubWordingMessageTest extends AbstractIntegrationTest {
     void givenAFirstPasswordWordingWithTheInstanceLink_whenItIsSent_thenTheLinkLeadsToTheInstance() throws Exception {
         // given
         UUID accountId = anAccount("en");
+        jdbc.sql("UPDATE user_account SET password_change_required = true WHERE id = :id").param("id", accountId).update();
         templates.change(MessageKind.CREDENTIALS_NEW_ACCOUNT, "en", new MessageText("{clubName}: your account",
                 "Sign in at {instanceLink} as {username} with {credential}."));
 

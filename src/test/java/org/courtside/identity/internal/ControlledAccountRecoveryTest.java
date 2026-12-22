@@ -459,7 +459,8 @@ class ControlledAccountRecoveryTest extends AbstractIntegrationTest {
                 secondPass.get(10, java.util.concurrent.TimeUnit.SECONDS);
                 // then
                 assertPermanentRecoveryPassword();
-                assertThat(sent.get()).isEqualTo(2);
+                assertThat(sent.get()).as("a first password the recovery overtook is not mailed at all")
+                        .isEqualTo(firstCredential ? 1 : 2);
                 assertThat(messageState(first)).isEqualTo("FAILED");
                 assertThat(messageState(second)).isEqualTo("FAILED");
                 assertThat(messageReason(second)).isEqualTo("CredentialSupersededByRecovery");

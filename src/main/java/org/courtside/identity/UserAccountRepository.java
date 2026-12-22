@@ -23,9 +23,11 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID> 
     List<UserAccount> findWithLockByPersonIdIn(List<UUID> personIds);
 
     // One statement rather than a row lock per account: revoking instance-wide must not hold every
-    // row while it works, and a counter cannot lose an update.
+    // row while it works. A disabled account holds no session, and a pending registration needs its epoch.
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("UPDATE VERSIONED UserAccount account SET account.securityEpoch = account.securityEpoch + 1")
+    @Query("""
+            UPDATE VERSIONED UserAccount account SET account.securityEpoch = account.securityEpoch + 1
+            WHERE account.enabled = true""")
     int revokeEverySession();
 
     // Written after the message is out, so the row is not held while the relay is asked; the epoch
