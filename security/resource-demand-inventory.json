@@ -36,6 +36,7 @@
       "src/main/java/org/courtside/notification/internal/AccountSecurityMailer.java",
       "src/main/java/org/courtside/notification/internal/BookingMailer.java",
       "src/main/java/org/courtside/notification/internal/CancellationMailer.java",
+      "src/main/java/org/courtside/notification/internal/CardChangeMailer.java",
       "src/main/java/org/courtside/notification/internal/ControlledRecoveryCodeMailer.java",
       "src/main/java/org/courtside/notification/internal/CredentialMailer.java",
       "src/main/java/org/courtside/notification/internal/DisplacementMailer.java",
@@ -127,6 +128,8 @@
         "getClubLogo",
         "getClubLogoForHeader",
         "getCourt",
+        "getCorrectableBooking",
+        "getCorrectableDependantBooking",
         "getManagedAppointment",
         "getMembershipType",
         "getParticipantCard",
@@ -369,6 +372,8 @@
         "acceptWaitlistOffer",
         "cancelBooking",
         "cancelDependantBooking",
+        "correctBooking",
+        "correctDependantBooking",
         "createBooking",
         "createDependantBooking",
         "joinWaitlist",
@@ -735,6 +740,8 @@
         "RegistrationMailer#on(RegistrationVerificationRequested)",
         "ReleaseMailer#on(BookingReleased)",
         "ReminderMailer#on(BookingReminderDue)",
+        "CardChangeMailer#on(BookingCorrected)",
+        "CardChangeMailer#on(SeriesCorrected)",
         "SeriesMailer#on(SeriesCancelled)",
         "SeriesMailer#on(SeriesCreated)",
         "SeriesMailer#on(SeriesMoved)",
@@ -858,6 +865,7 @@
         "AccessSignals#on(AccessGrantEvent.RetryRequested)",
         "AccessSignals#on(BookingCancelled)",
         "AccessSignals#on(BookingConfirmed)",
+        "AccessSignals#on(BookingCorrected)",
         "AccessSignals#on(BookingDisplaced)",
         "AccessSignals#on(BookingExtended)",
         "AccessSignals#on(BookingReleased)",
@@ -866,6 +874,7 @@
         "AccessSignals#on(FacilityEvent.AccessPointAvailabilityChanged)",
         "AccessSignals#on(FacilityEvent.AccessPointChanged)",
         "AccessSignals#on(SeriesCancelled)",
+        "AccessSignals#on(SeriesCorrected)",
         "AccessSignals#on(SeriesCreated)",
         "AccessSignals#on(SeriesMoved)"
       ]
@@ -877,6 +886,7 @@
       "entryPoints": [
         "DoorHoldService#on(AccountClosed)",
         "DoorHoldService#on(BookingCancelled)",
+        "DoorHoldService#on(BookingCorrected)",
         "DoorHoldService#on(BookingDisplaced)",
         "DoorHoldService#on(BookingReleased)",
         "DoorHoldService#on(CardEvent.BookingCardAvailabilityChanged)",
@@ -884,6 +894,7 @@
         "DoorHoldService#on(ParticipantWithdrew)",
         "DoorHoldService#on(RosterEvent.AccountAvailabilityChanged)",
         "DoorHoldService#on(SeriesCancelled)",
+        "DoorHoldService#on(SeriesCorrected)",
         "DoorHoldService#on(SeriesMoved)"
       ]
     },

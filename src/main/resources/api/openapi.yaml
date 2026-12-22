@@ -3372,6 +3372,50 @@ components:
           maxItems: 20
           items: { $ref: "#/components/schemas/ParticipantRequest" }
 
+    CorrectableGuest:
+      type: object
+      required: [participantId, guestName]
+      properties:
+        participantId: { type: string, format: uuid }
+        guestName: { type: string }
+
+    CorrectableBooking:
+      type: object
+      required: [bookingId, guests, guestNamesOpen, cardId, cardLabel, cardOpen]
+      properties:
+        bookingId: { type: string, format: uuid }
+        seriesId: { type: [string, "null"], format: uuid }
+        note: { type: [string, "null"] }
+        guests:
+          type: array
+          items: { $ref: "#/components/schemas/CorrectableGuest" }
+        guestNamesOpen:
+          type: boolean
+          description: Whether the caller may still change the guest names.
+        cardId: { type: string, format: uuid }
+        cardLabel: { type: string }
+        cardOpen:
+          type: boolean
+          description: Whether the caller may still change the card.
+
+    BookingCorrection:
+      type: object
+      properties:
+        scope: { $ref: "#/components/schemas/CancelScope" }
+        note:
+          type: [string, "null"]
+          maxLength: 500
+          description: Null or left out keeps the note, an empty text removes it.
+        cardId:
+          type: [string, "null"]
+          format: uuid
+          description: The card the booking changes to. Null or left out keeps it.
+        guests:
+          type: array
+          # A card permits at most 20 players, so no court takes more.
+          maxItems: 20
+          items: { $ref: "#/components/schemas/CorrectableGuest" }
+
     JoinWaitlistRequest:
       type: object
       required: [courtId, cardId, startsAt, endsAt]
@@ -5057,7 +5101,7 @@ components:
              BOOKING_SERIES_CREATED, BOOKING_SERIES_CANCELLED_BY_CLUB, BOOKING_SERIES_MOVED_BY_CLUB,
              WAITLIST_OFFER, BOOKING_PARTNER_FOUND, BOOKING_PLACE_TAKEN, ACCESS_CODE_CHANGED,
              ACCESS_CODE_READY, MEMBERS_DOOR_CODE_CHANGED, REGISTRATION_VERIFICATION, REGISTRATION_NAME_TAKEN,
-             PAYPAL_REFUNDED]
+             PAYPAL_REFUNDED, BOOKING_CARD_CHANGED_BY_CLUB]
 
     MessageTemplateLanguage:
       type: string
@@ -7764,6 +7808,98 @@ paths:
           $ref: "#/components/responses/RateLimited"
 
   /api/bookings/{id}:
+    get:
+      tags: [bookings]
+      operationId: getCorrectableBooking
+      summary: What can be corrected on a booking.
+      description: |
+        For whoever may cancel the booking. Anybody else is answered `404` with
+        `urn:courtside:error:booking-not-found`, as for an id naming no booking.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The note and the guests as they are.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorrectableBooking" }
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The booking is not confirmed, is pseudonymised or its account is closed.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "429":
+          $ref: "#/components/responses/RateLimited"
+    patch:
+      tags: [bookings]
+      operationId: correctBooking
+      summary: Correct the note, the card and the guest names of a booking.
+      description: |
+        For whoever may cancel the booking. Anybody else is answered `404` with
+        `urn:courtside:error:booking-not-found`, as for an id naming no booking.
+        A field left out stays as it is. The note stays open until the booking is pseudonymised. The
+        booker changes the card and guest names only before the start, afterwards only the club does. The number
+        of guests stays as it is. With a `scope` beyond `THIS` the note and the card
+        change on the coming bookings of the series, and guest names only on this booking.
+
+        A new card is judged like a new booking on it at the same time and courts: it is active, the
+        caller may book it, the players fit it and the rules of a move allow it, or all rules of a new
+        booking when only the new card counts against limits. While it is running, a booking does not
+        change to a card that newly counts against limits. All chosen bookings change or none. Guests then owe the fee of the new card. The card of a booking an external
+        player made stays, because its price was charged.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BookingCorrection" }
+      responses:
+        "204":
+          description: Corrected.
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: |
+            The booking is not confirmed, has started, is running, is pseudonymised or its account is closed,
+            belongs to no series, has no coming date in the scope, keeps its card because an external
+            player made it, or has no such guest.
+            The `booking.correction.*` code says which.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422":
+          description: The rules or the players of the booking do not allow the new card.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
     delete:
       tags: [bookings]
       operationId: cancelBooking
@@ -8056,6 +8192,100 @@ paths:
           $ref: "#/components/responses/RateLimited"
 
   /api/my/dependants/{personId}/bookings/{bookingId}:
+    get:
+      tags: [dependant-bookings]
+      operationId: getCorrectableDependantBooking
+      summary: What can be corrected on a booking.
+      description: |
+        For a guardian granted to view bookings and to book, on a booking the dependant's account holds. Any other booking
+        is answered `404` with `urn:courtside:error:booking-not-found`.
+      parameters:
+        - $ref: "#/components/parameters/DependantPersonId"
+        - name: bookingId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The note and the guests as they are.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CorrectableBooking" }
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The booking is not confirmed, is pseudonymised or its account is closed.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "429":
+          $ref: "#/components/responses/RateLimited"
+    patch:
+      tags: [dependant-bookings]
+      operationId: correctDependantBooking
+      summary: Correct the note, the card and the guest names of a booking.
+      description: |
+        For a guardian granted to view bookings and to book, on a booking the dependant's account holds. Any other booking
+        is answered `404` with `urn:courtside:error:booking-not-found`.
+        A field left out stays as it is. The note stays open until the booking is pseudonymised. The
+        booker changes the card and guest names only before the start, afterwards only the club does. The number
+        of guests stays as it is. With a `scope` beyond `THIS` the note and the card
+        change on the coming bookings of the series, and guest names only on this booking.
+
+        A new card is judged like a new booking on it at the same time and courts: it is active, the
+        caller may book it, the players fit it and the rules of a move allow it, or all rules of a new
+        booking when only the new card counts against limits. While it is running, a booking does not
+        change to a card that newly counts against limits. All chosen bookings change or none. Guests then owe the fee of the new card. The card of a booking an external
+        player made stays, because its price was charged.
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: "#/components/parameters/DependantPersonId"
+        - name: bookingId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BookingCorrection" }
+      responses:
+        "204":
+          description: Corrected.
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: |
+            The booking is not confirmed, has started, is running, is pseudonymised or its account is closed,
+            belongs to no series, has no coming date in the scope, keeps its card because an external
+            player made it, or has no such guest.
+            The `booking.correction.*` code says which.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422":
+          description: The rules or the players of the booking do not allow the new card.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/RateLimited"
     delete:
       tags: [dependant-bookings]
       operationId: cancelDependantBooking

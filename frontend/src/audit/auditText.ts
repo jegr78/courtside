@@ -25,7 +25,11 @@ const clubFields = ["clubName", "shortName", "primaryColor", "accentColor", "log
   "bookingReminderHours", "waitlistOfferMinutes", "readNotificationDays", "accessLeadMinutes", "accessLagMinutes", "accessCodeLength", "currency",
   "externalBookings", "registrationTextDe", "registrationTextEn"];
 
+const correctedFields = { note: "booking.note", guestNames: "booking.guests", card: "booking.card" };
+
 const changedFieldLabels: Record<string, Record<string, string>> = {
+  "booking.booking.corrected": correctedFields,
+  "booking.series.corrected": correctedFields,
   "config.club.changed": {
     ...Object.fromEntries(clubFields.map((field) => [field, `admin.config.${field}`])),
     noMembershipTypeRuleSetId: "admin.config.noMembershipTypeRuleSet"
@@ -147,6 +151,7 @@ const BOOKING_MODULE_SUBJECTS: Record<string, "booking" | "series" | "waitlistEn
   "access.grant.retryRequested": "booking",
   "access.control.checkRequested": "named",
   "booking.booking.cancelled": "booking",
+  "booking.booking.corrected": "booking",
   "booking.participant.recorded": "booking",
   "booking.participant.withdrew": "booking",
   "booking.partner.joined": "booking",
@@ -161,6 +166,7 @@ const BOOKING_MODULE_SUBJECTS: Record<string, "booking" | "series" | "waitlistEn
   "booking.series.created": "series",
   "booking.series.cancelled": "series",
   "booking.series.moved": "series",
+  "booking.series.corrected": "series",
   "booking.waitlist.offered": "waitlistEntry"
 };
 

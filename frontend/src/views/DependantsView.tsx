@@ -19,6 +19,7 @@ import { useReportedFailure } from "../failures/useReportedFailure";
 import { announceDependantsChanged } from "../navigation/dependants";
 import { formatCalendarDate } from "../time/clubZone";
 import { CancelDialog } from "./AppointmentDialogs";
+import { CorrectionDialog } from "./CorrectionDialog";
 import { BookingSection } from "./MyBookingsView";
 import { NotificationLists } from "./MyMessagesView";
 
@@ -116,6 +117,7 @@ function DependantBookings({ dependant, cancels, refused, acted }: {
   const [nextCursor, setNextCursor] = useState<string>();
   const [courts, setCourts] = useState<PublicCourt[]>([]);
   const [cancelling, setCancelling] = useState<PersonalBooking>();
+  const [correcting, setCorrecting] = useState<PersonalBooking>();
   const [success, setSuccess] = useState<string>();
   const { message: error, report, clear } = useReportedFailure();
   const [loadingMore, setLoadingMore] = useState(false);
@@ -164,9 +166,23 @@ function DependantBookings({ dependant, cancels, refused, acted }: {
     {success && <SuccessFeedback testId="dependant-cancelled">{success}</SuccessFeedback>}
     {bookings && club && <BookingSection testId="dependant-booking-list" empty={t("dependants.noBookings", { name })} bookings={bookings}
       courtNames={courtNames} locale={i18n.language} timeZone={club.timeZone} actionable={cancels} movable={false}
-      action={({ booking }) => { setSuccess(undefined); setCancelling(booking); }} t={t} />}
+      action={({ booking }) => { setSuccess(undefined); setCancelling(booking); }}
+      correct={dependant.grants.includes("BOOK") ? (booking) => { setSuccess(undefined); setCorrecting(booking); } : undefined} t={t} />}
     {nextCursor && <Button variant="secondary" data-testid="dependant-load-more-bookings" className="justify-self-start" disabled={loadingMore}
       onClick={() => void loadMore()}>{t("dependants.loadMoreBookings")}</Button>}
+    {correcting && <CorrectionDialog read={() => api.correctableDependantBooking(dependant.personId, correcting.id)}
+      readCards={() => api.dependantBookingCards(dependant.personId)}
+      save={async (correction) => {
+        try {
+          await api.correctDependantBooking(dependant.personId, correcting.id, correction);
+        } catch (failure) {
+          if (relationshipChanged(failure)) void refused(failure);
+          throw failure;
+        }
+        acted();
+      }}
+      closed={() => setCorrecting(undefined)}
+      completed={async () => { setCorrecting(undefined); await load(); setSuccess(t("booking.corrected")); }} />}
     {cancelling && club && <CancelDialog booking={cancelling} seriesBookings={[]} incompleteSeries={false} timeZone={club.timeZone}
       closed={() => setCancelling(undefined)}
       cancelOne={async () => {

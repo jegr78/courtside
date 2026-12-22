@@ -19,6 +19,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.courtside.booking.Booking;
 import org.courtside.booking.BookingRepository;
 import org.courtside.booking.BookingRuleCheck;
@@ -281,11 +282,11 @@ public class SeriesService {
                 ? moveRuleViolations(planned, callerRoles)
                 : planned.stream().map(ignored -> List.<RuleViolation>of()).toList();
         List<Reserved> reserved = reservedAround(planned);
-        boolean overriding = overrides(planned, movedBy, callerRoles);
+        Set<UUID> overriding = overridingCards(planned.stream().map(PlannedMove::cardId), movedBy, callerRoles);
         List<MovePreview.Move> moves = IntStream.range(0, planned.size())
                 .mapToObj(index -> toPreviewMove(
                         planned.get(index), planned, movingIds, targets, ruleViolations.get(index), reserved,
-                        overriding))
+                        overriding.contains(planned.get(index).cardId())))
                 .toList();
 
         return new MovePreview(moves);
@@ -390,12 +391,15 @@ public class SeriesService {
         if (executions.isEmpty()) {
             return;
         }
-        UUID cardId = executions.getFirst().booking().getCardId();
-        if (CourtReservations.overriddenBy(callerRoles, cardId, cardEligibility.admits(cardId, movedBy, callerRoles))) {
-            Instant from = executions.stream().map(execution -> execution.slot().start()).min(Instant::compareTo).orElseThrow();
-            Instant to = executions.stream().map(execution -> execution.slot().end()).max(Instant::compareTo).orElseThrow();
+        Set<UUID> overriding = overridingCards(executions.stream().map(execution -> execution.booking().getCardId()),
+                movedBy, callerRoles);
+        List<MoveExecution> taking = executions.stream()
+                .filter(execution -> overriding.contains(execution.booking().getCardId())).toList();
+        if (!taking.isEmpty()) {
+            Instant from = taking.stream().map(execution -> execution.slot().start()).min(Instant::compareTo).orElseThrow();
+            Instant to = taking.stream().map(execution -> execution.slot().end()).max(Instant::compareTo).orElseThrow();
             reservations.withdraw(reservations.reservedBetween(from, to).stream()
-                    .filter(held -> executions.stream().anyMatch(execution -> held.blocks(execution.courtIds(),
+                    .filter(held -> taking.stream().anyMatch(execution -> held.blocks(execution.courtIds(),
                             execution.slot(), execution.booking().getBookedBy())))
                     .map(Reserved::entryId)
                     .toList());
@@ -453,12 +457,10 @@ public class SeriesService {
         return reservations.reservedBetween(from, to);
     }
 
-    private boolean overrides(List<PlannedMove> planned, UUID movedBy, Set<Role> callerRoles) {
-        if (planned.isEmpty()) {
-            return false;
-        }
-        UUID cardId = planned.getFirst().cardId();
-        return CourtReservations.overriddenBy(callerRoles, cardId, cardEligibility.admits(cardId, movedBy, callerRoles));
+    // The dates of a series may be on different cards, and each decides for itself.
+    private Set<UUID> overridingCards(Stream<UUID> cardIds, UUID movedBy, Set<Role> callerRoles) {
+        return cardIds.distinct().filter(cardId -> CourtReservations.overriddenBy(callerRoles, cardId,
+                cardEligibility.admits(cardId, movedBy, callerRoles))).collect(Collectors.toSet());
     }
 
     private MovePreview.Move toPreviewMove(PlannedMove move, List<PlannedMove> planned,

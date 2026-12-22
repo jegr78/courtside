@@ -106,7 +106,12 @@ const drivers: Record<string, (page: Page, visualDate: string) => Promise<void>>
     await page.goto("/payment/paypal/return?token=EXAMPLEORDER0000001");
     await expect(page.getByTestId("paypal-outcome")).toHaveAttribute("data-outcome", "CONFIRMED");
   },
+  "correct-booking": async (page) => {
+    await page.getByTestId("upcoming-bookings").getByTestId("correct-booking").first().click();
+    await expect(page.getByTestId("correct-card")).toBeVisible();
+  },
   "participations": async (page) => {
+    await page.keyboard.press("Escape");
     await expect(page.getByTestId("participations")).toBeVisible();
   },
   // A booking whose card has no players yet is refused before any rule is read, so the passage
@@ -366,6 +371,7 @@ test("every surface a booking passes through is captured", async ({ page, journe
   await capture(page, "booking-kind", journeyService.visualDate);
   await capture(page, "booking-participants", journeyService.visualDate);
   await capture(page, "my-bookings", journeyService.visualDate);
+  await capture(page, "correct-booking", journeyService.visualDate);
   await capture(page, "participations", journeyService.visualDate);
 });
 

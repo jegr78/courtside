@@ -1,7 +1,9 @@
 package org.courtside.booking.web;
 
 import lombok.RequiredArgsConstructor;
+import org.courtside.api.ApiBookingCorrection;
 import org.courtside.api.ApiBookingCreated;
+import org.courtside.api.ApiCorrectableBooking;
 import org.courtside.booking.BookingService;
 import org.courtside.api.ApiCreateBookingRequest;
 import org.courtside.api.ApiPersonalBookingPage;
@@ -32,7 +34,7 @@ class DependantBookingController implements DependantBookingsApi {
     private final PersonalBookingPages personalBookingPages;
     private final BookingRequestValidator crossFieldRules;
 
-    @InitBinder
+    @InitBinder("apiCreateBookingRequest")
     void registerCrossFieldRules(WebDataBinder binder) {
         binder.addValidators(crossFieldRules);
     }
@@ -71,6 +73,17 @@ class DependantBookingController implements DependantBookingsApi {
     @Override
     public ResponseEntity<Void> cancelDependantBooking(UUID personId, UUID bookingId) {
         dependantBookings.cancelFor(personId, bookingId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<ApiCorrectableBooking> getCorrectableDependantBooking(UUID personId, UUID bookingId) {
+        return ResponseEntity.ok(Corrections.toResponse(dependantBookings.correctableFor(personId, bookingId)));
+    }
+
+    @Override
+    public ResponseEntity<Void> correctDependantBooking(UUID personId, UUID bookingId, ApiBookingCorrection request) {
+        dependantBookings.correctFor(personId, bookingId, Corrections.of(request));
         return ResponseEntity.noContent().build();
     }
 

@@ -291,6 +291,16 @@ The message includes the applicable number. Correct the marked fields and submit
 
 ![A refused booking with messages beside the affected fields.](../screenshots/en/refused-booking.png)
 
+## Change the note, booking type or a guest's name
+
+Under *My bookings*, *Edit* opens the note, the booking type and the names of your guests. For a series you
+choose whether note and booking type apply to this date only, to the following ones too or to the whole series.
+The number of guests stays the same. A new booking type follows the same rules as a new booking, and your
+guests owe its guest fee. Once the booking has started, only the club changes the booking type and the names,
+and the note stays open. If you may view a dependant's bookings and book for them, you change their bookings there as well.
+
+![The dialog for editing a date of a series with its scope, its kind and its note.](../screenshots/en/correct-booking.png)
+
 ## Cancelling
 
 1. Open *My bookings*.

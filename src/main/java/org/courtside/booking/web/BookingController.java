@@ -1,10 +1,12 @@
 package org.courtside.booking.web;
 
+import org.courtside.api.ApiBookingCorrection;
 import org.courtside.api.ApiCancellationReason;
 import org.courtside.api.ApiAllocation;
 import org.courtside.api.ApiBookingCreated;
 import org.courtside.api.ApiBookingEligibility;
 import org.courtside.api.ApiBookingHours;
+import org.courtside.api.ApiCorrectableBooking;
 import org.courtside.api.ApiViolation;
 import org.courtside.api.ApiCreateBookingRequest;
 import org.courtside.api.ApiBookingStatus;
@@ -30,6 +32,7 @@ import org.courtside.booking.PersonalBookingPage;
 import org.courtside.booking.PersonalBookingView;
 import org.courtside.booking.Booking;
 import org.courtside.booking.BookingStatus;
+import org.courtside.booking.correction.BookingCorrectionService;
 import org.courtside.booking.doorhold.DoorHoldService;
 import org.courtside.booking.attendance.AttendanceService;
 import org.courtside.booking.internal.AllocationVisibilityService;
@@ -77,6 +80,7 @@ class BookingController implements BookingsApi {
     private final AttendanceService attendance;
     private final PersonalBookingPages personalBookingPages;
     private final DoorHoldService doorHolds;
+    private final BookingCorrectionService corrections;
 
     BookingController(BookingService bookings,
                       CardService cards,
@@ -90,7 +94,8 @@ class BookingController implements BookingsApi {
                       FacilityService facility,
                       AttendanceService attendance,
                       PersonalBookingPages personalBookingPages,
-                      DoorHoldService doorHolds) {
+                      DoorHoldService doorHolds,
+                      BookingCorrectionService corrections) {
         this.bookings = bookings;
         this.cards = cards;
         this.currentUser = currentUser;
@@ -104,6 +109,7 @@ class BookingController implements BookingsApi {
         this.attendance = attendance;
         this.personalBookingPages = personalBookingPages;
         this.doorHolds = doorHolds;
+        this.corrections = corrections;
     }
 
     @Override
@@ -123,7 +129,7 @@ class BookingController implements BookingsApi {
                         .orElse(null)));
     }
 
-    @InitBinder
+    @InitBinder("apiCreateBookingRequest")
     void registerCrossFieldRules(WebDataBinder binder) {
         binder.addValidators(crossFieldRules);
     }
@@ -159,6 +165,20 @@ class BookingController implements BookingsApi {
     public ResponseEntity<Void> cancelBooking(UUID id, ApiCancellationReason reason) {
         UserAccount account = currentUser.requireAccount();
         bookings.cancel(id, account.getId(), account.getRoles(), ApiCancellationReasons.of(reason));
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<ApiCorrectableBooking> getCorrectableBooking(UUID id) {
+        UserAccount account = currentUser.requireAccount();
+        return ResponseEntity.ok(Corrections.toResponse(
+                corrections.correctable(id, account.getId(), account.getRoles())));
+    }
+
+    @Override
+    public ResponseEntity<Void> correctBooking(UUID id, ApiBookingCorrection request) {
+        UserAccount account = currentUser.requireAccount();
+        corrections.correct(id, Corrections.of(request), account.getId(), account.getRoles());
         return ResponseEntity.noContent().build();
     }
 

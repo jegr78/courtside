@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "reviewedAt": "2026-11-01",
   "purpose": "This is the normative authorization policy for the shipped Courtside API. OpenAPI defines the transport shape; this policy defines who may perform each operation, which resource attributes narrow that permission, and which protected fields each projection may read or write.",
-  "openApiFieldInventorySha256": "ddb102960bc9ec2133349e01e03c538dcad67d80797a180292047858a60f3f0c",
-  "protectedFieldInventorySha256": "6442fa69ce3b902026b798b4b8614cdb331ff6b860b2f80b34fbcc84dd2edd4e",
-  "productionAuthorizationSha256": "6fe2c9f1e58a45ec34f3d6a9141a0b82bc841595bd937f5902045f0179f7c649",
+  "openApiFieldInventorySha256": "21c42c705c880a006fa340ce989b1c9e3649cbf75f3de67f02b80ad85c1d15d9",
+  "protectedFieldInventorySha256": "7c37fd903eed2b6522d9121490ffb30f787b6d32b5d7f58c19e4e32813d4309e",
+  "productionAuthorizationSha256": "965241e6143f8ced2a9673bc38548a7e44ecf4bf8d4bb0782ac038f056ff2c3f",
   "ordinaryFields": [
     "Problem.detail",
     "Problem.fieldErrors",
@@ -677,6 +677,31 @@
     "confirmWebauthnEnrollment:response:Violation.code",
     "confirmWebauthnEnrollment:response:Violation.params",
     "confirmWebauthnEnrollment:response:Violation.params.*",
+    "correctBooking:parameter:$parameter.path.id",
+    "correctBooking:request:BookingCorrection.cardId",
+    "correctBooking:request:BookingCorrection.scope",
+    "correctBooking:response:$response.header.Accept",
+    "correctBooking:response:$response.header.Retry-After",
+    "correctBooking:response:FieldError.code",
+    "correctBooking:response:FieldError.field",
+    "correctBooking:response:FieldError.params",
+    "correctBooking:response:FieldError.params.*",
+    "correctBooking:response:Violation.code",
+    "correctBooking:response:Violation.params",
+    "correctBooking:response:Violation.params.*",
+    "correctDependantBooking:parameter:$parameter.path.bookingId",
+    "correctDependantBooking:parameter:$parameter.path.personId",
+    "correctDependantBooking:request:BookingCorrection.cardId",
+    "correctDependantBooking:request:BookingCorrection.scope",
+    "correctDependantBooking:response:$response.header.Accept",
+    "correctDependantBooking:response:$response.header.Retry-After",
+    "correctDependantBooking:response:FieldError.code",
+    "correctDependantBooking:response:FieldError.field",
+    "correctDependantBooking:response:FieldError.params",
+    "correctDependantBooking:response:FieldError.params.*",
+    "correctDependantBooking:response:Violation.code",
+    "correctDependantBooking:response:Violation.params",
+    "correctDependantBooking:response:Violation.params.*",
     "correctMembershipPeriod:parameter:$parameter.path.periodId",
     "correctMembershipPeriod:parameter:$parameter.path.personId",
     "correctMembershipPeriod:request:MembershipPeriodRequest.endedOn",
@@ -1604,6 +1629,33 @@
     "getClubLogoForHeader:response:Violation.code",
     "getClubLogoForHeader:response:Violation.params",
     "getClubLogoForHeader:response:Violation.params.*",
+    "getCorrectableBooking:parameter:$parameter.path.id",
+    "getCorrectableBooking:response:$response.header.Retry-After",
+    "getCorrectableBooking:response:CorrectableBooking.cardId",
+    "getCorrectableBooking:response:CorrectableBooking.cardLabel",
+    "getCorrectableBooking:response:CorrectableBooking.cardOpen",
+    "getCorrectableBooking:response:CorrectableBooking.guestNamesOpen",
+    "getCorrectableBooking:response:FieldError.code",
+    "getCorrectableBooking:response:FieldError.field",
+    "getCorrectableBooking:response:FieldError.params",
+    "getCorrectableBooking:response:FieldError.params.*",
+    "getCorrectableBooking:response:Violation.code",
+    "getCorrectableBooking:response:Violation.params",
+    "getCorrectableBooking:response:Violation.params.*",
+    "getCorrectableDependantBooking:parameter:$parameter.path.bookingId",
+    "getCorrectableDependantBooking:parameter:$parameter.path.personId",
+    "getCorrectableDependantBooking:response:$response.header.Retry-After",
+    "getCorrectableDependantBooking:response:CorrectableBooking.cardId",
+    "getCorrectableDependantBooking:response:CorrectableBooking.cardLabel",
+    "getCorrectableDependantBooking:response:CorrectableBooking.cardOpen",
+    "getCorrectableDependantBooking:response:CorrectableBooking.guestNamesOpen",
+    "getCorrectableDependantBooking:response:FieldError.code",
+    "getCorrectableDependantBooking:response:FieldError.field",
+    "getCorrectableDependantBooking:response:FieldError.params",
+    "getCorrectableDependantBooking:response:FieldError.params.*",
+    "getCorrectableDependantBooking:response:Violation.code",
+    "getCorrectableDependantBooking:response:Violation.params",
+    "getCorrectableDependantBooking:response:Violation.params.*",
     "getCourt:parameter:$parameter.path.id",
     "getCourt:response:$response.header.Retry-After",
     "getCourt:response:Court.active",
@@ -4579,9 +4631,11 @@
     },
     {
       "id": "own-booking-and-participation",
-      "description": "A permanent account sees its own bookings and participations and may mutate only an owned booking or its own participation; administrators retain the documented booking override.",
+      "description": "A permanent account sees its own bookings and participations and may cancel or correct only an owned booking or its own participation; administrators retain the documented booking override.",
       "operationIds": [
         "cancelBooking",
+        "getCorrectableBooking",
+        "correctBooking",
         "listPersonalBookings",
         "listOwnParticipations",
         "removeOwnParticipation",
@@ -4647,13 +4701,15 @@
     },
     {
       "id": "guardian-acting-for-dependant",
-      "description": "A permanent account lists the dependants it acts for today, and for each one reads its bookings and the cards it may book with, books in its name, cancels the bookings it holds and reads its notification centre, each only where the relationship grants that action.",
+      "description": "A permanent account lists the dependants it acts for today, and for each one reads its bookings and the cards it may book with, books in its name, cancels or corrects the bookings it holds and reads its notification centre, each only where the relationship grants that action.",
       "operationIds": [
         "listDependants",
         "listDependantBookings",
         "listDependantBookingCards",
         "createDependantBooking",
         "cancelDependantBooking",
+        "getCorrectableDependantBooking",
+        "correctDependantBooking",
         "listDependantNotifications"
       ],
       "actors": [
@@ -5619,7 +5675,7 @@
     {
       "id": "booking-ownership",
       "title": "Booking and participation ownership",
-      "rule": "Personal queries derive identity from the current account; cancellation requires the booking owner or ADMIN, check-in requires the booking owner and withdrawal removes only the current person's participation, from a booking that is not cancelled; a person the booking never named is answered as not found before its status is read. A notification describes and links a booking only to its owner or a current participant. The start-up warm-up also acts here as an in-process caller without an account or request input, and it rolls back every write it makes.",
+      "rule": "Personal queries derive identity from the current account; cancelling or correcting requires the booking owner, ADMIN or a role the card names as managing, a guest name or the card after the start only the latter two, check-in requires the booking owner and withdrawal removes only the current person's participation, from a booking that is not cancelled; a person the booking never named is answered as not found before its status is read. A notification describes and links a booking only to its owner or a current participant. The start-up warm-up also acts here as an in-process caller without an account or request input, and it rolls back every write it makes.",
       "attributes": [
         "current-account",
         "booking-owner",
@@ -5630,6 +5686,14 @@
         "src/main/java/org/courtside/booking/BookingService.java#cancel/4",
         "src/main/java/org/courtside/booking/BookingWriter.java#cancel",
         "src/main/java/org/courtside/booking/BookingWriter.java#cancelBooking",
+        "src/main/java/org/courtside/booking/correction/BookingCorrectionService.java#correctable/4",
+        "src/main/java/org/courtside/booking/correction/BookingCorrectionService.java#correct/5",
+        "src/main/java/org/courtside/booking/correction/BookingCorrectionService.java#managed",
+        "src/main/java/org/courtside/booking/correction/CardChange.java#apply",
+        "src/main/java/org/courtside/booking/correction/CardChange.java#requireRulesAllow",
+        "src/main/java/org/courtside/booking/internal/BookingAccessControl.java#managesForTheClub",
+        "src/main/java/org/courtside/booking/web/BookingController.java#getCorrectableBooking",
+        "src/main/java/org/courtside/booking/web/BookingController.java#correctBooking",
         "src/main/java/org/courtside/booking/Booking.java#withdrawParticipant",
         "src/main/java/org/courtside/booking/internal/BookingAccessControl.java#requireManagementAccess",
         "src/main/java/org/courtside/booking/internal/BookingAccessControl.java#requireRoleManagementAccess",
@@ -5648,12 +5712,15 @@
       ],
       "positiveTests": [
         "src/test/java/org/courtside/booking/web/BookingControllerTest.java#givenAnOwnBooking_whenCancellingIt_thenItDisappearsFromTheGrid",
+        "src/test/java/org/courtside/booking/web/BookingCorrectionTest.java#givenAMistypedGuestAndNote_whenTheBookerCorrectsThem_thenBothChangeAndTheFeeStays",
         "src/test/java/org/courtside/notification/web/NotificationControllerTest.java#givenAPlayerStillInABooking_whenTheyReadTheCentre_thenTheEntryDescribesAndLinksTheBooking",
         "src/test/java/org/courtside/booking/web/AttendanceControllerTest.java#givenTheCheckInWindowIsOpen_whenTheMemberChecksIn_thenTheirBookingShowsItAsCheckedIn"
       ],
       "negativeTests": [
         "src/test/java/org/courtside/card/web/BookingCardAdminControllerTest.java#givenANewCard_whenABoardNamesTheExternalRoleAsManaging_thenTheCardIsRefusedByCode",
         "src/test/java/org/courtside/booking/web/BookingControllerTest.java#givenAForeignBooking_whenAMemberCancelsIt_thenItIsNotFoundAndItStaysConfirmed",
+        "src/test/java/org/courtside/booking/web/BookingCorrectionTest.java#givenSomebodyElsesBooking_whenATrainerReadsOrCorrectsIt_thenItDoesNotExistForThem",
+        "src/test/java/org/courtside/booking/web/BookingCorrectionTest.java#givenABookingThatHasStarted_whenItsBookerCorrectsIt_thenTheNoteChangesAndTheGuestDoesNot",
         "src/test/java/org/courtside/notification/web/NotificationControllerTest.java#givenAPlayerWhoLeftTheBooking_whenTheyReadTheCentre_thenTheEntryNoLongerDescribesOrLinksIt",
         "src/test/java/org/courtside/booking/attendance/AttendanceTest.java#givenSomebodyElsesBooking_whenAMemberChecksIn_thenItIsAnsweredLikeABookingThatDoesNotExist",
         "src/test/java/org/courtside/booking/ParticipationServiceTest.java#givenACancelledBooking_whenSomebodyItNeverNamedWithdraws_thenItIsNotFoundRatherThanCancelled",
@@ -5706,6 +5773,9 @@
         "src/main/java/org/courtside/booking/DependantBookings.java#bookingsOf",
         "src/main/java/org/courtside/booking/DependantBookings.java#bookFor",
         "src/main/java/org/courtside/booking/DependantBookings.java#cancelFor",
+        "src/main/java/org/courtside/booking/DependantBookings.java#correctableFor",
+        "src/main/java/org/courtside/booking/DependantBookings.java#correctFor",
+        "src/main/java/org/courtside/booking/DependantBookings.java#requireHeld",
         "src/main/java/org/courtside/notification/internal/OwnNotifications.java#dependantPage",
         "src/main/java/org/courtside/member/GuardianDelegation.java#dependantRoles",
         "src/main/java/org/courtside/shared/web/DomainFailureHandler.java#handleDomainFailure",
@@ -7235,6 +7305,142 @@
       ],
       "decisions": [
         "administrator-gate"
+      ]
+    },
+    {
+      "id": "booking-correction-read",
+      "access": "read",
+      "description": "A booking note and its guest names are returned for correction only to whoever may cancel the booking and to a guardian granted to view and book.",
+      "fields": [
+        "CorrectableBooking.bookingId",
+        "CorrectableBooking.seriesId",
+        "CorrectableBooking.note",
+        "CorrectableBooking.guests",
+        "CorrectableGuest.participantId",
+        "CorrectableGuest.guestName"
+      ],
+      "operationIds": [
+        "getCorrectableBooking"
+      ],
+      "actors": [
+        "MEMBER",
+        "TRAINER",
+        "SPORT_DIRECTOR",
+        "YOUTH_DIRECTOR",
+        "GROUNDSKEEPER",
+        "TREASURER",
+        "ADMIN",
+        "EXTERNAL"
+      ],
+      "attributes": [
+        "booking-owner",
+        "current-account",
+        "managing-role",
+        "administrator-override"
+      ],
+      "decisions": [
+        "booking-ownership",
+        "managed-booking-scope"
+      ]
+    },
+    {
+      "id": "dependant-booking-correction-read",
+      "access": "read",
+      "description": "A booking note and its guest names are returned for correction only to whoever may cancel the booking and to a guardian granted to view and book.",
+      "fields": [
+        "CorrectableBooking.bookingId",
+        "CorrectableBooking.seriesId",
+        "CorrectableBooking.note",
+        "CorrectableBooking.guests",
+        "CorrectableGuest.participantId",
+        "CorrectableGuest.guestName"
+      ],
+      "operationIds": [
+        "getCorrectableDependantBooking"
+      ],
+      "actors": [
+        "MEMBER",
+        "TRAINER",
+        "SPORT_DIRECTOR",
+        "YOUTH_DIRECTOR",
+        "GROUNDSKEEPER",
+        "TREASURER",
+        "ADMIN"
+      ],
+      "attributes": [
+        "current-account",
+        "guardian-relationship",
+        "booking-owner",
+        "account-enabled"
+      ],
+      "decisions": [
+        "guardian-delegation"
+      ]
+    },
+    {
+      "id": "booking-correction-write",
+      "access": "write",
+      "description": "A note, card or guest name is written only to a booking the actor may cancel, or a dependant holds whose guardian is granted to view and book.",
+      "fields": [
+        "BookingCorrection.note",
+        "BookingCorrection.guests",
+        "CorrectableGuest.participantId",
+        "CorrectableGuest.guestName"
+      ],
+      "operationIds": [
+        "correctBooking"
+      ],
+      "actors": [
+        "MEMBER",
+        "TRAINER",
+        "SPORT_DIRECTOR",
+        "YOUTH_DIRECTOR",
+        "GROUNDSKEEPER",
+        "TREASURER",
+        "ADMIN",
+        "EXTERNAL"
+      ],
+      "attributes": [
+        "booking-owner",
+        "current-account",
+        "managing-role",
+        "administrator-override"
+      ],
+      "decisions": [
+        "booking-ownership",
+        "managed-booking-scope"
+      ]
+    },
+    {
+      "id": "dependant-booking-correction-write",
+      "access": "write",
+      "description": "A note, card or guest name is written only to a booking the actor may cancel, or a dependant holds whose guardian is granted to view and book.",
+      "fields": [
+        "BookingCorrection.note",
+        "BookingCorrection.guests",
+        "CorrectableGuest.participantId",
+        "CorrectableGuest.guestName"
+      ],
+      "operationIds": [
+        "correctDependantBooking"
+      ],
+      "actors": [
+        "MEMBER",
+        "TRAINER",
+        "SPORT_DIRECTOR",
+        "YOUTH_DIRECTOR",
+        "GROUNDSKEEPER",
+        "TREASURER",
+        "ADMIN"
+      ],
+      "attributes": [
+        "current-account",
+        "guardian-relationship",
+        "booking-owner",
+        "account-enabled"
+      ],
+      "decisions": [
+        "guardian-delegation"
       ]
     },
     {

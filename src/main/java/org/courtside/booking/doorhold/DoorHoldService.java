@@ -30,10 +30,12 @@ import org.courtside.identity.UserAccountRepository;
 import org.courtside.member.RosterEvent;
 import org.courtside.shared.AccountClosed;
 import org.courtside.shared.BookingCancelled;
+import org.courtside.shared.BookingCorrected;
 import org.courtside.shared.BookingDisplaced;
 import org.courtside.shared.BookingReleased;
 import org.courtside.shared.ParticipantWithdrew;
 import org.courtside.shared.SeriesCancelled;
+import org.courtside.shared.SeriesCorrected;
 import org.courtside.shared.SeriesMoved;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
@@ -207,6 +209,22 @@ public class DoorHoldService {
     @EventListener
     public void on(SeriesMoved moved) {
         endAll(moved.bookingIds(), moved.movedByAccountId());
+    }
+
+    @EventListener
+    public void on(BookingCorrected corrected) {
+        endWhereNoLongerOffered(List.of(corrected.bookingId()), corrected.correctedByAccountId());
+    }
+
+    @EventListener
+    public void on(SeriesCorrected corrected) {
+        endWhereNoLongerOffered(corrected.bookingIds(), corrected.correctedByAccountId());
+    }
+
+    private void endWhereNoLongerOffered(List<UUID> bookingIds, UUID endedBy) {
+        endAll(bookings.findAllById(bookingIds).stream()
+                .filter(booking -> !cards.requireCard(booking.getCardId()).isHoldsDoorsOpen())
+                .map(Booking::getId).toList(), endedBy);
     }
 
     private void endAll(List<UUID> bookingIds, UUID endedBy) {

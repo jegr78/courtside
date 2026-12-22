@@ -146,6 +146,7 @@ class SafeMethodStateInvarianceTest extends AbstractIntegrationTest {
             entry("/api/public/participant-cards", read()),
             entry("/api/public/occupancy", read("key=" + OCCUPANCY_KEY)),
             entry("/api/bookings", read("date=" + TODAY)),
+            entry("/api/bookings/{id}", read("bookingId", "")),
             entry("/api/booking-eligibility", read()),
             entry("/api/my/bookings", read()),
             entry("/api/my/credit", read()),
@@ -158,6 +159,7 @@ class SafeMethodStateInvarianceTest extends AbstractIntegrationTest {
             entry("/api/my/dependants", read()),
             entry("/api/my/dependants/{personId}/booking-cards", read("dependantPersonId", "")),
             entry("/api/my/dependants/{personId}/bookings", read("dependantPersonId", "")),
+            entry("/api/my/dependants/{personId}/bookings/{bookingId}", read("dependantPersonId", "")),
             entry("/api/my/dependants/{personId}/notifications", read("dependantPersonId", "")),
             entry("/api/my/participations", read()),
             entry("/api/my/waitlist", read()),
@@ -306,7 +308,13 @@ class SafeMethodStateInvarianceTest extends AbstractIntegrationTest {
                 facility.createAccessPoint("North gate", List.of(courtId), "123456").toString());
         identifiers.put("personId", personId.toString());
         identifiers.put("accountId", accountId.toString());
-        identifiers.put("dependantPersonId", aDependantOf(personId).toString());
+        UUID dependantPersonId = aDependantOf(personId);
+        identifiers.put("dependantPersonId", dependantPersonId.toString());
+        UUID dependantAccountId = jdbc.sql("SELECT id FROM user_account WHERE person_id = :person")
+                .param("person", dependantPersonId).query(UUID.class).single();
+        identifiers.put("dependantBookingId", bookings.createBookingWithGuest(courtId, UUID.fromString(bookingCardId),
+                new TimeSlot(BOOKED_UNTIL, BOOKED_UNTIL.plusSeconds(3600)), dependantAccountId, dependantPersonId,
+                EVERY_MEMBER_ROLE, null, "John Roe").toString());
         identifiers.put("bookingId", bookingId.toString());
         identifiers.put("bookingCardId", bookingCardId);
         identifiers.put("participantCardId", seededId("SELECT id FROM participant_card ORDER BY label"));
@@ -534,8 +542,8 @@ class SafeMethodStateInvarianceTest extends AbstractIntegrationTest {
     }
 
     private String requestUri(String path, Probe probe) {
-        Matcher templated = TEMPLATED_SEGMENT.matcher(path);
-        String resolved = path;
+        String resolved = path.replace("{bookingId}", identifiers.get("dependantBookingId"));
+        Matcher templated = TEMPLATED_SEGMENT.matcher(resolved);
         if (templated.find()) {
             assertThat(identifiers)
                     .as("%s is templated, so its probe has to name the identifier that fills it", path)

@@ -21,6 +21,7 @@ class TransactionalEventListenerPhaseTest {
             "org/courtside/notification/internal/AccountSecurityMailer.java",
             "org/courtside/notification/internal/BookingMailer.java",
             "org/courtside/notification/internal/CancellationMailer.java",
+            "org/courtside/notification/internal/CardChangeMailer.java",
             "org/courtside/notification/internal/CredentialMailer.java",
             "org/courtside/notification/internal/ControlledRecoveryCodeMailer.java",
             "org/courtside/notification/internal/DisplacementMailer.java",

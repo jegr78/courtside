@@ -653,6 +653,30 @@ that committed. Moving and cancelling a series are atomic across the selected sc
 one occurrence, this and following, or the complete series. Moving or cancelling this and following
 or the complete series leaves occurrences that have already started as they were played.
 
+### Correcting a booking
+
+Whoever may cancel a booking may correct its note, its card and the names of its guests, and a guardian
+granted to view bookings and to book may do so for a dependant. Only a confirmed booking is corrected, and
+none whose holder was pseudonymised or closed their account. The card and a guest name decide who owes a
+fee, so after the start only the club changes them. The number of guests stays as it was booked. Note and
+card can be corrected on one date of a series, on it and the following dates or on the whole series, and
+dates that have started keep theirs unless they are chosen one by one.
+
+A new card is judged like a new booking on it at the same time and courts. It is active, the account that
+corrects may book it and the recorded players fit it. The rules of a move are asked for the holder, every
+rule of a new booking when only the new card counts against limits, and for a booking that has started
+those of an extension, which leave out that it starts in the past. While it is running, a booking does
+not change to a card that newly counts against limits, because the release of unattended courts would
+cancel it. All chosen bookings change or none. Guests then owe the fee of the new card. A booking an
+external player made keeps its card, because its price was charged. Access grants follow the new card, a
+booking that gains access announces its static codes as `ACCESS_CODE_CHANGED`, and a door hold ends when
+the new card offers none.
+
+The change log names the changed fields and never their content. When somebody else changes the card, the
+booker and every player with an account receive one `BOOKING_CARD_CHANGED_BY_CLUB` message. For a series
+only one message is sent, about the first date whose card changed. A guardian stands in for the booker, so
+their change sends no such message.
+
 ## Booking rules and flow
 
 Rules are configured data evaluated by `RuleEngine`. Evaluation collects every applicable
@@ -1618,7 +1642,7 @@ appear in a subject and stand apart from links in the body.
 A code that newly reaches a booking is announced as `ACCESS_CODE_CHANGED`. That happens when a board
 changes the static code of an active access point, creates an access point with a code, adds a court
 to an active access point with a code, reactivates an access point that has a code, or switches a
-card to grant access. Adding a court announces to the added court's bookings only, and switching a
+card to grant access, and when a booking changes from a card without access to one that grants it. Adding a court announces to the added court's bookings only, and switching a
 card announces to that card's bookings behind an active access point with a code only. Each covers
 every confirmed booking on those courts whose card grants access, whose window has not ended and
 which already handed a code out, once to its booker and once to every player with an account, the
@@ -1660,7 +1684,7 @@ reminder has no request to derive it from. Only an absolute `https://` address w
 or credentials is accepted, and anything else refuses startup. Without the setting, every message
 goes out without a link. A template line holding nothing but an empty link is dropped, and inside a
 sentence the link renders empty. Confirmation, participant addition and withdrawal, displacement,
-reminder, both messages about a taken open place, a changed and a followed access code lead to the booking on
+reminder, both messages about a taken open place, a card changed by the club, a changed and a followed access code lead to the booking on
 `/my-bookings#booking-<id>`. Cancellations, cancellations by the
 club, a paid booking a closure cancelled, series messages and a members' door code lead to `/my-bookings`. A waitlist offer leads to its entry on
 `/my-bookings#waitlist-<id>`, where the member takes it. The welcome leads to the start page `/`. The confirmation's calendar entry carries

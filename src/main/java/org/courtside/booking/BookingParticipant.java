@@ -59,13 +59,29 @@ public class BookingParticipant {
         this.guestName = spec.guestName();
         this.cardId = spec.cardId();
         this.position = position;
-        if (spec.kind() == ParticipantKind.GUEST) {
-            if (guestFee == null) {
-                throw new IllegalStateException("A guest is booked with the fee in force for the card");
-            }
-            this.guestFeeMinor = guestFee.minor();
-            this.guestFeeCurrency = guestFee.currency().getCurrencyCode();
+        owe(guestFee);
+    }
+
+    void owe(GuestFee guestFee) {
+        if (kind != ParticipantKind.GUEST) {
+            return;
         }
+        if (guestFee == null) {
+            throw new IllegalStateException("A guest is booked with the fee in force for the card");
+        }
+        this.guestFeeMinor = guestFee.minor();
+        this.guestFeeCurrency = guestFee.currency().getCurrencyCode();
+    }
+
+    public boolean renameGuest(String guestName) {
+        if (kind != ParticipantKind.GUEST) {
+            throw new IllegalStateException("Only a guest carries a name of its own");
+        }
+        if (guestName.equals(this.guestName)) {
+            return false;
+        }
+        this.guestName = guestName;
+        return true;
     }
 
     void becomeMember(UUID personId) {

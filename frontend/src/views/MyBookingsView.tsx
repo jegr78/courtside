@@ -10,6 +10,7 @@ import { SuccessFeedback } from "../components/SuccessFeedback";
 import { formatMinor } from "../money";
 import { formatBookingPeriod, formatClockTime, formatDateTime, formatTime } from "../time/clubZone";
 import { CancelDialog, MoveDialog } from "./AppointmentDialogs";
+import { CorrectionDialog } from "./CorrectionDialog";
 import { OpenPlacesSection } from "./OpenPlacesSection";
 import { WaitlistSection } from "./WaitlistSection";
 import { payPalOutcomeKey, payPalOutcomeTone } from "./payPalOutcome";
@@ -40,6 +41,7 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
   }, [tick]);
   const [bookings, setBookings] = useState<PersonalBooking[]>([]);
   const [cancelled, setCancelled] = useState<PersonalBooking[]>([]);
+  const [correcting, setCorrecting] = useState<PersonalBooking>();
   const [cancelledNextCursor, setCancelledNextCursor] = useState<string>();
   const [history, setHistory] = useState<PersonalBooking[]>([]);
   const [historyNextCursor, setHistoryNextCursor] = useState<string>();
@@ -282,6 +284,11 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
     setPayPalAbandoned(false);
     setAction(chosen);
   };
+  const startCorrecting = (booking: PersonalBooking) => {
+    setSuccess(undefined);
+    setPayPalAbandoned(false);
+    setCorrecting(booking);
+  };
   return <section className="mt-4 sm:mt-8" aria-labelledby="my-bookings-title">
     <h1 id="my-bookings-title" data-testid="my-bookings-title" className="text-2xl font-bold">{t("myBookings.title")}</h1>
     {kept && refreshedAt && grid && <p data-testid="bookings-offline-as-of" role="status"
@@ -303,7 +310,7 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
       <Alert tone={payPalOutcomeTone("cancel", "REJECTED")}>{t(payPalOutcomeKey("cancel", "REJECTED"))}</Alert>
     </div>}
     {loading && !loaded ? <LoadingStatus /> : grid && <div className="mt-4 grid gap-6">
-      <BookingSection testId="upcoming-bookings" title={t("myBookings.upcoming")} titleHidden empty={t("myBookings.noUpcoming")} bookings={sections.upcoming} courtNames={courtNames} locale={i18n.language} timeZone={grid.timeZone} actionable={!offline && !loading} busy={loading} action={chooseAction} searchPartner={memberFeatures ? searchPartner : undefined} checkIn={checkIn} doorHold={doorHold} extendHeld={extendHeld} payPal={payPal} reference={reference} t={t} />
+      <BookingSection testId="upcoming-bookings" title={t("myBookings.upcoming")} titleHidden empty={t("myBookings.noUpcoming")} bookings={sections.upcoming} courtNames={courtNames} locale={i18n.language} timeZone={grid.timeZone} actionable={!offline && !loading} busy={loading} action={chooseAction} correct={offline ? undefined : startCorrecting} searchPartner={memberFeatures ? searchPartner : undefined} checkIn={checkIn} doorHold={doorHold} extendHeld={extendHeld} payPal={payPal} reference={reference} t={t} />
       {!offline && nextCursor && <Button variant="secondary" data-testid="load-more-bookings" className="justify-self-start" disabled={loadingMore} onClick={() => void loadMore()}>{t("myBookings.loadMore")}</Button>}
       {cancelled.length > 0 && <details data-testid="cancelled-bookings">
         <summary data-testid="cancelled-bookings-summary" className="cursor-pointer font-semibold">{t(cancelledNextCursor ? "myBookings.cancelledCountMore" : "myBookings.cancelledCount", { count: cancelled.length })}</summary>
@@ -314,7 +321,7 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
         ? <p data-testid="past-bookings" className="text-muted">{t("myBookings.noPast")}</p>
         : <details data-testid="past-bookings">
           <summary data-testid="past-bookings-summary" className="cursor-pointer font-semibold">{t(historyNextCursor ? "myBookings.pastCountMore" : "myBookings.pastCount", { count: sections.past.length })}</summary>
-          <div className="mt-3"><BookingSection testId="past-booking-list" empty={t("myBookings.noPast")} bookings={sections.past} courtNames={courtNames} locale={i18n.language} timeZone={grid.timeZone} action={chooseAction} t={t} /></div>
+          <div className="mt-3"><BookingSection testId="past-booking-list" empty={t("myBookings.noPast")} bookings={sections.past} courtNames={courtNames} locale={i18n.language} timeZone={grid.timeZone} action={chooseAction} correct={offline ? undefined : startCorrecting} t={t} /></div>
           {historyNextCursor && <Button variant="secondary" data-testid="load-more-past-bookings" className="mt-4" disabled={loadingMore} onClick={() => void loadMoreHistory()}>{t("myBookings.loadMorePast")}</Button>}
         </details>)}
     </div>}
@@ -325,6 +332,13 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
       taken={async () => { await load(); setSuccess(t("openPlaces.taken")); }} />}
     {!loading && grid && (!offline || participations.length > 0) && <ParticipationSection participations={participations} doorHold={doorHold} extendHeld={extendHeld} courtNames={courtNames} locale={i18n.language} timeZone={grid.timeZone} reference={reference} actionable={!offline} withdrawn={async () => { await load(); setSuccess(t("participations.withdrawn")); }} nextCursor={offline ? undefined : participationsNextCursor} loadingMore={loadingMore} loadMore={loadMoreParticipations} t={t} />}
     {grid && action?.kind === "cancel" && <CancelDialog booking={action.booking} seriesBookings={bookings.filter((booking) => booking.seriesId === action.booking.seriesId && booking.status === "CONFIRMED")} incompleteSeries={nextCursor !== undefined} timeZone={grid.timeZone} closed={() => setAction(undefined)} completed={async () => { setAction(undefined); await load(); setSuccess(t("booking.cancelledSuccess")); }} />}
+    {correcting && <CorrectionDialog read={() => api.correctableBooking(correcting.id)} readCards={() => api.bookingCards()} save={(correction) => api.correctBooking(correcting.id, correction)}
+      closed={() => setCorrecting(undefined)}
+      completed={async () => {
+        setCorrecting(undefined);
+        await load();
+        setSuccess(t("booking.corrected"));
+      }} />}
     {grid && action?.kind === "move" && <MoveDialog booking={action.booking} courts={courts} timeZone={grid.timeZone} maxBookingMinutes={maxBookingMinutes} closed={() => setAction(undefined)} completed={async () => { setAction(undefined); await load(); setSuccess(t("booking.moved")); }} />}
   </section>;
 }
@@ -384,7 +398,8 @@ function ParticipationSection({ participations, doorHold, extendHeld, courtNames
 
 type Translate = ReturnType<typeof useTranslation>["t"];
 
-export function BookingSection({ testId, title, titleHidden = false, empty, bookings, courtNames, locale, timeZone, actionable = false, movable = true, busy = false, action, searchPartner, checkIn, doorHold, extendHeld, payPal, reference, t }: {
+export function BookingSection({ testId, title, titleHidden = false, empty, bookings, courtNames, locale, timeZone, actionable = false, movable = true, busy = false, action, correct, searchPartner, checkIn, doorHold, extendHeld, payPal, reference, t }: {
+  correct?: (booking: PersonalBooking) => void;
   testId: string; title?: string; titleHidden?: boolean; empty: string; bookings: PersonalBooking[]; courtNames: Map<string, string>;
   locale: string; timeZone: string; actionable?: boolean; movable?: boolean; busy?: boolean; action: (value: { kind: "cancel" | "move"; booking: PersonalBooking }) => void;
   searchPartner?: (booking: PersonalBooking, publish: boolean) => Promise<void>; checkIn?: (booking: PersonalBooking) => Promise<void>;
@@ -418,12 +433,12 @@ export function BookingSection({ testId, title, titleHidden = false, empty, book
             emergency={actionable && booking.status === "CONFIRMED" ? () => api.emergencyCode(booking.id) : undefined} />}
           {booking.checkIn && !booking.checkIn.checkedIn && reference && checkInWithinDay(booking.checkIn, reference)
             && <span data-testid="check-in-from" className="text-muted text-sm">{t("myBookings.checkInFrom", { time: formatClockTime(formatTime(booking.checkIn.opensAt, timeZone), locale) })}</span>}
-          {actionable && <div className="flex flex-wrap gap-2 pt-1">
-            {booking.status === "PENDING_PAYMENT" && payPal && <>
+          {(actionable || (correct && booking.status === "CONFIRMED")) && <div className="flex flex-wrap gap-2 pt-1">
+            {actionable && booking.status === "PENDING_PAYMENT" && payPal && <>
               <Button variant="primary" aria-label={bookingActionName("myBookings.continuePayPalAccessible", booking, courtNames, locale, timeZone, t)} data-testid="continue-paypal" data-booking-id={booking.id} className="px-3 py-2" onClick={() => void payPal.proceed(booking)}>{t("myBookings.continuePayPal")}</Button>
               <Button variant="secondary" aria-label={bookingActionName("myBookings.abandonPayPalAccessible", booking, courtNames, locale, timeZone, t)} data-testid="abandon-paypal" data-booking-id={booking.id} className="px-3 py-2" onClick={() => void payPal.abandon(booking)}>{t("myBookings.abandonPayPal")}</Button>
             </>}
-            {booking.status === "CONFIRMED" && <>
+            {actionable && booking.status === "CONFIRMED" && <>
               {checkIn && reference && booking.checkIn && !booking.checkIn.checkedIn && checkInOpen(booking.checkIn, reference)
                 && <Button variant="primary" aria-label={bookingActionName("myBookings.checkInAccessible", booking, courtNames, locale, timeZone, t)} data-testid="check-in" data-booking-id={booking.id} className="px-3 py-2" onClick={() => void checkIn(booking)}>{t("myBookings.checkIn")}</Button>}
               <DoorHoldActions booking={booking} doorHold={doorHold} extendHeld={extendHeld} courtNames={courtNames} locale={locale} timeZone={timeZone} reference={reference} t={t} />
@@ -436,6 +451,7 @@ export function BookingSection({ testId, title, titleHidden = false, empty, book
                 {t(booking.partnerSearch === "AVAILABLE" ? "myBookings.searchPartner" : "myBookings.stopPartnerSearch")}
               </Button>}
             </>}
+            {correct && booking.status === "CONFIRMED" && <Button variant="secondary" aria-label={bookingActionName("myBookings.correctAccessible", booking, courtNames, locale, timeZone, t)} data-testid="correct-booking" data-booking-id={booking.id} className="px-3 py-2" onClick={() => correct(booking)}>{t("myBookings.correct")}</Button>}
           </div>}
         </li>)}</ul>
       </article>)}</div>}

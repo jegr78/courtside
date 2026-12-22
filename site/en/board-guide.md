@@ -35,7 +35,10 @@ The same sidebar returns you to the court plan.
 further matches page by page. Loaded occurrences of one series start grouped and collapsed. A
 series heading names its first and last date and counts all of its appointments, past and cancelled
 ones included, however many are loaded. *Details* remains directly available; *Cancel* sits under
-*Actions*. A booking still waiting for its PayPal payment is marked as such and has no actions; its
+*Actions*, next to *Edit*, which corrects the note, the booking type and the names of the guests, also after the
+appointment. When you change the type of somebody else's booking, they and their players receive a message.
+Guests then owe the guest fee of the new booking type. While an appointment is running, it does not change to a
+type that counts against booking limits. A booking still waiting for its PayPal payment is marked as such and has no actions; its
 hold ends by itself. Create a new series at the top of the page.
 
 When you cancel somebody else's appointment, you may choose a reason: court condition, weather, club
@@ -466,11 +469,11 @@ or closure. Add one card for every type the club needs.
 |---|---|
 | **Label and colour** | Appearance in the court plan. Courtside shows the contrast of the label against the colour and warns below 4.5 to 1 |
 | **Allowed roles** | Roles that may book with the card. With no selection, everybody whose membership runs today may book. An account without a membership books only cards that name one of its roles. **External** opens the card to people outside the club, but only while *Admit external bookings* is set in the club profile. External is never a managing role |
-| **Managing roles** | Roles that may open, inspect and cancel every booking made with this card |
+| **Managing roles** | Roles that may open, inspect, edit and cancel every booking made with this card |
 | **Allowed player counts** | Permitted participant counts. With no value, the card records no participants |
 | **Counts against booking limits** | Counts the booking towards the member's open-booking limit |
 | **Guests allowed** | Allows named guests |
-| **Guest fee per guest** | The amount in the club currency one guest place costs. 0 charges nothing. Each guest keeps the fee that applied when they were booked |
+| **Guest fee per guest** | The amount in the club currency one guest place costs. 0 charges nothing. Each guest keeps the fee that applied when they were booked, unless the booking changes its type |
 | **Price per court and hour for external players** | Appears once *External* is among the allowed roles. The amount in the club currency an external player pays for one court and one hour. Other durations cost proportionally, rounded to the cent. 0 charges nothing. Each booking keeps the amount that applied when it was made |
 | **Show neutral occupancy** | Shows *Occupied* instead of the card label in the public plan |
 | **Bookings receive the access code** | Bookings on this card are the ones the code of their courts' access points applies to. The *Court closed* card does not offer it |
