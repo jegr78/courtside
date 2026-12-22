@@ -747,7 +747,7 @@ const en: Record<keyof typeof de, string> = {
   "admin.person.noShowsUnreadable": "The no-shows could not be read just now.",
   "admin.person.noShowsLifted_one": "{{count}} no-show lifted.",
   "admin.person.noShowsLifted_other": "{{count}} no-shows lifted.",
-  "admin.person.subjectAccessExplain": "When this person asks what data the club holds about them, this produces the answer as a file: the person, their account, their membership, their bookings, member numbers from an import, and the change log. It holds nothing about anybody else. That the answer was produced is itself written to the log.",
+  "admin.person.subjectAccessExplain": "When this person asks what data the club holds about them, this produces the answer as a file: the person, their account, their membership, their bookings, credit and payments, second factors, member numbers from an import, and the change log. It names nobody else unless the reason of a credit entry does, so read it before you hand it over. That the answer was produced is itself written to the log.",
   "admin.person.subjectAccessProduce": "Produce the answer",
   "admin.person.subjectAccessProduced": "The answer was produced and offered as a file.",
   "admin.person.backToRoster": "Back to people and accounts",

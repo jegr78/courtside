@@ -273,7 +273,10 @@ public class RosterService {
     public void endAccountSessions(UUID personId, UUID actorId) {
         UUID id = requiredPersonId(personId);
         UserAccount account = requireAccount(id);
-        sessions.revoke(account);
+        // A disabled account holds no session, and a pending registration's link needs its epoch.
+        if (account.isEnabled()) {
+            sessions.revoke(account);
+        }
         securityEvents.sessionTerminatedAfterCommit(account.getId(), actorId,
                 SecurityEventLog.SessionTermination.ADMINISTRATOR_REVOKED);
     }

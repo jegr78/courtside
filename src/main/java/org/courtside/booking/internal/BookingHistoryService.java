@@ -69,11 +69,13 @@ public class BookingHistoryService implements PersonBookingHistory {
     public List<Made> madeBy(UUID accountId) {
         requireIdentifier(accountId, "account");
         List<Booking> made = bookings.findByBookedByOrderByCreatedAtAscIdAsc(accountId);
-        Map<UUID, Instant> offered = partnerSearchPublications(made.stream().map(Booking::getId).toList());
+        List<UUID> bookingIds = made.stream().map(Booking::getId).toList();
+        Map<UUID, Instant> offered = partnerSearchPublications(bookingIds);
+        Map<UUID, Attendance> attendances = attendancesOf(bookingIds);
         return made.stream()
                 .map(booking -> new Made(booking.getId(), booking.getCreatedAt(), booking.getStatus(),
                         booking.getCancelledAt(), booking.getCancellationReason(), booking.getNote(),
-                        reservationsOf(booking), offered.get(booking.getId())))
+                        reservationsOf(booking), offered.get(booking.getId()), attendances.get(booking.getId())))
                 .toList();
     }
 
@@ -110,6 +112,35 @@ public class BookingHistoryService implements PersonBookingHistory {
                         row.getTimestamp("published_at").toInstant()))
                 .list().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+
+    private Map<UUID, Attendance> attendancesOf(List<UUID> bookingIds) {
+        if (bookingIds.isEmpty()) {
+            return Map.of();
+        }
+        return jdbc.sql("""
+                        SELECT booking_id, outcome, recorded_at, lifted_at FROM booking_attendance
+                        WHERE booking_id IN (:ids)
+                        """)
+                .param("ids", bookingIds)
+                .query((row, number) -> Map.entry(row.getObject("booking_id", UUID.class),
+                        new Attendance(row.getString("outcome"), instant(row.getTimestamp("recorded_at")),
+                                instant(row.getTimestamp("lifted_at")))))
+                .list().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+
+    @Override
+    public List<DoorHold> doorsHeldBy(UUID accountId) {
+        requireIdentifier(accountId, "account");
+        return jdbc.sql("""
+                        SELECT booking_id, held_at, ended_at FROM door_hold
+                        WHERE held_by = :accountId ORDER BY held_at, id
+                        """)
+                .param("accountId", accountId)
+                .query((row, number) -> new DoorHold(row.getObject("booking_id", UUID.class),
+                        instant(row.getTimestamp("held_at")), instant(row.getTimestamp("ended_at"))))
+                .list();
     }
 
     @Override

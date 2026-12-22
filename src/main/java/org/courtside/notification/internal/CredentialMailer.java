@@ -3,9 +3,12 @@ package org.courtside.notification.internal;
 import lombok.RequiredArgsConstructor;
 import org.courtside.config.ClubIdentity;
 import org.courtside.config.CredentialValidity;
+import org.courtside.identity.CredentialState;
+import org.courtside.identity.UserAccount;
 import org.courtside.identity.UserAccountRepository;
 import org.courtside.notification.MessageKind;
 import org.courtside.shared.CredentialIssuer;
+import org.courtside.shared.CredentialSupersededException;
 import org.courtside.shared.CredentialsRequested;
 import org.courtside.shared.IssuedCredential;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -58,12 +61,10 @@ class CredentialMailer implements MessageComposer {
     @Override
     public void compose(QueuedMessage message, Consumer<OutgoingMail> handOver) {
         holdTheAccountsCredentialMail(message.accountId());
-        boolean addressed = accounts.findById(message.accountId())
-                .map(account -> account.getPerson().getEmail())
-                .filter(address -> !address.isBlank())
-                .isPresent();
-        if (!addressed) {
-            throw new MessageUndeliverableException("RecipientUnreachable");
+        UserAccount recipient = MessageRecipient.required(accounts, message.accountId());
+        if (message.kind() == MessageKind.CREDENTIALS_NEW_ACCOUNT
+                && recipient.credentialState(clock.instant()) == CredentialState.PASSWORD_CHOSEN) {
+            throw new CredentialSupersededException();
         }
         CredentialsRequested.Reason reason = message.kind() == MessageKind.CREDENTIALS_NEW_ACCOUNT
                 ? CredentialsRequested.Reason.NEW_ACCOUNT

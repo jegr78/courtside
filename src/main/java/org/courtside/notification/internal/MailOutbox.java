@@ -108,9 +108,13 @@ class MailOutbox {
     // A row another pass holds is skipped rather than waited for, and the lease it commits keeps
     // every later pass off it until a pass that died with it has certainly stopped.
     private Optional<Claimed> claimNext() {
-        Instant now = clock.instant();
         Optional<Duration> interval = pace.interval();
         return transactions.execute(status -> {
+            if (interval.isPresent()) {
+                lockPace();
+            }
+            // Read under the lock: an instant from before it would take the slot just spent for a stale one.
+            Instant now = clock.instant();
             if (interval.isPresent() && slotAhead(now, interval.get())) {
                 return Optional.<Claimed>empty();
             }
@@ -123,12 +127,16 @@ class MailOutbox {
     }
 
     // The upsert locks the row even where it went missing, so every claim queues behind the one before it.
+    private void lockPace() {
+        jdbc.sql("INSERT INTO mail_relay_pace (id) VALUES (1) ON CONFLICT (id) DO UPDATE SET id = EXCLUDED.id")
+                .update();
+    }
+
     // A slot further ahead than one interval came from a clock that ran ahead or a slower pace, and is stale.
     private boolean slotAhead(Instant now, Duration interval) {
         return jdbc.sql("""
-                        INSERT INTO mail_relay_pace (id) VALUES (1)
-                        ON CONFLICT (id) DO UPDATE SET id = EXCLUDED.id
-                        RETURNING COALESCE(next_slot_at > :now AND next_slot_at <= :latest, false)
+                        SELECT COALESCE(next_slot_at > :now AND next_slot_at <= :latest, false)
+                        FROM mail_relay_pace WHERE id = 1
                         """)
                 .param("now", Timestamp.from(now))
                 .param("latest", Timestamp.from(now.plus(interval)))

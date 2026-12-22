@@ -293,6 +293,11 @@
     "payment-provider": "One row while the club keeps PayPal credentials; saving replaces it in place and removing the credentials deletes it. Removing a person does not touch it."
   },
   "inMemoryState": {
+    "AccountSecondFactors": {
+      "level": "personal",
+      "holds": "The names of one account's security keys, read to answer a subject-access request.",
+      "bounded": "The request that built it."
+    },
     "AuditAdminController": {
       "level": "personal",
       "holds": "Audit entry payloads and resolved person metadata assembled for an administrator response.",
@@ -443,6 +448,11 @@
       "holds": "The accounts an import would create, each carrying the username derived from a name.",
       "bounded": "The import run."
     },
+    "SecondFactorHistory": {
+      "level": "personal",
+      "holds": "The names of one account's security keys, read to answer a subject-access request.",
+      "bounded": "The request that built it."
+    },
     "SnapshotParser": {
       "level": "personal",
       "holds": "The rows parsed out of one uploaded roster file.",
@@ -493,6 +503,50 @@
       "holds": "One account's waitlist entries, or one entry's players turned into a booking on acceptance.",
       "bounded": "The request or sweep that reads them."
     }
+  },
+  "subjectAccess": {
+    "account_mfa": {"answeredIn": "SubjectAccessAccount.secondFactors", "columns": {"totp_last_step": "SubjectAccessSecondFactor.lastUsedAt"}},
+    "account_mfa_recovery": {"leftOut": "A hashed rescue code, which the next rescue replaces or removes."},
+    "booking": {"answeredIn": "SubjectAccessExport.bookingsMade", "columns": {"note": "SubjectAccessBooking.note", "acted_by": "SubjectAccessExport.bookingsActedFor", "booked_by": "SubjectAccessExport.bookingsMade", "cancelled_by": "SubjectAccessExport.changesAsActor", "moved_by": "SubjectAccessExport.changesAsActor"}},
+    "booking_attendance": {"answeredIn": "SubjectAccessBooking.attendance", "columns": {"recorded_by": "SubjectAccessExport.changesAsActor", "lifted_by": "SubjectAccessExport.changesAsActor"}},
+    "booking_participant": {"answeredIn": "SubjectAccessExport.bookingsRecordedIn", "columnsLeftOut": {"guest_name": "Names somebody else, a guest without an account."}},
+    "booking_series": {"answeredIn": "SubjectAccessExport.bookingSeries", "columns": {"note": "SubjectAccessSeries.note", "created_by": "SubjectAccessExport.bookingSeries"}},
+    "credential_issue_limit": {"leftOut": "A counter that resets within a day."},
+    "credit_account": {"answeredIn": "SubjectAccessExport.creditEntries"},
+    "credit_entry": {"answeredIn": "SubjectAccessExport.creditEntries", "columns": {"recorded_by": "SubjectAccessExport.changesAsActor"}},
+    "credit_entry_note": {"answeredIn": "SubjectAccessExport.creditEntries", "columns": {"reason_text": "SubjectAccessCreditEntry.reason"}},
+    "domain_event": {"answeredIn": "SubjectAccessExport.changesAsSubject", "columns": {"actor_account_id": "SubjectAccessExport.changesAsActor"}, "columnsLeftOut": {"payload": "An entry about another record that names the person only in its payload is answered by the section of that record, such as bookingsRecordedIn."}},
+    "door_hold": {"answeredIn": "SubjectAccessExport.doorHolds", "columns": {"held_by": "SubjectAccessExport.doorHolds", "ended_by": "SubjectAccessExport.changesAsActor"}},
+    "guardian_relationship": {"answeredIn": "SubjectAccessExport.guardianships"},
+    "guardian_relationship_action": {"answeredIn": "SubjectAccessGuardianship.grants"},
+    "import_external_reference": {"answeredIn": "SubjectAccessExport.externalReferences", "columns": {"external_id": "SubjectAccessExternalReference.externalId"}},
+    "import_preview": {"leftOut": "A preview that expires by itself, with the values of many people in one document."},
+    "import_run": {"leftOut": "Names who started an import. The changes it made stand among changesAsActor, and a run without a change says nothing about the person."},
+    "login_attempt_limit": {"leftOut": "A counter over a hash that ends within its window."},
+    "member": {"answeredIn": "SubjectAccessExport.memberships"},
+    "message_channel_optout": {"answeredIn": "SubjectAccessExport.declinedChannels"},
+    "message_optout": {"answeredIn": "SubjectAccessExport.declinedMessages"},
+    "message_record": {"answeredIn": "SubjectAccessExport.messages", "columnsLeftOut": {"previous_address": "Held only until the notice to the former address is sent."}},
+    "mfa_challenge": {"leftOut": "Secret or a proof that ends within minutes or with its use."},
+    "mfa_recovery_code": {"leftOut": "Secret or a proof that ends within minutes or with its use."},
+    "notification": {"answeredIn": "SubjectAccessExport.notifications"},
+    "partner_invitation": {"answeredIn": "SubjectAccessBooking.partnerSearchPublishedAt"},
+    "password_reset_mail_limit": {"leftOut": "A counter that resets within a day."},
+    "password_reset_token": {"leftOut": "Secret or a proof that ends within minutes or with its use."},
+    "paypal_order": {"answeredIn": "SubjectAccessExport.paypalOrders"},
+    "paypal_refund": {"answeredIn": "SubjectAccessExport.paypalRefunds", "columns": {"requested_by": "SubjectAccessExport.changesAsActor"}},
+    "paypal_settings": {"answeredIn": "SubjectAccessExport.changesAsActor", "columns": {"updated_by": "SubjectAccessExport.changesAsActor"}},
+    "person": {"answeredIn": "SubjectAccessExport.personId", "columns": {"email": "SubjectAccessExport.email", "first_name": "SubjectAccessExport.firstName", "last_name": "SubjectAccessExport.lastName"}},
+    "registration_verification": {"leftOut": "A hashed code that ends within a day."},
+    "retention_preview": {"leftOut": "A preview that expires by itself and names the people a run would remove."},
+    "spring_session": {"leftOut": "Ends with inactivity; the holder sees and ends it in their own account settings."},
+    "spring_session_attributes": {"leftOut": "Ends with its session."},
+    "user_account": {"answeredIn": "SubjectAccessExport.accounts", "columns": {"last_login_at": "SubjectAccessAccount.lastLoginAt", "username": "SubjectAccessAccount.username"}},
+    "user_account_role": {"answeredIn": "SubjectAccessAccount.roles"},
+    "user_credentials": {"answeredIn": "SubjectAccessAccount.secondFactors", "columns": {"label": "SubjectAccessSecondFactor.label", "last_used": "SubjectAccessSecondFactor.lastUsedAt"}},
+    "user_entities": {"answeredIn": "SubjectAccessAccount.username"},
+    "waitlist_entry": {"answeredIn": "SubjectAccessExport.waitlistEntries", "columns": {"note": "SubjectAccessWaitlistEntry.note"}},
+    "waitlist_participant": {"answeredIn": "SubjectAccessExport.waitlistsNamedIn", "columnsLeftOut": {"guest_name": "Names somebody else, a guest without an account."}}
   },
   "exportedFields": {
     "guestFees": {
@@ -699,7 +753,7 @@
         "lifecycle": "mfa-factor"
       },
       "totp_last_step": {
-        "level": "operational",
+        "level": "personal",
         "lifecycle": "mfa-factor"
       },
       "totp_secret": {

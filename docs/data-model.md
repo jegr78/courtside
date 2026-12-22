@@ -362,7 +362,7 @@ another change holds the account row does not wait for it and leaves the time un
 created or the board last corrected its email address.** The account stays disabled until the mailed
 code is redeemed, which deletes the row and enables the account. A code no longer redeems once the
 board has acted on the account, which moves its security epoch, or once the club stops admitting
-external bookings. The code hash is empty until the mailer issues the message. Correcting the email
+external bookings. Ending sessions is not such an act, because a disabled account has none. The code hash is empty until the mailer issues the message. Correcting the email
 address empties the hash, so the code mailed to the old address stops redeeming, sets `expires_at`
 to 24 hours after the correction and queues a new message to the corrected address. Once the row has lapsed, the hourly
 identity cleanup removes it together with a still disabled account and its person, but only while
@@ -475,6 +475,7 @@ unique index `credit_entry_paypal_order` allows an order one payment or late cap
 `credit_entry_booking_kind` allows one debit and one refund per booking. The balance is the sum of an
 account's entries in the club currency and is stored nowhere. The reason sits in its own table because it is
 free text that may name somebody: anonymising the account deletes it and leaves the entry.
+Pseudonymising a booking leaves its entries, so they tie it to the account until that account is anonymised.
 `recorded_by` and `booking_id` have no foreign key, so removing the treasurer who recorded an entry or a
 booking an entry paid leaves the entry.
 
@@ -532,7 +533,8 @@ pseudonymised booking. The run also deletes the `MEMBER` rows of `booking_partic
 `guest_name` on its `GUEST` rows and clears who recorded or lifted an attendance, so court time,
 status, card and the number of guest places stay countable. For the bookings and series it
 pseudonymised, the run clears `actor_account_id` and every payload field ending in `personId` or
-`accountId` from the `domain_event` entries that name them, while their type, time and subject stay;
+`accountId` from the `domain_event` entries that name them, while their type, time and subject stay. An
+entry about an account, such as a payment, loses the `bookingId` of every pseudonymised booking instead;
 it deletes the `notification` rows and queued `message_record` rows that carry their ids, and the
 unfinished `event_publication` rows that mention them. Removing a former member deletes their
 `person`, `member`, `import_external_reference` and `user_account` rows, and the account takes its

@@ -23,6 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class DataProtectionInventoryTest extends AbstractIntegrationTest {
 
+    private static final Pattern NAMES_SOMEBODY_WHO_ACTED = Pattern.compile(".*_by(_account_id)?|actor_account_id|payload");
+
     private static final Path INVENTORY = Path.of("security/data-protection-inventory.json");
 
     private static final Pattern LOG_STATEMENT = Pattern.compile(
@@ -120,6 +122,54 @@ class DataProtectionInventoryTest extends AbstractIntegrationTest {
                             export.getKey(), column.getKey(), column.getValue().asText())
                     .contains(column.getValue().asText()));
         });
+    }
+
+    @Test
+    void whenAFieldDescribesOrNamesAPerson_thenTheSubjectAccessAnswerCarriesItOrTheInventorySaysWhyNot() {
+        // given
+        JsonNode answered = inventory().get("subjectAccess");
+        JsonNode schemas = contractSchemas();
+        TreeSet<String> tables = new TreeSet<>();
+        TreeSet<String> unanswered = new TreeSet<>();
+
+        // when
+        classified().forEach((field, entry) -> {
+            String level = entry.get("level").asText();
+            if (!Set.of("personal", "pseudonymous").contains(level)) {
+                return;
+            }
+            String table = field.substring(0, field.indexOf('.'));
+            String column = field.substring(field.indexOf('.') + 1);
+            tables.add(table);
+            JsonNode answer = answered.path(table);
+            if (!answer.path("leftOut").asText("").isBlank()) {
+                return;
+            }
+            boolean carried = isProperty(schemas, answer.path("answeredIn").asText(""));
+            boolean named = "pseudonymous".equals(level) && !NAMES_SOMEBODY_WHO_ACTED.matcher(column).matches()
+                    || !answer.path("columnsLeftOut").path(column).asText("").isBlank()
+                    || isProperty(schemas, answer.path("columns").path(column).asText(""));
+            if (!carried || !named) {
+                unanswered.add(field);
+            }
+        });
+
+        // then
+        assertThat(unanswered)
+                .as("the answer to a subject access request promises everything about the person, so each"
+                        + " field names the response property that carries it or a reason to leave it out")
+                .isEmpty();
+        assertThat(names(answered)).as("an entry for a table that holds nothing about a person").isEqualTo(tables);
+    }
+
+    private static JsonNode contractSchemas() {
+        return new ObjectMapper().valueToTree(new org.yaml.snakeyaml.Yaml().<java.util.Map<String, Object>>load(
+                read(Path.of("src/main/resources/api/openapi.yaml")))).path("components").path("schemas");
+    }
+
+    private static boolean isProperty(JsonNode schemas, String path) {
+        int dot = path.indexOf('.');
+        return dot > 0 && schemas.path(path.substring(0, dot)).path("properties").has(path.substring(dot + 1));
     }
 
     private static List<String> headerOf(Path writer) {

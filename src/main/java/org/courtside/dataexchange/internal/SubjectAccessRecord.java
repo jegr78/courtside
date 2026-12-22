@@ -2,7 +2,10 @@ package org.courtside.dataexchange.internal;
 
 import org.courtside.audit.PersonAuditTrail;
 import org.courtside.booking.PersonBookingHistory;
+import org.courtside.credit.PersonCreditHistory;
 import org.courtside.notification.PersonMessageHistory;
+import org.courtside.payment.PersonPaymentHistory;
+import org.courtside.identity.AccountSecondFactors;
 import org.courtside.identity.CredentialState;
 import org.courtside.identity.Role;
 import org.courtside.member.GuardianGrant;
@@ -24,6 +27,10 @@ public record SubjectAccessRecord(Instant producedAt, UUID personId, String firs
                                   List<PersonBookingHistory.Series> bookingSeries,
                                   List<PersonBookingHistory.Waiting> waitlistEntries,
                                   List<PersonBookingHistory.NamedInWaitlist> waitlistsNamedIn,
+                                  List<PersonBookingHistory.DoorHold> doorHolds,
+                                  List<PersonCreditHistory.Entry> creditEntries,
+                                  List<PersonPaymentHistory.Order> payPalOrders,
+                                  List<PersonPaymentHistory.Refund> payPalRefunds,
                                   List<PersonMessageHistory.Message> messages,
                                   List<PersonMessageHistory.Declined> declinedMessages,
                                   List<PersonMessageHistory.Notification> notifications,
@@ -35,7 +42,8 @@ public record SubjectAccessRecord(Instant producedAt, UUID personId, String firs
     public record Account(UUID accountId, String username, String locale, boolean enabled,
                           Instant createdAt, boolean passwordChangeRequired,
                           @Nullable Instant credentialsExpireAt, @Nullable Instant lastLoginAt,
-                          CredentialState credentialState, Set<Role> roles) {
+                          CredentialState credentialState, Set<Role> roles,
+                          List<AccountSecondFactors.Factor> secondFactors) {
     }
 
     public record Membership(UUID membershipTypeId, @Nullable String membershipType,

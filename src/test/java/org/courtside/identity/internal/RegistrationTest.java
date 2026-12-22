@@ -191,6 +191,22 @@ class RegistrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void givenAPendingRegistration_whenTheBoardEndsItsSessions_thenTheMailedCodeStillActivatesIt() throws Exception {
+        // given
+        register("roe.john", "john.roe@example.org", "10.0.0.1");
+        String code = codeMailedTo("john.roe@example.org");
+        UserAccount pending = accounts.findByUsername("roe.john").orElseThrow();
+
+        // when
+        transactions.executeWithoutResult(status -> accounts.revokeEverySession());
+        roster.endAccountSessions(pending.getPerson().getId(), pending.getId());
+
+        // then
+        assertThat(verify(code).getStatus()).as("an account without a session loses nothing").isEqualTo(204);
+        assertThat(accounts.findByUsername("roe.john").orElseThrow().isEnabled()).isTrue();
+    }
+
+    @Test
     void givenACodeWhoseRegistrationExpired_whenItIsUsed_thenItIsRefusedAsExpiredAndTheAccountStaysDisabled()
             throws Exception {
         // given

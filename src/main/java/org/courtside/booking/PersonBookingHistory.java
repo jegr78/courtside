@@ -17,11 +17,17 @@ public interface PersonBookingHistory {
 
     record Made(UUID bookingId, Instant createdAt, BookingStatus status, Instant cancelledAt,
                 CancellationReason cancellationReason, String note, List<Reservation> reservations,
-                Instant partnerSearchPublishedAt) {
+                Instant partnerSearchPublishedAt, Attendance attendance) {
 
         public Made {
             reservations = List.copyOf(reservations);
         }
+    }
+
+    record Attendance(String outcome, Instant recordedAt, Instant liftedAt) {
+    }
+
+    record DoorHold(UUID bookingId, Instant heldAt, Instant endedAt) {
     }
 
     // Somebody else made this one: it has nowhere to put their note and nowhere to put the people
@@ -71,4 +77,6 @@ public interface PersonBookingHistory {
     List<Series> seriesCreatedBy(UUID accountId);
 
     List<Recorded> recordedIn(UUID personId);
+
+    List<DoorHold> doorsHeldBy(UUID accountId);
 }

@@ -1446,7 +1446,8 @@ While the club admits external bookings, a person outside the club registers at 
 name, username, password and email address (`RegistrationService`). The account carries `EXTERNAL`,
 stays disabled and holds a `registration_verification` row. Its mail carries a single-use link valid
 24 hours; redeeming it enables the account, unless the board has disabled the account or changed
-its roles or username since, or external bookings are off again. A board correction of the email
+its roles or username since, or external bookings are off again. Ending sessions leaves a disabled
+account alone, because it holds none, so the link keeps working. A board correction of the email
 address withdraws the link already mailed and mails a fresh one, valid another 24 hours, to the
 corrected address. The response is `202` whether the username is free or
 taken. A taken username creates nothing and mails the submitted address a pointer back to
@@ -1694,8 +1695,9 @@ mail somebody is waiting for or must see at once, meaning credentials after a re
 recovery codes, username reminders, registration mail, waitlist offers and warnings about a changed
 account; then the club's everyday mail; then a new account's welcome and first password, so an
 import never holds up the rest. An account's own welcome and first password move up with a later
-message of the first group for that account, so a first password never overwrites a password the
-member already chose. It then locks the row, checks that its claim is still the current attempt,
+message of the first group for that account. A first password that comes due after the member chose
+their own fails as `CredentialSuperseded`, and a disabled account is mailed no credential. The worker
+then locks the row, checks that its claim is still the current attempt,
 composes the message from the current data, hands it over under the `Message-ID` chosen when it was
 queued and records the outcome, all in one transaction. A pass runs after every queued commit and
 every five seconds, which also resumes what a restart left queued. With
@@ -1924,8 +1926,11 @@ full authentication proof, once, before it expires and while the periods it appl
 re-checks each former member and each external account under a lock and skips one who became
 ineligible. Pseudonymising a
 booking also reaches the records that would tie it back to a person: its change log entries lose
-their actor and the person and account fields of their payload but keep type, time and subject, and
-its notification entries and queued messages are deleted. Removing a person leaves their entries
+their actor and the person and account fields of their payload but keep type, time and subject, an entry
+about an account no longer names the booking, and
+its notification entries and queued messages are deleted. The credit ledger and the PayPal records keep
+naming booking and account together, because they are append-only accounts of money, until the
+account is anonymised. Removing a person leaves their entries
 untouched, as described above. The change log records periods and run counts, never whom a run
 removed. Courtside ships no period for these categories and gives no legal advice: the club chooses
 the period its own lawful basis allows.
@@ -1934,7 +1939,11 @@ Session rows are deleted after inactivity or absolute expiry. Import previews re
 change set only for the configured period and never store the uploaded file. Message records,
 notification-centre entries and message choices leave with their account.
 
-An administrator can export all data held about one person. The response excludes other people's
+An administrator can export all data held about one person, their credit entries with the reason, PayPal
+orders and refunds, attendance, door holds and the names and times of their second factors included. It
+leaves out secrets and what ends by itself within a short time, such as sessions and import previews;
+`security/data-protection-inventory.json` names the property that answers each field or the reason to
+leave it out. The response excludes other people's
 identity even when they share a booking or audit event. Producing it is itself recorded.
 
 Application and security logs contain no names, email addresses, payment data or request content.

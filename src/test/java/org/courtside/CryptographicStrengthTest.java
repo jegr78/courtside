@@ -248,7 +248,7 @@ class CryptographicStrengthTest {
         // when
         int secretBytes = literal(totp, "byte\\[\\] secret = new byte\\[(\\d+)\\]", "TOTP secret bytes");
         int decimalCodes = literal(totp, "truncated % ([0-9_]+)", "TOTP code space");
-        int period = literal(totp, "getEpochSecond\\(\\) / (\\d+)", "TOTP period");
+        int period = literal(totp, "STEP_SECONDS = (\\d+)", "TOTP period");
         int keyBytes = literal(keyring, "byte\\[\\] material = new byte\\[(\\d+)\\]", "MFA encryption key bytes");
         int nonceBytes = literal(keyring, "byte\\[\\] nonce = new byte\\[(\\d+)\\]", "MFA encryption nonce bytes");
         int tagBits = literal(keyring, "GCMParameterSpec\\((\\d+)", "MFA authentication tag bits");

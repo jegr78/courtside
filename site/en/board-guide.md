@@ -646,7 +646,10 @@ Bookings and reports remain intact. You can enable the account again later.
 and account details, membership, bookings with the time an open place was offered, series, the
 person's own waitlist entries and the waitlists that name them, messages, notification entries with
 the booking or waitlist entry each concerns, opt-outs, import references and related change-log
-entries. Inspect the file before sharing it. Creating the file is itself written
+entries. It also includes credit entries with their reason, PayPal payments and refunds, recorded
+attendance, doors held open, and the name and times of second factors. It leaves out passwords, codes
+and keys, running sessions, and import previews, which end by themselves. The reason of a credit entry
+is free text and may name other people. Inspect the file before sharing it. Creating the file is itself written
 to the change log.
 
 You can export the whole people list as CSV. It may also include member numbers from one import

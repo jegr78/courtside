@@ -4,6 +4,8 @@ import org.courtside.dataexchange.ColumnLayout;
 import org.courtside.AbstractIntegrationTest;
 import org.courtside.audit.testfixture.AuditTestFixture;
 import org.courtside.booking.testfixture.BookingTestFixture;
+import org.courtside.credit.testfixture.CreditTestFixture;
+import org.courtside.payment.testfixture.PaymentTestFixture;
 import org.courtside.notification.testfixture.NotificationTestFixture;
 import org.courtside.dataexchange.CanonicalField;
 import org.courtside.dataexchange.ExternalReferenceService;
@@ -77,6 +79,12 @@ class SubjectAccessAdminControllerTest extends AbstractIntegrationTest {
 
     @Autowired
     private NotificationTestFixture notifications;
+
+    @Autowired
+    private CreditTestFixture credit;
+
+    @Autowired
+    private PaymentTestFixture payments;
 
     @Autowired
     private ImportSourceService sources;
@@ -179,6 +187,77 @@ class SubjectAccessAdminControllerTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.bookingsMade[0].bookingId").value(bookingId.toString()))
                 .andExpect(jsonPath("$.bookingsActedFor", hasSize(0)));
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
+    void givenPaymentsANoShowADoorHoldAndASecurityKey_whenABoardAsks_thenTheFileCarriesEachOfThem()
+            throws Exception {
+        // given
+        UUID personId = roster.addPerson("Jane", "Doe", "jane.doe@example.org");
+        roster.giveAccount(personId, "jane.doe", Set.of(Role.EXTERNAL));
+        UUID accountId = identity.accountIdOf(personId);
+        UUID board = identity.createEnabledAccount(roster.addPerson("John", "Roe", "john.roe@example.org"),
+                "john.roe", Set.of(Role.ADMIN));
+        UUID bookingId = bookings.insertBookingThatHasStarted(courtId, MEMBER_BOOKING_CARD,
+                new TimeSlot(Instant.parse("2026-05-12T08:00:00Z"), Instant.parse("2026-05-12T09:00:00Z")),
+                accountId);
+        bookings.trackAttendance(null);
+        bookings.recordNoShow(bookingId, board);
+        bookings.holdDoorsOpenAt(bookingId, accountId, Instant.parse("2026-05-12T08:05:00Z"));
+        UUID entryId = credit.credit(accountId, 2500);
+        String orderId = payments.pendingRefund(accountId, bookingId);
+        identity.registerSecurityKey(accountId, "Jane's blue key", Instant.parse("2026-05-01T08:00:00Z"),
+                Instant.parse("2026-05-10T08:00:00Z"));
+        identity.registerAuthenticatorApp(accountId, Instant.parse("2026-05-11T09:00:12Z"));
+
+        // when / then
+        mockMvc.perform(export(personId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookingsMade[0].attendance.outcome").value("NO_SHOW"))
+                .andExpect(jsonPath("$.doorHolds", hasSize(1)))
+                .andExpect(jsonPath("$.doorHolds[0].bookingId").value(bookingId.toString()))
+                .andExpect(jsonPath("$.doorHolds[0].heldAt").value("2026-05-12T08:05:00Z"))
+                .andExpect(jsonPath("$.creditEntries", hasSize(1)))
+                .andExpect(jsonPath("$.creditEntries[0].entryId").value(entryId.toString()))
+                .andExpect(jsonPath("$.creditEntries[0].amountMinor").value(2500))
+                .andExpect(jsonPath("$.creditEntries[0].reason").value("Cash at the clubhouse"))
+                .andExpect(jsonPath("$.paypalOrders", hasSize(1)))
+                .andExpect(jsonPath("$.paypalOrders[0].orderId").value(orderId))
+                .andExpect(jsonPath("$.paypalOrders[0].status").value("CAPTURED"))
+                .andExpect(jsonPath("$.paypalRefunds", hasSize(1)))
+                .andExpect(jsonPath("$.paypalRefunds[0].orderId").value(orderId))
+                .andExpect(jsonPath("$.paypalRefunds[0].status").value("PENDING"))
+                .andExpect(jsonPath("$.accounts[0].secondFactors", hasSize(2)))
+                .andExpect(jsonPath("$.accounts[0].secondFactors[0].kind").value("TOTP"))
+                .andExpect(jsonPath("$.accounts[0].secondFactors[0].lastUsedAt").value("2026-05-11T09:00:00Z"))
+                .andExpect(jsonPath("$.accounts[0].secondFactors[1].kind").value("WEBAUTHN"))
+                .andExpect(jsonPath("$.accounts[0].secondFactors[1].label").value("Jane's blue key"))
+                .andExpect(jsonPath("$.accounts[0].secondFactors[1].lastUsedAt").value("2026-05-10T08:00:00Z"));
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
+    void givenSomebodyElsesPayments_whenABoardAsks_thenTheFileCarriesNoneOfThem() throws Exception {
+        // given
+        UUID personId = roster.addPerson("Jane", "Doe", "jane.doe@example.org");
+        roster.giveAccount(personId, "jane.doe", Set.of(Role.EXTERNAL));
+        UUID other = roster.addPerson("Mary", "Major", "mary.major@example.org");
+        roster.giveAccount(other, "mary.major", Set.of(Role.EXTERNAL));
+        UUID otherAccount = identity.accountIdOf(other);
+        credit.credit(otherAccount, 2500);
+        payments.pendingRefund(otherAccount, UUID.randomUUID());
+        identity.registerSecurityKey(otherAccount, "Another key", SIX_PM, SIX_PM);
+        bookings.holdDoorsOpenAt(UUID.randomUUID(), otherAccount, SIX_PM);
+
+        // when / then
+        mockMvc.perform(export(personId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.creditEntries", hasSize(0)))
+                .andExpect(jsonPath("$.paypalOrders", hasSize(0)))
+                .andExpect(jsonPath("$.paypalRefunds", hasSize(0)))
+                .andExpect(jsonPath("$.doorHolds", hasSize(0)))
+                .andExpect(jsonPath("$.accounts[0].secondFactors", hasSize(0)));
     }
 
     @Test

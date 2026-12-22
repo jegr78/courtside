@@ -745,7 +745,7 @@ const de = {
   "admin.person.noShowsUnreadable": "Die Nichterscheinen ließen sich gerade nicht lesen.",
   "admin.person.noShowsLifted_one": "{{count}} Nichterscheinen aufgehoben.",
   "admin.person.noShowsLifted_other": "{{count}} Nichterscheinen aufgehoben.",
-  "admin.person.subjectAccessExplain": "Fragt diese Person, welche Daten der Verein über sie gespeichert hat, erzeugt dies die Antwort als Datei: die Person, ihr Konto, ihre Mitgliedschaft, ihre Buchungen, Mitgliedsnummern aus einem Import und das Änderungsprotokoll. Die Datei enthält nichts über andere Personen. Dass die Auskunft erzeugt wurde, steht anschließend im Protokoll.",
+  "admin.person.subjectAccessExplain": "Fragt diese Person, welche Daten der Verein über sie gespeichert hat, erzeugt dies die Antwort als Datei: die Person, ihr Konto, ihre Mitgliedschaft, ihre Buchungen, Guthaben und Zahlungen, zweite Faktoren, Mitgliedsnummern aus einem Import und das Änderungsprotokoll. Die Datei nennt keine anderen Personen, außer der Grund einer Guthabenbuchung tut es. Lies sie deshalb vor der Weitergabe. Dass die Auskunft erzeugt wurde, steht anschließend im Protokoll.",
   "admin.person.subjectAccessProduce": "Auskunft erzeugen",
   "admin.person.subjectAccessProduced": "Die Auskunft wurde erzeugt und als Datei angeboten.",
   "admin.person.backToRoster": "Zurück zu Personen und Konten",

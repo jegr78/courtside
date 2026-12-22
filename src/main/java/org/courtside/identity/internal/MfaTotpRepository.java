@@ -19,6 +19,14 @@ class MfaTotpRepository {
     private final MfaSecrets secrets;
     private final Clock clock;
 
+    /** The start of the thirty seconds whose code was accepted last. */
+    @Transactional(readOnly = true)
+    Optional<Instant> lastUsedAt(UUID account) {
+        return jdbc.sql("SELECT totp_last_step FROM account_mfa WHERE account_id = :id AND totp_last_step >= 0")
+                .param("id", account).query(Long.class).optional()
+                .map(step -> Instant.ofEpochSecond(step * TotpCodes.STEP_SECONDS));
+    }
+
     @Transactional
     byte[] begin(UUID account) {
         lock(account);

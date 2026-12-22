@@ -100,6 +100,26 @@ public class IdentityTestFixture {
                 .update();
     }
 
+    public void registerSecurityKey(UUID accountId, String label, Instant createdAt, Instant lastUsedAt) {
+        jdbc.sql("INSERT INTO user_entities (id, account_id, name) VALUES (:holder, :account, 'holder')")
+                .param("holder", "holder-" + accountId).param("account", accountId).update();
+        jdbc.sql("""
+                        INSERT INTO user_credentials (credential_id, user_entity_user_id, public_key, signature_count,
+                            uv_initialized, backup_eligible, public_key_credential_type, backup_state,
+                            attestation_object, attestation_client_data_json, created, last_used, label)
+                        VALUES (:credential, :holder, decode('01', 'hex'), 0, true, false, 'public-key', false,
+                            decode('01', 'hex'), decode('01', 'hex'), :created, :used, :label)
+                        """)
+                .param("credential", "credential-" + accountId).param("holder", "holder-" + accountId)
+                .param("created", Timestamp.from(createdAt)).param("used", Timestamp.from(lastUsedAt))
+                .param("label", label).update();
+    }
+
+    public void registerAuthenticatorApp(UUID accountId, Instant lastCode) {
+        jdbc.sql("INSERT INTO account_mfa (account_id, totp_secret, totp_last_step) VALUES (:account, 'sealed-secret', :step)")
+                .param("account", accountId).param("step", lastCode.getEpochSecond() / 30).update();
+    }
+
     public void requirePasswordChange(String username) {
         UserAccount account = accounts.findByUsername(username).orElseThrow();
         account.requirePasswordChange();

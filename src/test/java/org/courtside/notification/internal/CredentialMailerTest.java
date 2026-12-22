@@ -2,11 +2,13 @@ package org.courtside.notification.internal;
 
 import org.courtside.config.ClubIdentity;
 import org.courtside.config.CredentialValidity;
+import org.courtside.identity.CredentialState;
 import org.courtside.identity.Person;
 import org.courtside.identity.UserAccount;
 import org.courtside.identity.UserAccountRepository;
 import org.courtside.notification.MessageKind;
 import org.courtside.shared.CredentialIssuer;
+import org.courtside.shared.CredentialSupersededException;
 import org.courtside.shared.CredentialsRequested;
 import org.courtside.shared.IssuedCredential;
 import org.junit.jupiter.api.Test;
@@ -166,6 +168,38 @@ class CredentialMailerTest {
         verify(credentials, never()).issueFor(any(), any(), any());
     }
 
+    @Test
+    void givenAnAccountDisabledSinceItsCredentialWasRequested_whenItIsComposed_thenNothingIsIssued() {
+        // given
+        addressed(ACCOUNT, ADDRESS);
+        when(accounts.findById(ACCOUNT).orElseThrow().isEnabled()).thenReturn(false);
+
+        // when / then
+        assertThatThrownBy(() -> compose(ACCOUNT, MessageKind.CREDENTIALS_PASSWORD_RESET))
+                .isInstanceOfSatisfying(MessageUndeliverableException.class, failure ->
+                        assertThat(failure.reason()).isEqualTo("RecipientUnreachable"));
+        verify(credentials, never()).issueFor(any(), any(), any());
+    }
+
+    @Test
+    void givenAMemberWhoChoseAPasswordMeanwhile_whenTheirFirstPasswordIsRetried_thenItIsGivenUpAndAResetStillGoesOut() {
+        // given
+        club("en");
+        issues("en");
+        when(accounts.findById(ACCOUNT).orElseThrow().credentialState(any())).thenReturn(CredentialState.PASSWORD_CHOSEN);
+
+        // when / then
+        assertThatThrownBy(() -> compose(ACCOUNT, MessageKind.CREDENTIALS_NEW_ACCOUNT))
+                .isInstanceOf(CredentialSupersededException.class);
+        verify(credentials, never()).issueFor(any(), any(), any());
+
+        // when
+        compose(ACCOUNT, MessageKind.CREDENTIALS_PASSWORD_RESET);
+
+        // then
+        assertThat(handedOver).as("a reset the board asked for replaces a chosen password on purpose").hasSize(1);
+    }
+
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static ArgumentCaptor<Map<String, String>> parametersCaptor() {
         return (ArgumentCaptor) ArgumentCaptor.forClass(Map.class);
@@ -180,6 +214,7 @@ class CredentialMailerTest {
         when(person.getEmail()).thenReturn(address);
         UserAccount account = mock(UserAccount.class);
         when(account.getPerson()).thenReturn(person);
+        when(account.isEnabled()).thenReturn(true);
         when(accounts.findById(accountId)).thenReturn(Optional.of(account));
     }
 

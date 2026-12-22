@@ -4,8 +4,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.courtside.audit.PersonAuditTrail;
 import org.courtside.booking.PersonBookingHistory;
+import org.courtside.credit.PersonCreditHistory;
 import org.courtside.dataexchange.DataExchangeEvent;
 import org.courtside.dataexchange.SubjectAccessPersonNotFoundException;
+import org.courtside.identity.AccountSecondFactors;
 import org.courtside.identity.Person;
 import org.courtside.identity.PersonRepository;
 import org.courtside.identity.UserAccount;
@@ -15,6 +17,7 @@ import org.courtside.member.MemberRepository;
 import org.courtside.member.GuardianshipService;
 import org.courtside.member.MemberService;
 import org.courtside.notification.PersonMessageHistory;
+import org.courtside.payment.PersonPaymentHistory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.courtside.shared.DatabaseDeadlines;
@@ -49,6 +52,9 @@ public class SubjectAccessService {
     private final PersonBookingHistory bookings;
     private final PersonAuditTrail auditTrail;
     private final PersonMessageHistory messages;
+    private final PersonCreditHistory credit;
+    private final PersonPaymentHistory payments;
+    private final AccountSecondFactors secondFactors;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
@@ -81,6 +87,10 @@ public class SubjectAccessService {
                 eachAccount(accountIds, bookings::seriesCreatedBy),
                 eachAccount(accountIds, bookings::waitlistOf),
                 bookings.namedInWaitlists(personId),
+                eachAccount(accountIds, bookings::doorsHeldBy),
+                eachAccount(accountIds, credit::entriesOf),
+                eachAccount(accountIds, payments::ordersOf),
+                eachAccount(accountIds, payments::refundsOf),
                 eachAccount(accountIds, messages::sentTo),
                 eachAccount(accountIds, messages::declinedBy),
                 eachAccount(accountIds, messages::notificationsFor),
@@ -113,7 +123,8 @@ public class SubjectAccessService {
         return new SubjectAccessRecord.Account(account.getId(), account.getUsername(),
                 account.getLocale(), account.isEnabled(), account.getCreatedAt(),
                 account.isPasswordChangeRequired(), account.getCredentialsExpireAt(),
-                account.getLastLoginAt(), account.credentialState(now), account.getRoles());
+                account.getLastLoginAt(), account.credentialState(now), account.getRoles(),
+                secondFactors.factorsOf(account.getId()));
     }
 
     private List<SubjectAccessRecord.Guardianship> guardianshipsOf(UUID personId) {

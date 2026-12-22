@@ -33,6 +33,9 @@ fachkundigen Stelle, bevor du sie verwendest.
 | Buchungen | Platz, Zeit, Karte, Status, buchendes Konto, Mitspielende, Namen von Gästen, Notizen | Platzbelegung | Frist *Buchungen* pseudonymisiert Personenbezug und Notizen, Zeit und Platz bleiben für die Auslastung |
 | Wartelisten und offene Plätze | wer auf einen Platz wartet oder einen sucht | Platzvergabe | nach dem Termin |
 | Anwesenheit | erschienen oder nicht erschienen, wer es erfasst hat | Regeln gegen Nichterscheinen | mit der Buchung pseudonymisiert |
+| Guthaben und Zahlungen | Betrag, Zeitpunkt, Grund, betroffene Buchung, PayPal-Kennungen von Bestellung, Zahlung und Rückzahlung | Abrechnung mit Externen | bleibt und nennt Buchung und Konto, bis das Konto anonymisiert ist; der Grund entfällt dann |
+| Zweite Faktoren | Name und Zeitpunkte eines Passkeys oder Sicherheitsschlüssels, Geheimnis der Authenticator-App verschlüsselt | Anmeldung | mit dem Konto oder wenn der Faktor entfernt wird |
+| Türen | wer eine Tür für eine Buchung offen gehalten hat und wann | Zugang zur Anlage | mit der Buchung pseudonymisiert |
 | Nachrichten | Art, Status und Kennungen der betroffenen Buchung | Benachrichtigung, Versandnachweis | mit dem Konto |
 | Änderungsprotokoll | Art der Änderung, betroffene Kennung, ausführendes Konto, Zeitpunkt; keine Namen und keine Freitexte | Nachvollziehbarkeit der Verwaltung | bleibt, nennt nach dem Entfernen einer Person nur noch eine Kennung |
 | Sitzungen | Sitzungskennung, Konto, Zeitpunkte | angemeldet bleiben | nach Inaktivität oder Ablauf |
@@ -44,7 +47,8 @@ Cookie, das allein der Anmeldung dient, und ein zweites Cookie schützt Formular
 Anfragen. Courtside bindet keine Tracking- oder Werbedienste ein.
 
 Eine Auskunft über alle Daten einer Person erstellt die Verwaltung unter *Personen und Konten* mit
-*Auskunft erzeugen*.
+*Auskunft erzeugen*. Passwörter, Codes und Schlüssel, laufende Sitzungen und Importvorschauen stehen
+nicht darin.
 
 ## Vorlage 1: Verzeichnis der Verarbeitungstätigkeiten
 
@@ -134,7 +138,8 @@ verarbeiten Daten in unserem Auftrag.
 
 Wie lange
 Buchungen werden [Anzahl] Monate nach ihrem Ende pseudonymisiert: Name, Mitspielende, Gäste und
-Notizen werden entfernt, Platz und Zeit bleiben für die Auslastung. Nach dem Ende deiner
+Notizen werden entfernt, Platz und Zeit bleiben für die Auslastung. Hast du eine Buchung über
+Courtside bezahlt, bleibt die Zahlung deinem Konto zugeordnet, bis es anonymisiert wird. Nach dem Ende deiner
 Mitgliedschaft werden deine Daten nach [Anzahl] Monaten entfernt, sofern du dich in dieser Zeit
 nicht angemeldet hast.
 

@@ -679,7 +679,11 @@ werden.
 Personen- und Kontodaten, Mitgliedschaft, Buchungen mit dem Zeitpunkt, zu dem ein offener Platz
 angeboten wurde, Serien, eigene Wartelisteneinträge und Wartelisten, in denen die Person eingetragen
 ist, Nachrichten, Einträge der Benachrichtigungen mit der jeweils betroffenen Buchung oder dem
-Wartelisteneintrag, Abwahlen, Importreferenzen und zugehörige Einträge im Änderungsprotokoll. Prüfe die Datei vor der
+Wartelisteneintrag, Abwahlen, Importreferenzen und zugehörige Einträge im Änderungsprotokoll. Dazu
+kommen Guthabenbuchungen mit ihrem Grund, PayPal-Zahlungen und Rückzahlungen, erfasste Anwesenheit,
+offen gehaltene Türen sowie Name und Zeitpunkte der zweiten Faktoren. Nicht enthalten sind Passwörter,
+Codes und Schlüssel, laufende Sitzungen und Importvorschauen, die von selbst enden. Der Grund einer
+Guthabenbuchung ist freier Text und kann andere Personen nennen. Prüfe die Datei vor der
 Weitergabe. Die Erstellung selbst erscheint danach im Änderungsprotokoll.
 
 Die gesamte Personenliste kannst du als CSV exportieren. Optional enthält sie die

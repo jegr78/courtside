@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "reviewedAt": "2026-11-01",
   "purpose": "This is the normative authorization policy for the shipped Courtside API. OpenAPI defines the transport shape; this policy defines who may perform each operation, which resource attributes narrow that permission, and which protected fields each projection may read or write.",
-  "openApiFieldInventorySha256": "68e0aba7095fae981bded771c0dacf119dff86d89d7e94badc78fae0740f9b2a",
-  "protectedFieldInventorySha256": "b6eee19a6a1ab96a40f359d3f33c29264682efdbd4715ee1df2f885ad5aa0e97",
-  "productionAuthorizationSha256": "9470aa56b7426f980471bd41096f1e97bec8492f98fe61d047fa6152bb2798b4",
+  "openApiFieldInventorySha256": "ddb102960bc9ec2133349e01e03c538dcad67d80797a180292047858a60f3f0c",
+  "protectedFieldInventorySha256": "6442fa69ce3b902026b798b4b8614cdb331ff6b860b2f80b34fbcc84dd2edd4e",
+  "productionAuthorizationSha256": "d2f51634e0e6d19571aba623d8971f469c04f9b027aa3f2ba1bd41bc0e618d00",
   "ordinaryFields": [
     "Problem.detail",
     "Problem.fieldErrors",
@@ -7451,7 +7451,7 @@
         "SubjectAccessExport.waitlistEntries",
         "SubjectAccessExport.waitlistsNamedIn",
         "SubjectAccessExport.guardianships",
-        "SubjectAccessExport.bookingsActedFor"
+        "SubjectAccessExport.bookingsActedFor", "SubjectAccessExport.doorHolds", "SubjectAccessExport.creditEntries", "SubjectAccessExport.paypalOrders", "SubjectAccessExport.paypalRefunds"
       ],
       "operationIds": [
         "exportPersonData"

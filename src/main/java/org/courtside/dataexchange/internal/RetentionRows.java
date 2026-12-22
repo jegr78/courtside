@@ -153,7 +153,19 @@ public class RetentionRows {
                 .param("now", utc(now))
                 .query(String.class)
                 .list());
+        forgetWhatAccountsPaidFor();
         return new long[]{bookings, series};
+    }
+
+    // A payment has the account as its subject, and a refund may be recorded after its booking was pseudonymised.
+    private void forgetWhatAccountsPaidFor() {
+        jdbc.sql("""
+                        UPDATE domain_event e SET payload = e.payload - 'bookingId'
+                        FROM booking b
+                        WHERE b.pseudonymised_at IS NOT NULL AND e.payload ->> 'bookingId' = CAST(b.id AS text)
+                          AND EXISTS (SELECT 1 FROM user_account u WHERE u.id = e.subject_id)
+                        """)
+                .update();
     }
 
     // The change log, the notification centre and the outbox would otherwise still tie these records to a person.
