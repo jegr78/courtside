@@ -485,7 +485,9 @@ exactly as before, and `doctor` reports the check as `UNKNOWN`, as it does witho
 the application stopped. A container that misses the IPv6 its host has is a warning.
 
 With rootful Docker nothing is to be done: the engine gives the `app-egress` network a unique local
-IPv6 subnet and translates it to the host's address.
+IPv6 subnet and translates it to the host's address. In the recipes that publish ports 80 and 443,
+the `proxy-egress` network has such a subnet too. Without it Docker would hand every IPv6 visitor to
+the proxy under one address, and they would share one sign-in and request limit.
 
 Rootless Docker keeps the containers in a network namespace of its own, and that namespace has no
 IPv6 route until rootlesskit runs with `--ipv6` on the pasta network driver. Put this into a drop-in
