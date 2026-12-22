@@ -583,17 +583,26 @@ random_secret() {
   "$openssl_path" rand -hex 24
 }
 
+# The setup, migration and database processes read their password file under their own user ids.
+secret_file_mode() {
+  case "${1##*/}" in
+    database-owner-password | database-migration-password | database-runtime-password) printf 644 ;;
+    *) printf 600 ;;
+  esac
+}
+
 ensure_secret_file() {
-  local path=$1 pending
+  local path=$1 value=${2:-} pending
   [ ! -L "$path" ] || refuse "$path must not be a symbolic link"
-  if [ -f "$path" ]; then
-    chmod 600 "$path"
+  if [ -f "$path" ] && [ -z "$value" ]; then
+    chmod "$(secret_file_mode "$path")" "$path"
     return 0
   fi
   pending=$(mktemp "$installation_directory/secrets/.secret.partial.XXXXXX")
   umask 077
-  random_secret > "$pending"
-  chmod 600 "$pending"
+  [ -n "$value" ] || value=$(random_secret)
+  printf '%s\n' "$value" > "$pending"
+  chmod "$(secret_file_mode "$path")" "$pending"
   mv "$pending" "$path"
 }
 
@@ -697,9 +706,13 @@ write_initial_environment() {
 }
 
 write_identity_secrets() {
-  local environment_file=$1
+  local environment_file=$1 shared_owner_password=${2:-}
   contains_word "${answer_overlays//,/ }" database-identities || return 0
   local name path key
+  if [ -n "$shared_owner_password" ]; then
+    ensure_secret_file "$installation_directory/secrets/database-owner-password" "$shared_owner_password"
+    environment_line COURTSIDE_DB_OWNER_USERNAME courtside >> "$environment_file"
+  fi
   for name in owner migration runtime; do
     path="$installation_directory/secrets/database-$name-password"
     ensure_secret_file "$path"
@@ -1142,11 +1155,28 @@ external_database_tool() {
   rm -f -- "$pg_environment"
 }
 
+database_role() {
+  local key=$1 fallback=$2 role
+  role=$(environment_value "$installation_directory/config/.env" "$key")
+  role=${role:-$fallback}
+  [[ "$role" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]] || refuse "$key is not a plain PostgreSQL role name"
+  printf '%s' "$role"
+}
+
+bundled_database_owner() {
+  if contains_word "${config_overlays//,/ }" database-identities; then
+    database_role COURTSIDE_DB_OWNER_USERNAME courtside_owner
+  else
+    printf courtside
+  fi
+}
+
 database_backup() {
-  local destination=$1 image
+  local destination=$1 image owner
   compose_command
   if [ "$config_recipe" != existing-infrastructure ]; then
-    "${compose[@]}" exec -T db pg_dump --format=custom --no-owner -U courtside courtside > "$destination"
+    owner=$(bundled_database_owner) || exit 2
+    "${compose[@]}" exec -T db pg_dump --format=custom --no-owner -U "$owner" courtside > "$destination"
     "${compose[@]}" exec -T db pg_restore --list < "$destination" >/dev/null
     return 0
   fi
@@ -1875,7 +1905,7 @@ write_reconfigured_environment() {
 }
 
 command_reconfigure() {
-  local answers_file="" confirmed=false old_recipe transaction
+  local answers_file="" confirmed=false old_recipe transaction shared_owner_password=""
   while [ $# -gt 0 ]; do
     case "$1" in
       --answers) [ $# -ge 2 ] || refuse "--answers needs a file"; answers_file=$2; shift 2 ;;
@@ -1892,13 +1922,21 @@ command_reconfigure() {
   read_manifest "$installation_directory/current/manifest.json"
   validate_selection "$installation_directory/current"
   validate_reconfigure_secrets
+  if [ "$old_recipe" != existing-infrastructure ] && [ "$answer_recipe" != existing-infrastructure ]; then
+    if contains_word "${config_overlays//,/ }" database-identities; then
+      contains_word "${answer_overlays//,/ }" database-identities \
+        || refuse "a bundled database that runs with separate identities cannot return to the shared credential"
+    elif contains_word "${answer_overlays//,/ }" database-identities; then
+      shared_owner_password=$(environment_value "$installation_directory/config/.env" POSTGRES_PASSWORD)
+    fi
+  fi
   printf 'Plan: reconfigure recipe %s to %s in %s\n' "$old_recipe" "$answer_recipe" "$installation_directory"
   confirm "$confirmed"
   transaction=$(mktemp -d "$installation_directory/.transaction.partial.XXXXXX")
   temporary_path=$transaction
   chmod 700 "$transaction"
   write_reconfigured_environment "$transaction/.env"
-  write_identity_secrets "$transaction/.env"
+  write_identity_secrets "$transaction/.env" "$shared_owner_password"
   write_installation_configuration "$transaction/installation.conf"
   mv "$transaction" "$installation_directory/.courtside-transaction"
   temporary_path=""
@@ -2798,6 +2836,30 @@ retire_rotation_journal() {
   rmdir -- "$tombstone"
 }
 
+identity_role() {
+  case "$1" in
+    database-owner) bundled_database_owner ;;
+    database-migration) database_role COURTSIDE_DB_MIGRATION_USERNAME courtside_migration ;;
+    database-runtime) database_role COURTSIDE_DB_RUNTIME_USERNAME courtside_runtime ;;
+  esac
+}
+
+set_identity_password() {
+  local role=$1 password=${2:-} owner
+  owner=$(bundled_database_owner) || return 1
+  printf "ALTER ROLE \"%s\" PASSWORD '%s';\n" "$role" "$password" \
+    | "${compose[@]}" exec -T db psql -v ON_ERROR_STOP=1 -U "$owner" -d courtside
+}
+
+# A running container keeps the password file it was started with, and the one-shot processes exit again.
+apply_identity() {
+  case "$1" in
+    database-owner) "${compose[@]}" run --rm --no-deps database-setup ;;
+    database-migration) "${compose[@]}" run --rm --no-deps database-migrate ;;
+    database-runtime) "${compose[@]}" up -d --no-deps --force-recreate --wait app ;;
+  esac
+}
+
 recover_secret_rotation() {
   local requested=$1 journal="$installation_directory/.courtside-rotation"
   local saved_name kind role component old_value
@@ -2845,20 +2907,17 @@ recover_secret_rotation() {
       "${compose[@]}" up -d --wait "$component" \
         || refuse "interrupted $saved_name rotation could not restore service health"
       ;;
-    file:database-owner) role=courtside_owner; component="database-setup" ;;
-    file:database-migration) role=courtside_migration; component="database-migrate" ;;
-    file:database-runtime) role=courtside_runtime; component=app ;;
+    file:database-owner | file:database-migration | file:database-runtime) role=$(identity_role "$saved_name") || exit 2 ;;
     *) refuse "rotation journal has an unsupported identity" ;;
   esac
   if [ "$kind" = file ]; then
     old_value=$(< "$journal/old.secret")
     compose_command
-    printf "ALTER ROLE %s PASSWORD '%s';\n" "$role" "$old_value" \
-      | "${compose[@]}" exec -T db psql -v ON_ERROR_STOP=1 -U courtside_owner -d courtside \
+    set_identity_password "$role" "$old_value" \
       || refuse "interrupted $saved_name rotation could not restore its database role"
     cp "$journal/old.secret" "$installation_directory/secrets/$saved_name-password"
-    chmod 600 "$installation_directory/secrets/$saved_name-password"
-    "${compose[@]}" up -d --wait "$component" \
+    chmod 644 "$installation_directory/secrets/$saved_name-password"
+    apply_identity "$saved_name" \
       || refuse "interrupted $saved_name rotation could not restore service health"
   fi
   retire_rotation_journal "$journal"
@@ -2882,9 +2941,9 @@ command_rotate_secret() {
     mail-setup) key=COURTSIDE_MAIL_SETUP_PASSWORD; component=mail ;;
     mail-reload) key=COURTSIDE_MAIL_RELOAD_PASSWORD; component=mail-reload ;;
     mail-relay) key=COURTSIDE_MAIL_PASSWORD; component=app ;;
-    database-owner) file_identity=true; role=courtside_owner; component="database-setup" ;;
-    database-migration) file_identity=true; role=courtside_migration; component="database-migrate" ;;
-    database-runtime) file_identity=true; role=courtside_runtime; component=app ;;
+    database-owner) file_identity=true; component=database-setup ;;
+    database-migration) file_identity=true; component=database-migrate ;;
+    database-runtime) file_identity=true; component=app ;;
     *) refuse "unknown rotatable secret $name" ;;
   esac
   acquire_lock
@@ -2900,6 +2959,9 @@ command_rotate_secret() {
       || refuse "database identity rotation for an external database remains operator-owned"
     contains_word "${config_overlays//,/ }" database-identities \
       || refuse "$name requires the database-identities overlay"
+    role=$(identity_role "$name") || exit 2
+  elif [ "$name" = postgres ] && contains_word "${config_overlays//,/ }" database-identities; then
+    refuse "the database-identities overlay replaces postgres; rotate database-owner, database-migration or database-runtime"
   fi
   recover_secret_rotation "$name"
   [ "$name" != mail-admin ] && [ "$name" != mail-reload ] || refuse_mail_recovery_problem
@@ -2918,7 +2980,7 @@ command_rotate_secret() {
     [[ "$previous_value" =~ ^[0-9a-f]{48}$ ]] || refuse "$material_path has an unexpected value"
     pending=$(mktemp "$installation_directory/secrets/.$name.partial.XXXXXX")
     printf '%s\n' "$replacement" > "$pending"
-    chmod 600 "$pending"
+    chmod 644 "$pending"
     staging=$(mktemp -d "$installation_directory/.rotation.partial.XXXXXX")
     chmod 700 "$staging"
     printf 'name=%s\nkind=file\n' "$name" > "$staging/meta"
@@ -2928,19 +2990,18 @@ command_rotate_secret() {
     journal="$installation_directory/.courtside-rotation"
     mv "$staging" "$journal"
     compose_command
-    if ! printf "ALTER ROLE %s PASSWORD '%s';\n" "$role" "$replacement" \
-      | "${compose[@]}" exec -T db psql -v ON_ERROR_STOP=1 -U courtside_owner -d courtside; then
+    if ! set_identity_password "$role" "$replacement"; then
       rm -f -- "$pending"
       retire_rotation_journal "$journal"
       refuse "$name rotation failed before local state changed"
     fi
     mv "$pending" "$material_path"
-    if ! "${compose[@]}" up -d --wait "$component"; then
-      printf "ALTER ROLE %s PASSWORD '%s';\n" "$role" "$previous_value" \
-        | "${compose[@]}" exec -T db psql -v ON_ERROR_STOP=1 -U courtside_owner -d courtside >/dev/null 2>&1 \
+    if ! apply_identity "$name"; then
+      set_identity_password "$role" "$previous_value" >/dev/null 2>&1 \
         || refuse "$name rotation failed and its database rollback also failed"
       printf '%s\n' "$previous_value" > "$material_path"
-      chmod 600 "$material_path"
+      chmod 644 "$material_path"
+      apply_identity "$name" >/dev/null 2>&1 || true
       retire_rotation_journal "$journal"
       refuse "$name rotation did not become healthy; the previous identity was restored"
     fi
@@ -3110,15 +3171,15 @@ command_doctor() {
   fi
   for path in "$installation_directory"/secrets/*; do
     [ -e "$path" ] || continue
-    if [ -L "$path" ] || [ ! -f "$path" ] || [ "$(path_mode "$path")" != 600 ] \
+    if [ -L "$path" ] || [ ! -f "$path" ] || [ "$(path_mode "$path")" != "$(secret_file_mode "$path")" ] \
       || [ "$(path_owner "$path")" != "$operator" ]; then
       secret_permissions=false
     fi
   done
   if [ "$secret_permissions" = true ]; then
-    doctor_result PASS secret-files "secret files are regular files with mode 0600"
+    doctor_result PASS secret-files "secret files have the mode their readers need"
   else
-    doctor_result FAIL secret-files "secret files must be regular mode-0600 files"
+    doctor_result FAIL secret-files "secret files must be regular files, a database identity with mode 0644 and every other with mode 0600"
   fi
   if [ "$config_recipe" = full-self-hosted ]; then
     problem=$(mail_recovery_problem "$installation_directory/config/.env")

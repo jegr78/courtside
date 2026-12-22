@@ -1085,6 +1085,15 @@ grantor, remove it. Setup refuses rather than leaving one behind. It makes the o
 migration role so it can hand the schema over, and it sets passwords as SCRAM verifiers, so a server
 that logs statements never records one.
 
+The launcher does the following for a bundled database selected with `overlays=database-identities`.
+It creates the three files under `secrets/` with mode `0644`, because the setup, migration and
+database processes read them under user ids of their own. The directory above them stays `0700`, so no
+other account on the host reaches them, and `doctor` accepts exactly these modes. `reconfigure` adds
+the overlay to a standard installation: the existing `courtside` role becomes the owner and keeps its
+password. A bundled database does not return to the shared credential afterwards. `rotate-secret`
+replaces `database-owner`, `database-migration` or `database-runtime` and proves the new password with
+the process that uses it. The rest of this section describes the same steps without the launcher.
+
 Create three files outside the checkout, each containing exactly one password and an optional final
 line ending. Keep access as narrow as possible while ensuring that the container process can read
 its mounted file: the Courtside image runs as numeric UID `10001`, while the PostgreSQL image reads

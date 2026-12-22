@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, readdirSync, rmSync, writeFileSync }
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, readdirSync, rmSync, statSync, writeFileSync }
   from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
@@ -259,7 +259,98 @@ test("given separate database identities, when the runtime identity rotates, the
     assert.equal(readFileSync(paths.owner, "utf8"), before.owner);
     assert.equal(readFileSync(paths.migration, "utf8"), before.migration);
     assert.notEqual(readFileSync(paths.runtime, "utf8"), before.runtime);
-    assert.match(readFileSync(context.dockerLog, "utf8"), /psql .*courtside_owner[\s\S]*up -d --wait app/);
+    const calls = readFileSync(context.dockerLog, "utf8");
+    assert.match(calls, /psql .*courtside_owner[\s\S]*up -d --no-deps --force-recreate --wait app/,
+      "a running container keeps the password file it was started with");
+  });
+});
+
+test("given separate database identities, when owner or migration rotates, then its one-shot process proves the new file", () => {
+  fixture((context) => {
+    // given
+    assert.equal(initialize(context, { overlays: "database-identities" }).status, 0);
+
+    for (const [name, process] of [["database-owner", "database-setup"], ["database-migration", "database-migrate"]]) {
+      // when
+      const result = run(context.archive, context.target, ["rotate-secret", name, "--yes"], context.environment);
+
+      // then
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(readFileSync(context.dockerLog, "utf8"), new RegExp(` run --rm --no-deps ${process}\\n`));
+      assert.equal(statSync(join(context.target, "secrets", `${name}-password`)).mode & 0o777, 0o644);
+    }
+  });
+});
+
+test("given separate database identities, when the shared postgres secret should rotate, then it names the identities instead", () => {
+  fixture((context) => {
+    // given
+    assert.equal(initialize(context, { overlays: "database-identities" }).status, 0);
+
+    // when
+    const result = run(context.archive, context.target, ["rotate-secret", "postgres", "--yes"], context.environment);
+
+    // then
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /rotate database-owner, database-migration or database-runtime/);
+    assert.ok(!existsSync(context.dockerLog), "it refuses before it touches a container");
+  });
+});
+
+test("given separate database identities, when the installation is initialised, then only their readers' files are readable inside the private directory", () => {
+  fixture((context) => {
+    // given / when
+    assert.equal(initialize(context, { overlays: "database-identities" }).status, 0);
+
+    // then
+    const secrets = join(context.target, "secrets");
+    const modes = Object.fromEntries(readdirSync(secrets).map((name) =>
+      [name, (statSync(join(secrets, name)).mode & 0o777).toString(8)]));
+    assert.deepEqual(modes, { "bootstrap-admin-password": "600", "database-migration-password": "644",
+      "database-owner-password": "644", "database-runtime-password": "644" });
+    assert.equal(statSync(secrets).mode & 0o777, 0o700, "no other host account reaches the readable files");
+    const healthy = run(context.archive, context.target, ["doctor", "--json"], context.environment);
+    assert.match(healthy.stdout, /"state":"PASS","name":"secret-files"/);
+    chmodSync(join(secrets, "database-runtime-password"), 0o600);
+    const unreadable = run(context.archive, context.target, ["doctor", "--json"], context.environment);
+    assert.match(unreadable.stdout, /database identity with mode 0644/);
+  });
+});
+
+test("given separate database identities, when a backup runs, then the owner that exists dumps the database", () => {
+  fixture((context) => {
+    // given
+    assert.equal(initialize(context, { overlays: "database-identities" }).status, 0);
+
+    // when
+    const result = run(context.archive, context.target, ["backup"], context.environment);
+
+    // then
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(readFileSync(context.dockerLog, "utf8"), / pg_dump --format=custom --no-owner -U courtside_owner courtside/);
+  });
+});
+
+test("given a standard installation, when reconfiguration separates its identities, then the existing superuser becomes the owner and there is no way back", () => {
+  fixture((context) => {
+    // given
+    assert.equal(initialize(context).status, 0);
+    const environment = join(context.target, "config", ".env");
+    const shared = readFileSync(environment, "utf8").match(/^POSTGRES_PASSWORD="?([0-9a-f]{48})"?$/m)[1];
+
+    // when
+    const result = run(context.archive, context.target,
+      ["reconfigure", "--answers", answers(context.root, { overlays: "database-identities" }), "--yes"],
+      context.environment);
+    const back = run(context.archive, context.target,
+      ["reconfigure", "--answers", answers(context.root), "--yes"], context.environment);
+
+    // then
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readFileSync(join(context.target, "secrets", "database-owner-password"), "utf8").trim(), shared);
+    assert.match(readFileSync(environment, "utf8"), /^COURTSIDE_DB_OWNER_USERNAME="?courtside"?$/m);
+    assert.equal(back.status, 2);
+    assert.match(back.stderr, /cannot return to the shared credential/);
   });
 });
 
