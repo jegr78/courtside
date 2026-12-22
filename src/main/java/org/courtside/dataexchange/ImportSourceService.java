@@ -8,6 +8,7 @@ import org.courtside.dataexchange.internal.ImportRunRepository;
 import org.courtside.dataexchange.internal.ImportSourceRepository;
 import org.courtside.dataexchange.internal.ReportedValue;
 import org.courtside.member.MemberService;
+import org.courtside.shared.Characters;
 import org.courtside.shared.SqlConstraintViolation;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -402,7 +403,7 @@ public class ImportSourceService {
             throw new ImportSourceInvalidException(blankCode, Map.of("field", field));
         }
         String stripped = value.strip();
-        if (stripped.length() > maxLength) {
+        if (Characters.countOf(stripped) > maxLength) {
             throw new ImportSourceInvalidException(tooLongCode,
                     Map.of("field", field, "maxLength", maxLength));
         }
@@ -463,7 +464,7 @@ public class ImportSourceService {
 
     private static String usableEntry(String value, String code, String field) {
         String stripped = value == null ? "" : value.strip();
-        if (stripped.isEmpty() || stripped.length() > MAX_ENTRY_LENGTH
+        if (stripped.isEmpty() || Characters.countOf(stripped) > MAX_ENTRY_LENGTH
                 || stripped.codePoints().anyMatch(Character::isISOControl)) {
             throw new ImportSourceInvalidException(code,
                     Map.of("field", field, "value", ReportedValue.printable(stripped),

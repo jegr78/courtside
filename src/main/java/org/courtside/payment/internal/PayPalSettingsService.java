@@ -7,6 +7,7 @@ import org.courtside.identity.InstanceSecrets;
 import org.courtside.identity.RecentAuthentication;
 import org.courtside.payment.PayPalEnvironment;
 import org.courtside.payment.PaymentEvent;
+import org.courtside.shared.Characters;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -58,11 +59,11 @@ public class PayPalSettingsService {
     private Saved write(String clientId, PayPalEnvironment environment, boolean enabled, @Nullable String secret,
                         @Nullable UUID actor) {
         String client = clientId == null ? "" : clientId.strip();
-        if (client.isEmpty() || client.length() > MAX_CLIENT_ID_LENGTH || environment == null) {
+        if (client.isEmpty() || Characters.countOf(client) > MAX_CLIENT_ID_LENGTH || environment == null) {
             throw new IllegalStateException("A client id of at most " + MAX_CLIENT_ID_LENGTH
                     + " characters and an environment are required");
         }
-        if (secret != null && (secret.isBlank() || secret.length() > MAX_SECRET_LENGTH)) {
+        if (secret != null && (secret.isBlank() || Characters.countOf(secret) > MAX_SECRET_LENGTH)) {
             throw new IllegalStateException("A PayPal secret holds 1 to " + MAX_SECRET_LENGTH + " characters");
         }
         Instant now = clock.instant();

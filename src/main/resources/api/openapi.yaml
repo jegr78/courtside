@@ -59,6 +59,10 @@ info:
     same name are the same name. This refusal precedes dispatch, so it can answer any operation
     here, including one that declares no `400` of its own.
 
+    An operation that waits longer than allowed for a database lock is refused with `503`, type
+    `urn:courtside:error:database-lock-unavailable` and `Retry-After`. It can answer any operation
+    that reads or changes stored data, including one that declares no `503` of its own.
+
     ## Authentication
 
     Anonymous callers may read the public court plan and its anonymised occupancy. Creating,
@@ -6205,6 +6209,8 @@ paths:
           $ref: "#/components/responses/UnsupportedMediaType"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 
   /api/registration/verification:
     post:
@@ -10989,10 +10995,6 @@ paths:
         This operation requires a full reauthentication within the configured window, capped at
         five minutes. Missing or stale proof is answered `403` with
         `urn:courtside:error:recent-authentication-required` and changes nothing.
-
-        The account that took the preview is the only account that may execute it. Another
-        administrator receives `409` with `urn:courtside:error:import-preview-actor-mismatch` and
-        the preview remains available to its reviewer.
       security:
         - sessionCookie: []
           csrfToken: []
@@ -11020,6 +11022,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
         "429":
@@ -11233,6 +11237,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
         "429":
@@ -11332,6 +11338,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "429":
           $ref: "#/components/responses/RateLimited"
 
@@ -12394,6 +12402,10 @@ paths:
         Executing the same file twice changes nothing the second time. That is the property this
         whole design exists for: a record is matched by its member number, so a second run finds
         everybody it created the first time.
+
+        The account that took the preview is the only account that may execute it. Another
+        administrator receives `409` with `urn:courtside:error:import-preview-actor-mismatch` and
+        the preview remains available to its reviewer.
 
         This operation requires a full reauthentication within the configured window, capped at
         five minutes. Missing or stale proof is answered `403` with

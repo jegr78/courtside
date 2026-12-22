@@ -1,5 +1,7 @@
 package org.courtside.dataexchange;
 
+import org.courtside.shared.Characters;
+
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -38,7 +40,7 @@ public record SnapshotUpload(String fileName, String declaredMediaType, byte[] c
 
     private static String usableName(String fileName) {
         String stripped = fileName == null ? "" : fileName.strip();
-        if (stripped.isEmpty() || stripped.length() > MAX_FILE_NAME_LENGTH) {
+        if (stripped.isEmpty() || Characters.countOf(stripped) > MAX_FILE_NAME_LENGTH) {
             throw new SnapshotFileNameInvalidException("import.snapshot.fileNameUnusable",
                     Map.of("maxLength", MAX_FILE_NAME_LENGTH));
         }

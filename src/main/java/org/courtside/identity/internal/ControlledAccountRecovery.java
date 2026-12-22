@@ -12,6 +12,7 @@ import org.courtside.identity.RecentAuthentication;
 import org.courtside.identity.Role;
 import org.courtside.identity.UserAccount;
 import org.courtside.identity.UserAccountRepository;
+import org.courtside.shared.Characters;
 import org.courtside.shared.ClientAddress;
 import org.courtside.shared.IssuedResetCode;
 import org.courtside.shared.SecurityEventLog;
@@ -135,7 +136,8 @@ class ControlledAccountRecovery implements ControlledRecoveryCodeIssuer {
                 || !factors.recoveryPending(holder.getId()) || code == null || code.length() > 128
                 || !recovery.codeHash().equals(verifier(code))) return refused(holder.getId(), Redemption.INVALID);
         if (!recovery.expires().isAfter(clock.instant())) return refused(holder.getId(), Redemption.EXPIRED);
-        if (password == null || password.length() < 12 || password.length() > 256) throw new GuessablePasswordException();
+        if (password == null || Characters.countOf(password) < 12
+                || Characters.countOf(password) > 256) throw new GuessablePasswordException();
         try {
             policy.requireUnguessable(password, holder);
         } catch (ReusedCredentialException reused) {

@@ -23,6 +23,7 @@ import org.courtside.member.internal.RosterListQuery;
 import org.courtside.member.internal.OutsiderMembershipLink;
 import org.courtside.member.internal.RosterCursorUnknownException;
 import org.courtside.member.internal.UsernameTakenException;
+import org.courtside.shared.Characters;
 import org.courtside.shared.CursorPage;
 import org.courtside.shared.SecurityEventLog;
 import org.courtside.shared.SqlConstraintViolation;
@@ -673,7 +674,7 @@ public class RosterService {
             return "";
         }
         String trimmed = query.trim();
-        if (trimmed.length() > MAX_QUERY_LENGTH) {
+        if (Characters.countOf(trimmed) > MAX_QUERY_LENGTH) {
             throw new IllegalStateException(
                     "Roster query must be at most " + MAX_QUERY_LENGTH + " characters");
         }

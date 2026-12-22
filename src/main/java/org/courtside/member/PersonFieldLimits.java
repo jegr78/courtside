@@ -1,5 +1,7 @@
 package org.courtside.member;
 
+import org.courtside.shared.Characters;
+
 public final class PersonFieldLimits {
 
     public static final int MAX_NAME_LENGTH = 60;
@@ -35,7 +37,7 @@ public final class PersonFieldLimits {
             return false;
         }
         String stripped = value.strip();
-        return !stripped.isEmpty() && stripped.length() <= maxLength && carriesNoControls(stripped);
+        return !stripped.isEmpty() && Characters.countOf(stripped) <= maxLength && carriesNoControls(stripped);
     }
 
     // A control character is not storable text: PostgreSQL refuses a NUL outright, and the rest

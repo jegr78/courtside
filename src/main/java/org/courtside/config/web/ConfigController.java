@@ -90,8 +90,7 @@ class ConfigController implements ClubConfigApi, AdminConfigApi, ManifestApi {
                         ? null : new AccessCodeLength(request.getAccessCodeLength()),
                 request.getCurrency() == null ? null : Currency.getInstance(request.getCurrency()),
                 request.getExternalBookings(),
-                request.getRegistrationTextDe() == null && request.getRegistrationTextEn() == null ? null
-                        : new ChangeClubConfigurationCommand.RegistrationTexts(request.getRegistrationTextDe(),
+                new ChangeClubConfigurationCommand.RegistrationTexts(request.getRegistrationTextDe(),
                         request.getRegistrationTextEn()),
                 request.getReadNotificationDays() == null
                         ? null : new ReadNotificationPeriod(request.getReadNotificationDays())))));

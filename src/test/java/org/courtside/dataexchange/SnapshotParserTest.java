@@ -214,6 +214,21 @@ class SnapshotParserTest {
     }
 
     @Test
+    void givenAMemberNumberWithAnEmojiAtTheLimit_whenParsing_thenTheEmojiCountsAsOneCharacter() {
+        // given
+        String atTheLimit = "4".repeat(MemberNumber.MAX_LENGTH - 1) + "\uD83C\uDFBE";
+
+        // when
+        CsvSnapshot snapshot = parse("Member number,First name,Last name,Email\n%s,Jane,Doe,jane.doe@example.org\n"
+                .formatted(atTheLimit));
+
+        // then
+        assertThat(snapshot.errors()).isEmpty();
+        assertThat(snapshot.rows()).singleElement()
+                .satisfies(row -> assertThat(row.externalId()).isEqualTo(atTheLimit));
+    }
+
+    @Test
     void whenParsing_thenEveryValueArrivesWithoutItsSurroundingWhitespace() {
         // given
         String content = "Member number,First name,Last name,Email\n  4711 , Jane , Doe , jane.doe@example.org \n";

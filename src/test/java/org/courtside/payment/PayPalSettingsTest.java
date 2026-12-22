@@ -150,6 +150,18 @@ class PayPalSettingsTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void givenCredentialsWithAnEmojiAtTheLimit_whenATreasurerStoresThem_thenTheEmojiCountsAsOneCharacter()
+            throws Exception {
+        // given
+        String emoji = "\uD83C\uDFBE";
+
+        // when / then
+        save("miles.richard", settings("c".repeat(199) + emoji, "SANDBOX", false, "s".repeat(499) + emoji), true)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.clientId").value("c".repeat(199) + emoji));
+    }
+
+    @Test
     void givenNoStoredSecret_whenSavingTheClientIdWithPayPalOff_thenItIsKeptAndThereIsNothingToCheck()
             throws Exception {
         // when

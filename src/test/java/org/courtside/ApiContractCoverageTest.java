@@ -295,6 +295,25 @@ class ApiContractCoverageTest extends AbstractIntegrationTest {
                 .isEmpty();
     }
 
+    @Test
+    void everyOperationStoringAChosenPasswordDocumentsAnUnavailableBreachCheck() {
+        // when
+        TreeSet<String> silent = new TreeSet<>();
+        paths().forEach((path, methods) -> operationsOf(methods).forEach((method, operation) -> {
+            Map<String, Object> body = mapAt(mapAt(resolve(operation.get("requestBody")), "content"), "application/json");
+            boolean storesAPassword = mapAt(resolve(body.get("schema")), "properties").entrySet().stream()
+                    .anyMatch(field -> field.getKey().toLowerCase(java.util.Locale.ROOT).contains("password")
+                            && asMap(resolve(field.getValue())).containsKey("minLength")
+                            && ((Number) asMap(resolve(field.getValue())).get("minLength")).intValue() == 12);
+            if (storesAPassword && !responsesOf(operation).containsKey("503")) {
+                silent.add(method.toUpperCase() + " " + path);
+            }
+        }));
+
+        // then
+        assertThat(silent).as("a chosen password is checked against an external service that may not answer").isEmpty();
+    }
+
     private TreeSet<String> operationsWithNo(
             String status, Predicate<Map<String, Object>> reachesThatStatus) {
         TreeSet<String> missing = new TreeSet<>();

@@ -14,6 +14,7 @@ import org.courtside.facility.internal.OpeningHoursVersionRepository;
 import org.courtside.facility.internal.OpeningSchedules;
 import org.courtside.facility.internal.WeeklyOpeningHours;
 import org.courtside.shared.AccessCodeChanged;
+import org.courtside.shared.Characters;
 import org.courtside.shared.InvalidOpeningWindowException;
 import org.courtside.shared.OpeningWindow;
 import org.courtside.shared.SqlConstraintViolation;
@@ -263,7 +264,7 @@ public class FacilityService {
         if (trimmed.isEmpty()) {
             throw AccessPointRejectedException.nameRequired();
         }
-        if (trimmed.length() > ACCESS_POINT_NAME_LENGTH) {
+        if (Characters.countOf(trimmed) > ACCESS_POINT_NAME_LENGTH) {
             throw AccessPointRejectedException.nameTooLong(ACCESS_POINT_NAME_LENGTH);
         }
         return trimmed;
@@ -656,7 +657,7 @@ public class FacilityService {
         if (trimmed.isEmpty()) {
             throw AvailabilityRejectedException.nameRequired();
         }
-        if (trimmed.length() > AVAILABILITY_NAME_LENGTH) {
+        if (Characters.countOf(trimmed) > AVAILABILITY_NAME_LENGTH) {
             throw AvailabilityRejectedException.nameTooLong(AVAILABILITY_NAME_LENGTH);
         }
         if (startsOn == null || endsOn == null) {

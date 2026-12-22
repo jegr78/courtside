@@ -527,6 +527,45 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     @WithMockUser(username = "admin", roles = "ADMIN")
+    void givenBothRegistrationTexts_whenTheBoardSendsOne_thenTheOtherStays() throws Exception {
+        // given
+        mockMvc.perform(put("/api/admin/config")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(configJson("Example Tennis Club").replace("\"slotMinutes\": 30,",
+                                "\"slotMinutes\": 30, \"registrationTextDe\": \"Gäste zahlen am Platz.\","
+                                        + " \"registrationTextEn\": \"Guests pay at the court.\","))
+                        .with(csrf()))
+                .andExpect(status().isOk());
+
+        // when / then
+        mockMvc.perform(put("/api/admin/config")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(configJson("Example Tennis Club").replace("\"slotMinutes\": 30,",
+                                "\"slotMinutes\": 30, \"registrationTextEn\": \"Guests pay online.\","))
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.registrationTextDe").value("Gäste zahlen am Platz."))
+                .andExpect(jsonPath("$.registrationTextEn").value("Guests pay online."));
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
+    void givenARegistrationTextOfExactlyItsLengthWithAnEmoji_whenTheBoardSavesIt_thenItIsStored() throws Exception {
+        // given
+        String text = "x".repeat(1999) + "\uD83C\uDFBE";
+
+        // when / then
+        mockMvc.perform(put("/api/admin/config")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(configJson("Example Tennis Club").replace("\"slotMinutes\": 30,",
+                                "\"slotMinutes\": 30, \"registrationTextDe\": \"" + text + "\","))
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.registrationTextDe").value(text));
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
     void givenARegistrationTextBeyondItsLength_whenTheBoardSavesIt_thenTheFieldIsRefused() throws Exception {
         // when / then
         mockMvc.perform(put("/api/admin/config")
