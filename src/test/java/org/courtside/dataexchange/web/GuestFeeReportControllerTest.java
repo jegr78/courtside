@@ -299,26 +299,31 @@ class GuestFeeReportControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void givenBookingsCancelledAroundTheirStart_whenTheReportIsRead_thenOnlyTheHoldersLateCancellationStillCharges()
+    void givenBookingsCancelledAroundTheirStart_whenTheReportIsRead_thenEachOneAfterTheStartChargesUnlessTheClubNamesAReason()
             throws Exception {
         // given
         UUID byTheHolder = booking(janeAccount, "2026-02-10T10:00:00Z");
         UUID byTheClub = booking(janeAccount, "2026-02-11T10:00:00Z");
         UUID beforeTheStart = booking(janeAccount, "2026-02-12T10:00:00Z");
-        for (UUID booked : new UUID[]{byTheHolder, byTheClub, beforeTheStart}) {
+        UUID unattended = booking(janeAccount, "2026-02-13T10:00:00Z");
+        UUID rainedOff = booking(janeAccount, "2026-02-14T10:00:00Z");
+        for (UUID booked : new UUID[]{byTheHolder, byTheClub, beforeTheStart, unattended, rainedOff}) {
             bookings.chargeGuests(booked, 1, 500, "EUR");
         }
         cancel(byTheHolder, janeAccount, "2026-02-10T10:50:00Z");
         cancel(byTheClub, johnAccount, "2026-02-11T10:50:00Z");
         cancel(beforeTheStart, janeAccount, "2026-02-12T09:59:00Z");
+        cancel(unattended, null, "2026-02-13T10:15:00Z");
+        cancel(rainedOff, johnAccount, "2026-02-14T10:15:00Z");
+        jdbc.sql("UPDATE booking SET cancellation_reason = 'WEATHER' WHERE id = :id").param("id", rainedOff).update();
 
         // when / then
         mockMvc.perform(post(REPORT).param("from", "2026-01-01").param("to", "2026-12-31")
                         .with(csrf()).with(user(as("major.mary"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.members", hasSize(1)))
-                .andExpect(jsonPath("$.members[0].guestPlaces").value(1))
-                .andExpect(jsonPath("$.members[0].sumMinor").value(500));
+                .andExpect(jsonPath("$.members[0].guestPlaces").value(3))
+                .andExpect(jsonPath("$.members[0].sumMinor").value(1500));
     }
 
     private void cancel(UUID bookingId, UUID by, String at) {

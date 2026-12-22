@@ -299,7 +299,8 @@ The message includes the applicable number. Correct the marked fields and submit
 
 Courtside releases the court immediately. If the cancellation deadline has passed, the booking
 remains and Courtside tells you which deadline applied. If you cancel after the start, the guest fee
-stays due and the hours still count towards your weekly limit.
+stays due and the hours still count towards your weekly limit. The same holds when nobody comes and
+the club frees the court again.
 
 Until its date, the cancelled booking sits in the folded section of cancelled bookings below your
 upcoming ones, so it never pushes a booking that still stands down the list. After its date you

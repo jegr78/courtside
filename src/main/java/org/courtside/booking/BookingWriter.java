@@ -381,7 +381,9 @@ class BookingWriter implements SeriesOccurrenceCancellation, BookingDrafts, Unat
         entityManager.clear();
         Booking booking = bookings.findWithAllocationsById(bookingId)
                 .orElseThrow(() -> new BookingNotFoundException("No booking with id " + bookingId));
-        if (!booking.cancel(null, clock.instant(), null)) {
+        // A court the club took out of service could not be played, so its booker owes neither fee nor hours.
+        CancellationReason reason = standingDisplacement.refuses(booking) ? CancellationReason.OTHER : null;
+        if (!booking.cancel(null, clock.instant(), reason)) {
             return false;
         }
         bookings.saveAndFlush(booking);

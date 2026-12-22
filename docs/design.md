@@ -626,10 +626,12 @@ name the booking, the order, the environment, amounts and reasons, never payer d
 The guest fee report under `/api/treasury` lists, for `TREASURER` and `ADMIN`, each member's charged
 guest places and their sum for a period, by default the current calendar year in the club time
 zone. A guest place counts when its fee is above zero and its booking is confirmed, started within
-the period and has ended. A booking its holder cancelled after it had started counts too, because it
-was played or forfeited, as a paid one is. A cancellation by the club takes it out, but the first cancellation stands, so the club cannot
-cancel again what the holder cancelled. Pseudonymising takes such a late cancellation out as well, because
-nothing then tells whose cancellation it was. The fee belongs to the booking's `booked_by` account, so a dependant's
+the period and has ended. A booking cancelled after it had started counts too, whoever freed the court, because it
+was played or forfeited, as a paid one is. It does not count when the club names a reason for the
+cancellation, such as the weather, because then the club answers for it. A
+release records `OTHER` when the court or card was out of service, so nobody owes a fee for a court they
+could not play. The first cancellation stands, so the
+club cannot add a reason to one that is already made. The fee belongs to the booking's `booked_by` account, so a dependant's
 booking is listed under the dependant. Sums are per currency, never converted. Guest places of a
 pseudonymised booking, or of a booking whose account is anonymised, are only counted as unassigned.
 The period is refused with its own `treasury.guestFees.*` codes. The CSV download carries one member
@@ -686,7 +688,7 @@ calendar and are not. `NO_COURT_BOOKING`, `MAX_BOOKING_DURATION`, `MIN_BOOKING_D
 `WEEKLY_BOOKED_HOURS` measures the club-local week, Monday 00:00 to Monday 00:00 in the club time
 zone. It sums the confirmed and pending bookings the member booked on cards that count against
 limits, each with its duration once whatever the number of courts, by the week its start falls in,
-and also one the member cancelled after it had started. A booking on a card that does not count against limits is not judged. Bookings judged together, such
+and also one cancelled after it had started, unless the club named a reason for it. A booking on a card that does not count against limits is not judged. Bookings judged together, such
 as the occurrences of a series, count for each other, and a move leaves the moved bookings out of
 the week they leave. The booking grid lock serialises the check with the write, so concurrent
 requests cannot together pass the limit. Taking a waitlist offer is a booking and is judged like
@@ -714,7 +716,7 @@ booking on a card that counts against limits whose start lies that long in the p
 checked in, frees its courts under the booking grid lock and records the release. The booker and
 every player with an account receive one `BOOKING_RELEASED` message, because only the booker can
 check in and a player at the court would otherwise not learn why it is gone. A release is not
-a no-show. A board lifts a person's counting no-shows: they stay recorded and stop counting, which
+a no-show, but the guest fee and the hours of the booking stay with the booker. A board lifts a person's counting no-shows: they stay recorded and stop counting, which
 lifts a `NO_SHOW_LIMIT` refusal.
 
 A booking request authenticates and authorizes, validates the request, evaluates all rules, writes

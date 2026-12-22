@@ -62,8 +62,7 @@ class BookingLedgerService implements BookingLedger {
                             SELECT b.id, b.booked_by FROM booking b
                             JOIN court_allocation a ON a.booking_id = b.id
                             WHERE b.status = 'CONFIRMED'
-                               OR (b.status = 'CANCELLED' AND b.cancelled_by = b.booked_by
-                                   AND b.cancellation_reason IS DISTINCT FROM 'PAYMENT_EXPIRED')
+                               OR (b.status = 'CANCELLED' AND b.cancellation_reason IS NULL)
                             GROUP BY b.id, b.booked_by
                             HAVING (b.status = 'CONFIRMED' OR b.cancelled_at >= min(a.starts_at))
                                AND min(a.starts_at) >= :from AND min(a.starts_at) < :to AND max(a.ends_at) <= :now
