@@ -68,8 +68,9 @@ web packages, the identity module's internals, the security-assessment seeder an
 application configuration, `security/`, `deploy/`, the security tools, `tools/courtside.mjs`, both
 Dockerfiles, `pom.xml`, this workflow and the actions its job uses), an unknown or structural change,
 the `ci:full` label or a failed classification. A migration alone does not start it, so a migration
-that breaks the assessment's seeder surfaces in the nightly. The nightly and every candidate call
-the gates without that input and always run it.
+that breaks the assessment's seeder surfaces in the nightly. The nightly calls the
+gates without that input and always runs it. A candidate switches it off and relies on the assessment of
+a recent nightly.
 `installed-upgrade` repeats the nightly qualification's installed update: the launcher of a 0.1.0
 nightly installs an instance on the candidate image, and the candidate's launcher updates it. The launcher pulls the official
 `ghcr.io/jegr78/courtside@sha256:…` name, so `tools/installed-upgrade-gate.mjs` serves the loaded
@@ -362,7 +363,6 @@ tag; `release.yml` answers the tag and publishes exactly what was qualified.
 | `tag` | Writes `v<version>` at the qualified commit through the release token, marks the release pull request `autorelease: tagged` and removes the version's anchors. An existing tag is accepted only where it already names the qualified commit, so a re-run completes and a tag never moves |
 | `candidate` | In `release.yml`: the tag sits on the branch its version belongs to, names the version the commit records and belongs to the newest published line, and the newest release-mode candidate evidence for that commit verifies, including the archive's checksum |
 | `publish` | The qualified manifests are signed with cosign and given SBOMs and provenance attestations; the draft release receives the candidate's archive, notes and security record, the version tags are pushed, and only then is the release made visible |
-| `plan-sync` | The release plan's status comment is synchronized with the release just published |
 
 `publish` retags the manifest that `qualify` proved, by the digest the evidence names. Nothing is
 built between qualification and publication, so the digest a club pulls is the digest that was
@@ -517,8 +517,8 @@ carry a `Release-As:` footer: release-please would read it on the branch and pro
 workflows it calls run tools at the release commit. Every tool those workflows name is therefore
 ported to each maintained release branch with the change that starts calling it. The candidate's
 `select` job refuses a commit that lacks one and names it. The tag push runs `release.yml`, together
-with `release-plan-sync.yml` and the `tool-dependencies` and `leading-node` actions, from the tagged
-commit, not from `main`. A release branch therefore carries main's copies of all four, and `select`
+with the `tool-dependencies` and `leading-node` actions, from the tagged
+commit, not from `main`. A release branch therefore carries main's copies of all three, and `select`
 refuses a candidate whose copy differs and names the path. `leading-node` reads the Node release from
 the `node:<x.y.z>-alpine@sha256` images in `deploy/`, so a branch that ports it ports that tag form
 with it.
@@ -613,14 +613,7 @@ An operator step that changes no published surface carries no footer, so nothing
 step is listed below for its release, and whoever publishes that release adds it to the body under
 *Upgrade notes* with `gh release edit`. Remove an entry once its release is published.
 
-**0.4.0.** For `full-self-hosted` installations:
-
-> Courtside 0.4.0 ships Stalwart 1.0, which cannot read the 0.16 mail stores. Update with
-> `--mail-store-transition reinitialize`, which starts fresh mail stores: old messages, queued
-> deliveries, manually created accounts and settings are not copied, and the new DKIM key needs new
-> DNS records. The launcher supports this only from Stalwart 0.16.27, so an installation on Courtside
-> 0.1.0 or 0.2.0 updates to 0.3.0 first. `deploy/guides/stalwart.md` describes the procedure and how
-> to abandon an interrupted attempt.
+No release waits for such a step.
 
 The `upgrade` gate executes the origins the release resolved from the published release history, so
 a release that breaks one of those is refused, but only those. The same job runs every night from a

@@ -260,15 +260,3 @@ test("given no release passes upgrade origins, when the gates run at night, then
   assert.equal(gates.jobs["upgrade-origins"].steps.find((step) => step.id === "resolve").shell, "bash",
     "GitHub adds pipefail only to an explicit bash shell, so a failed registry request would read as bad JSON");
 });
-
-test("given a published release, when it finishes, then the release plan is synchronized by the release itself",
-  () => {
-    // given
-    const jobs = yaml.load(workflow).jobs;
-
-    // when / then
-    assert.equal(jobs["plan-sync"].uses, "./.github/workflows/release-plan-sync.yml",
-      "a release published with the workflow token triggers no release event");
-    assert.equal(jobs["plan-sync"].needs, "publish");
-    assert.equal(jobs["plan-sync"].permissions.issues, "write");
-  });

@@ -19,7 +19,7 @@ const stepsText = (job) => yaml.dump(job.steps ?? [], { lineWidth: -1 });
 
 test("given a release tag, when the release runs, then it promotes the candidate and builds nothing again", () => {
   // when / then
-  assert.deepEqual(Object.keys(release.jobs), ["candidate", "publish", "plan-sync"],
+  assert.deepEqual(Object.keys(release.jobs), ["candidate", "publish"],
     "a build, browser, image, qualify or gates job in release.yml repeats what the candidate already proved");
   assert.doesNotMatch(releaseText, /docker\/build-push-action|\.\/mvnw|release-gates\.yml|test:e2e|github\/codeql-action/,
     "the tag run neither builds an image nor runs a test suite or gate");

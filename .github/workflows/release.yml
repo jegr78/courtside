@@ -289,10 +289,3 @@ jobs:
             "(rekor.sigstore.dev), wait until it answers again and choose Re-run failed jobs on" \
             "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Nothing is rebuilt;" \
             "the candidate's digests are promoted again."
-
-  plan-sync:
-    needs: publish
-    permissions:
-      contents: read
-      issues: write
-    uses: ./.github/workflows/release-plan-sync.yml

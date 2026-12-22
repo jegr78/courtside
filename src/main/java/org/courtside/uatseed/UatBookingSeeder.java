@@ -334,7 +334,7 @@ class UatBookingSeeder {
         boolean courtConflict = jdbc.sql("""
                 SELECT EXISTS (
                     SELECT 1 FROM court_allocation
-                    WHERE court_id IN (:courtIds) AND status = 'CONFIRMED'
+                    WHERE court_id IN (:courtIds) AND status <> 'CANCELLED'
                       AND starts_at < :endsAt AND ends_at > :startsAt
                 )
                 """).param("courtIds", booking.courts()).param("startsAt", Timestamp.from(booking.startsAt()))
@@ -352,7 +352,7 @@ class UatBookingSeeder {
                     JOIN booking existing_booking ON existing_booking.id = participant.booking_id
                     JOIN court_allocation allocation ON allocation.booking_id = existing_booking.id
                     WHERE card.id = :cardId AND card.capacity IS NOT NULL
-                      AND existing_booking.status = 'CONFIRMED' AND allocation.status = 'CONFIRMED'
+                      AND existing_booking.status <> 'CANCELLED' AND allocation.status <> 'CANCELLED'
                       AND allocation.starts_at < :endsAt AND allocation.ends_at > :startsAt
                     GROUP BY card.capacity
                     HAVING count(DISTINCT existing_booking.id) >= card.capacity

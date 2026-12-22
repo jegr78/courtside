@@ -6,8 +6,8 @@ three as bookings and uses the booking type to apply the correct rules.
 
 Java 25, Spring Boot 4.2, Spring Modulith, PostgreSQL 19. Licensed under AGPL-3.0.
 
-**Status:** Courtside has no tagged release yet. The reference deployment in [`deploy/`](deploy/)
-expects a published image, so run Courtside from source until the first release.
+**Status:** [Releases](https://github.com/jegr78/courtside/releases) carry a deployment archive and a
+signed image. [`deploy/`](deploy/) describes how a club installs one.
 
 ## Requirements
 
