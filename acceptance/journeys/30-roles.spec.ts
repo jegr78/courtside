@@ -9,6 +9,7 @@ import { step } from "../lib/steps";
 import { addPartner, bookAt, cancelQuietly, discovery, onDesksAndTablet, projectName } from "../lib/journey";
 import type { PersonaKey } from "../lib/context";
 import { answers } from "../lib/core.mjs";
+import { adminLinks } from "../lib/surfaces.mjs";
 
 test.beforeEach(() => { test.skip(!onDesksAndTablet(), "role journeys run on desks, tablet and one phone"); });
 
@@ -196,17 +197,22 @@ test("given a member booking, when the groundskeeper plans a closure over it, th
   }
 });
 
-test("given the treasurer, when the administration area is opened, then what the role sees is recorded", async ({ browser }) => {
+test("given the treasurer, when the administration area is opened, then it offers the money pages and nothing of the board", async ({ browser }) => {
   // given
   const page = await openAs(browser, "treasurer");
   try {
-    // when / then — what the role sees is captured and recorded
-    const link = page.getByTestId("administration-link");
-    if (await link.isVisible()) {
-      await link.click();
-      await page.waitForLoadState("networkidle");
-      await capture(page, "administration");
-    }
+    // when
+    await page.getByTestId("administration-link").click();
+    await expect(page.getByTestId("admin-navigation")).toBeVisible();
+    await capture(page, "administration");
     await recordSurfaces(page, "treasurer");
+
+    // then
+    const offered = adminLinks(await page.getByTestId("admin-navigation").locator("a[data-testid]")
+      .evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("data-testid"))));
+    const money = ["admin-guest-fees-link", "admin-credit-link", "admin-paypal-link"];
+    expect(offered, "product: the treasurer reaches the money pages").toEqual(expect.arrayContaining(money));
+    expect(offered.filter((link) => ![...money, "admin-appointments-link"].includes(link)),
+      "product: the treasurer sees no page of the board").toEqual([]);
   } finally { await page.context().close(); }
 });

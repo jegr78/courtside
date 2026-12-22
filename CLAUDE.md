@@ -476,8 +476,7 @@ is now public enough to need.
 ## The tracker
 
 The rules for the project board, parent issues, sub-issues and tracker labels live in
-`docs/tracker.md`. Read it before changing an issue, its board status or a parent. Never edit the
-generated status comment on the release parent; `tools/release-plan-sync.mjs` owns it.
+`docs/tracker.md`. Read it before changing an issue, its board status or a parent.
 
 ## The design specification
 

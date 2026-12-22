@@ -1,6 +1,8 @@
 import { expect, test } from "../../fixtures";
 import { activate, openTheApplication, reachAdministration, rewrite, signIn, walks } from "../../journey-walking";
 
+const MEMBER_WITH_AN_ACCOUNT = "00000000-0000-0000-0000-000000000101";
+
 test("given a board that wants to know who turns up, when they switch attendance on with a release time and read a member's no-shows, then both are settings and records the board keeps in the product",
   walks("session-and-own-account", "attendance-and-no-shows"), async ({ page, language }) => {
     // given
@@ -26,12 +28,13 @@ test("given a board that wants to know who turns up, when they switch attendance
     // when — the board opens a member and reads what still counts against them
     await reachAdministration(page, "admin-roster-link");
     await expect(page.getByTestId("admin-roster-view")).toBeVisible();
-    await activate(page.locator('[data-testid^="person-link-"]').first());
+    await rewrite(page.getByTestId("roster-search"), "Jane Doe");
+    await activate(page.getByTestId("roster-search-submit"));
+    await activate(page.getByTestId(`person-link-${MEMBER_WITH_AN_ACCOUNT}`));
 
     // then
     await expect(page.getByTestId("admin-person-view")).toBeVisible();
-    await expect(page.getByTestId("person-no-shows")
-      .or(page.getByTestId("account-needs-address")).or(page.getByTestId("create-account")).first()).toBeVisible();
+    await expect(page.getByTestId("no-shows-none")).toBeVisible();
 
     // when — and switches it off again, which frees nothing and counts nothing
     await reachAdministration(page, "admin-deadlines-link");

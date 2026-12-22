@@ -1,11 +1,10 @@
 import { test, expect } from "@playwright/test";
-import { appendFileSync } from "node:fs";
 import { capture } from "../lib/checks";
 import { openAs, reauthenticateIfAsked } from "../lib/session";
 import { step } from "../lib/steps";
 import { discovery, disposableRecord, onDesksAndTablet, projectName } from "../lib/journey";
 import { adminPost, adminPut, anonymousApi, apiAs } from "../lib/api";
-import { config, persona, runPath } from "../lib/context";
+import { config, persona } from "../lib/context";
 import type { Page } from "@playwright/test";
 import { latestMailTo, mailAvailable, mailsTo, type Mail } from "../lib/mail";
 import { recordCreated } from "../lib/ledger";
@@ -34,16 +33,11 @@ test("when the admin visits every administration page, then each renders", async
         const href = await destination.getAttribute("href");
         await destination.click();
         const target = new RegExp(`${(href ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
-        const reached = await expect(page).toHaveURL(target, { timeout: 3_000 }).then(() => true, () => false);
-        if (!reached && href) {
-          appendFileSync(runPath("observations.jsonl"), JSON.stringify({ project: test.info().project.name, test: link, note: "menu link did not navigate, page opened by URL (see M2)" }) + "\n");
-          await page.goto(href);
-        }
-        const arrived = await expect.poll(async () => {
+        await expect(page, `product: ${link} opens its page`).toHaveURL(target, { timeout: 15_000 });
+        await expect.poll(async () => {
           const heading = (await page.locator("main h1, main h2").first().textContent().catch(() => "")) ?? "";
           return heading !== "" && heading !== previousHeading;
-        }, { timeout: 15_000 }).toBe(true).then(() => true, () => false);
-        if (!arrived) appendFileSync(runPath("observations.jsonl"), JSON.stringify({ project: test.info().project.name, test: link, note: "page heading unchanged 15 s after navigation" }) + "\n");
+        }, { message: `product: ${link} shows its own heading`, timeout: 15_000 }).toBe(true);
         previousHeading = (await page.locator("main h1, main h2").first().textContent().catch(() => "")) ?? "";
         await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined);
         await capture(page, link.replace(/^admin-|-link$/g, ""));

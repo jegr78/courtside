@@ -2,10 +2,10 @@
 
 ## Supported versions
 
-No version is tagged or published yet, so nothing is under maintenance. Once a release exists,
-this section will name which versions receive security fixes.
+The newest published minor release receives security fixes as patch releases. An older line receives
+none, so a club updates to the newest release. A release candidate is replaced by the next one.
 
-Until then, security fixes land on `main` and are described in the commit that carries them.
+Fixes land on `main` as well and are described in the commit that carries them.
 
 ## Reporting a vulnerability
 
@@ -37,7 +37,6 @@ a working example.
 
 These are absent by design decision or by not being built yet, so they need no report:
 
-- No multi-factor authentication.
 - The first admin account comes from one-time bootstrap environment variables; the README
   documents the forced password-change flow and the manual SQL alternative.
 - `GET /api/source` names the commit an instance is running, without a login. Fixes land on `main`

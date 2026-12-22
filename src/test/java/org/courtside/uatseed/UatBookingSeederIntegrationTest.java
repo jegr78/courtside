@@ -118,6 +118,27 @@ class UatBookingSeederIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void givenAnUnpaidBookingOnAPlannedSlot_whenSeeding_thenItCountsAsAConflictAndTheRestIsWritten() {
+        // given
+        for (String firstName : List.of("Morgan", "Taylor", "Jordan", "Casey")) {
+            createIdentity(firstName, "Member", Set.of(Role.MEMBER));
+        }
+        facility.createCourt(1, "First court");
+        createExistingBooking();
+        jdbc.sql("UPDATE booking SET status = 'PENDING_PAYMENT', payment_expires_at = created_at WHERE id = :id")
+                .param("id", EXISTING_BOOKING).update();
+        jdbc.sql("UPDATE court_allocation SET status = 'PENDING_PAYMENT' WHERE booking_id = :id")
+                .param("id", EXISTING_BOOKING).update();
+
+        // when
+        UatBookingSeedReport report = seeder(true).seed();
+
+        // then
+        assertThat(report.conflicts()).as("the held court is taken").isOne();
+        assertThat(report.inserted()).isPositive();
+    }
+
+    @Test
     void givenAnExistingSeed_whenTheWindowAdvances_thenSeriesRulesAndBookingsExtendConsistently() {
         // given
         createIdentity("Taylor", "Trainer", Set.of(Role.TRAINER));

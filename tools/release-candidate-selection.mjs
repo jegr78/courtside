@@ -9,11 +9,11 @@ import {
 } from "./release-line.mjs";
 import { parseNameStatus, releaseVersionFiles } from "./test-profile-classifier.mjs";
 
-const releaseWorkflows = ["release-candidate.yml", "release-gates.yml", "release.yml", "release-plan-sync.yml"]
+const releaseWorkflows = ["release-candidate.yml", "release-gates.yml", "release.yml"]
   .map((name) => `.github/workflows/${name}`);
 
 // A tag push runs these from the tagged commit, so a release line must carry main's copies.
-const tagRunDefinitions = [".github/workflows/release.yml", ".github/workflows/release-plan-sync.yml",
+const tagRunDefinitions = [".github/workflows/release.yml",
   ".github/actions/tool-dependencies", ".github/actions/leading-node"];
 
 const commitPattern = /^[a-f0-9]{40}$/;
