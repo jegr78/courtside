@@ -21,7 +21,6 @@ const germanFiles = [
   "site/index.md",
   "site/member-guide.md",
   "site/board-guide.md",
-  "src/main/resources/messages_de.properties",
   "src/main/resources/mail_de.properties",
 ];
 
@@ -51,8 +50,6 @@ test("given maintained documentation and user copy, then it avoids typographic A
     "deploy/README.md",
     "frontend/src/locales/de.ts",
     "frontend/src/locales/en.ts",
-    "src/main/resources/messages.properties",
-    "src/main/resources/messages_de.properties",
     "src/main/resources/mail.properties",
     "src/main/resources/mail_de.properties",
     ...markdownFiles("docs/"),

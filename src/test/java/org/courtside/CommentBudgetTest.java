@@ -32,6 +32,8 @@ class CommentBudgetTest {
     // A required marker begins its own comment.
     private static final Pattern MARKER = Pattern.compile("//\\s*(given|when|then)\\b.*");
 
+    private static final Pattern JAVA_BLOCK = Pattern.compile("^[ \\t]*/\\*.*?\\*/", Pattern.DOTALL | Pattern.MULTILINE);
+
     private static final Pattern XML_COMMENT = Pattern.compile("<!--.*?-->", Pattern.DOTALL);
 
     @Test
@@ -43,7 +45,10 @@ class CommentBudgetTest {
         for (Path root : ROOTS) {
             try (Stream<Path> sources = Files.walk(root)) {
                 sources.filter(Files::isRegularFile).sorted()
-                        .forEach(path -> collectLineComments(path, tooLong));
+                        .forEach(path -> {
+                            collectLineComments(path, tooLong);
+                            collectJavaBlocks(path, tooLong);
+                        });
             }
         }
         collectXmlComments(Path.of("pom.xml"), tooLong);
@@ -78,6 +83,16 @@ class CommentBudgetTest {
             report(source, index - run + 1, run, tooLong);
             run = isComment ? 1 : 0;
         }
+    }
+
+    private static void collectJavaBlocks(Path source, List<String> tooLong) {
+        if (!source.toString().endsWith(".java")) {
+            return;
+        }
+        String content = readContent(source);
+        JAVA_BLOCK.matcher(content).results().forEach(block -> report(source,
+                (int) content.substring(0, block.start()).lines().count() + 1,
+                (int) block.group().lines().filter(line -> !line.replaceAll("[/*\\s]", "").isEmpty()).count(), tooLong));
     }
 
     private static void collectXmlComments(Path source, List<String> tooLong) {

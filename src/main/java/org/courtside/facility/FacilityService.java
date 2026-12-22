@@ -57,6 +57,8 @@ public class FacilityService {
     private static final LocalDate LATEST_START = LocalDate.of(9999, 12, 31);
     private static final int AVAILABILITY_NAME_LENGTH = 80;
     private static final String UNIQUE_ACCESS_POINT_NAME = "access_point_unique_name";
+    private static final String PERIOD_OVERLAP = "opening_period_no_overlap";
+    private static final String CLOSURE_OVERLAP = "court_closure_no_overlap";
     private static final int ACCESS_POINT_NAME_LENGTH = 60;
     private static final Pattern LOXONE_GROUP = Pattern.compile(
             "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{16}");
@@ -587,7 +589,7 @@ public class FacilityService {
         try {
             periods.saveAndFlush(row);
         } catch (DataIntegrityViolationException e) {
-            throw overlapOr(e, "opening_period_no_overlap");
+            throw overlapOr(e, PERIOD_OVERLAP);
         }
         OpeningPeriod saved = row.toPeriod();
         events.publishEvent(new FacilityEvent.OpeningPeriodSet(
@@ -625,7 +627,7 @@ public class FacilityService {
         try {
             closures.saveAndFlush(row);
         } catch (DataIntegrityViolationException e) {
-            throw overlapOr(e, "court_closure_no_overlap");
+            throw overlapOr(e, CLOSURE_OVERLAP);
         }
         CourtClosure saved = row.toClosure();
         events.publishEvent(new FacilityEvent.CourtClosureSet(

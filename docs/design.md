@@ -130,7 +130,7 @@ English is used for code, API fields, schema objects and technical documentation
 default user language and English is also shipped. An account stores its language. The instance
 default applies before an account chooses one.
 
-The supported locale set is derived from the frontend, application messages, mail templates and
+The supported locale set is derived from the frontend manifest, the mail templates and the
 seed bundles. Startup fails when those sets differ. `GET /api/public/config` publishes the result.
 
 Booking cards, participant cards, rule sets and membership types have one club-wide name. They are

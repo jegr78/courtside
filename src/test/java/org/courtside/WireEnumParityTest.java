@@ -1,68 +1,97 @@
 package org.courtside;
 
-import org.courtside.api.ApiCancelScope;
-import org.courtside.api.ApiCredentialState;
-import org.courtside.api.ApiDayOfWeek;
-import org.courtside.api.ApiImportAccountOutcome;
-import org.courtside.api.ApiMessageKind;
-import org.courtside.api.ApiMessageState;
-import org.courtside.api.ApiOpeningPeriodKind;
-import org.courtside.api.ApiRole;
-import org.courtside.api.ApiRuleParameterKind;
-import org.courtside.api.ApiRuleType;
-import org.courtside.booking.series.CancelScope;
-import org.courtside.dataexchange.ResolvedChangeSet;
-import org.courtside.facility.OpeningPeriod;
-import org.courtside.identity.CredentialState;
-import org.courtside.identity.Role;
-import org.courtside.notification.MessageKind;
-import org.courtside.notification.MessageState;
-import org.courtside.rules.RuleType;
-import org.courtside.rules.internal.RuleParameters;
+import org.courtside.payment.internal.PayPalRefunds;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.DayOfWeek;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
-
-import static java.util.stream.Collectors.toSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// These enums exist twice, in the domain and hand-written in the document.
 class WireEnumParityTest {
 
+    private static final String GENERATED = "org.courtside.api.";
+
+    // Fixed by another standard, or a choice only the document names.
+    private static final Set<String> WITHOUT_A_DOMAIN_ENUM = Set.of("ApiBrowserFamily", "ApiCreditEntryRequestKind",
+            "ApiMessageTemplateLanguage", "ApiRegistrationRequest$LanguageEnum",
+            "ApiSourceOffer$EnvironmentEnum", "ApiSubjectAccessGuardianship$RoleEnum", "ApiWebManifest$DisplayEnum",
+            "ApiWebManifestIcon$PurposeEnum");
+
     @Test
-    void whenComparingEveryEnumTheDocumentDeclares_thenItNamesExactlyWhatTheDomainKnows() {
-        assertParity("Role", ApiRole.values(), ApiRole::getValue, Role.values());
-        assertParity("RuleType", ApiRuleType.values(), ApiRuleType::getValue, RuleType.values());
-        assertParity("RuleParameterKind", ApiRuleParameterKind.values(),
-                ApiRuleParameterKind::getValue, RuleParameters.Kind.values());
-        assertParity("CancelScope", ApiCancelScope.values(), ApiCancelScope::getValue,
-                CancelScope.values());
-        assertParity("DayOfWeek", ApiDayOfWeek.values(), ApiDayOfWeek::getValue, DayOfWeek.values());
-        assertParity("MessageState", ApiMessageState.values(), ApiMessageState::getValue,
-                MessageState.values());
-        assertParity("MessageKind", ApiMessageKind.values(), ApiMessageKind::getValue,
-                MessageKind.values());
-        assertParity("ImportAccountOutcome", ApiImportAccountOutcome.values(),
-                ApiImportAccountOutcome::getValue, ResolvedChangeSet.AccountOutcome.values());
-        assertParity("CredentialState", ApiCredentialState.values(), ApiCredentialState::getValue,
-                CredentialState.values());
-        assertParity("OpeningPeriodKind", ApiOpeningPeriodKind.values(), ApiOpeningPeriodKind::getValue,
-                OpeningPeriod.Kind.values());
+    void whenReadingEveryEnumTheDocumentDeclares_thenADomainEnumHasExactlyItsConstants() throws Exception {
+        // given
+        List<Class<?>> enums = enums();
+        Set<Set<String>> domain = Stream.concat(Stream.of(DayOfWeek.class),
+                        enums.stream().filter(type -> !type.getName().startsWith(GENERATED)))
+                .map(type -> names(type)).collect(Collectors.toSet());
+        domain.add(refundBlocks());
+        List<Class<?>> documented = enums.stream().filter(type -> type.getName().startsWith(GENERATED)).toList();
+
+        // when
+        TreeSet<String> unmatched = new TreeSet<>();
+        for (Class<?> type : documented) {
+            Set<String> onTheWire = new TreeSet<>();
+            for (Object constant : type.getEnumConstants()) {
+                onTheWire.add(String.valueOf(type.getMethod("getValue").invoke(constant)));
+            }
+            String name = type.getName().substring(GENERATED.length());
+            if (!name.startsWith("ApiWebAuthn") && !domain.contains(onTheWire)) {
+                unmatched.add(name);
+            }
+        }
+
+        // then
+        assertThat(documented).as("the generated enums are read whole").hasSizeGreaterThan(40);
+        assertThat(unmatched).as("a value only the document knows is a 500 waiting to happen, and one only the domain"
+                + " knows cannot be reached through the API").containsExactlyInAnyOrderElementsOf(WITHOUT_A_DOMAIN_ENUM);
     }
 
-    private static <T> void assertParity(
-            String name, T[] documented, Function<T, String> wireValue, Enum<?>[] domain) {
-        Set<String> onTheWire = Stream.of(documented).map(wireValue).collect(toSet());
-        Set<String> inTheDomain = Stream.of(domain).map(Enum::name).collect(toSet());
+    private static Set<String> refundBlocks() throws IllegalAccessException {
+        Set<String> blocks = new TreeSet<>();
+        for (Field field : PayPalRefunds.class.getDeclaredFields()) {
+            if (field.getType() == String.class && Modifier.isStatic(field.getModifiers())) {
+                field.setAccessible(true);
+                blocks.add((String) field.get(null));
+            }
+        }
+        return blocks;
+    }
 
-        assertThat(onTheWire)
-                .as("%s in the API document must name exactly the constants the domain has:"
-                        + " a value only the document knows is a 500 waiting to happen, and one"
-                        + " only the domain knows cannot be reached through the API at all", name)
-                .isEqualTo(inTheDomain);
+    private static Set<String> names(Class<?> type) {
+        return Arrays.stream(type.getEnumConstants()).map(constant -> ((Enum<?>) constant).name())
+                .collect(Collectors.toSet());
+    }
+
+    private static List<Class<?>> enums() throws IOException, URISyntaxException {
+        Path root = Path.of(CourtsideApplication.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        List<Class<?>> found = new ArrayList<>();
+        try (Stream<Path> files = Files.walk(root.resolve("org/courtside"))) {
+            for (Path file : files.filter(path -> path.toString().endsWith(".class")).toList()) {
+                String name = root.relativize(file).toString().replace(java.io.File.separatorChar, '.');
+                try {
+                    Class<?> type = Class.forName(name.substring(0, name.length() - ".class".length()), false,
+                            WireEnumParityTest.class.getClassLoader());
+                    if (type.isEnum()) {
+                        found.add(type);
+                    }
+                } catch (LinkageError | ClassNotFoundException optionalDependencyMissing) {
+                    continue;
+                }
+            }
+        }
+        return found;
     }
 }

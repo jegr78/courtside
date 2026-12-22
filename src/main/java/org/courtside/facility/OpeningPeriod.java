@@ -10,9 +10,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Dates from {@code startsOn} to {@code endsOn}, both inclusive, whose hours replace the weekly
- * opening hours. A holiday replaces a season on the days both cover; a weekday without a window
- * is closed.
+ * Dates from {@code startsOn} to {@code endsOn}, both inclusive, whose hours replace the weekly ones.
+ * A holiday goes before a season, and a weekday without a window is closed.
  */
 public record OpeningPeriod(UUID id, Kind kind, String name, LocalDate startsOn, LocalDate endsOn,
                             Map<DayOfWeek, OpeningWindow> days) {
