@@ -28,6 +28,12 @@ public class BookingAccessControl {
         requireRoleManagementAccess(booking, actor, actorRoles);
     }
 
+    /** Whether the roles reach the booking even when its booker holds them. */
+    public boolean managesForTheClub(Booking booking, Set<Role> roles) {
+        return roles.contains(Role.ADMIN)
+                || cards.requireCard(booking.getCardId()).permitsManagement(BookingCard.managementRoles(roles));
+    }
+
     public void requireRoleManagementAccess(Booking booking, UUID actor, Set<Role> actorRoles) {
         if (actor == null || actorRoles == null) {
             throw new IllegalStateException("Booking management requires an authenticated actor");

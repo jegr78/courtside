@@ -12,6 +12,7 @@ import { useReportedFailure } from "../failures/useReportedFailure";
 import { dateInTimeZone, formatBookingPeriod, formatBookingTimeRange } from "../time/clubZone";
 import { dateTimeFormatter } from "../time/dateTimeFormatter";
 import { CancelDialog, ManagedAppointmentDialog, MoveDialog } from "./AppointmentDialogs";
+import { CorrectionDialog } from "./CorrectionDialog";
 import { SeriesCreatedNotice, SeriesForm } from "./SeriesForm";
 
 const PAGE_SIZE = 20;
@@ -37,6 +38,7 @@ export function AdminManagedAppointmentsView({ managesAppointments, createsSerie
   const [detail, setDetail] = useState<ManagedAppointment>();
   const [cancelling, setCancelling] = useState<ManagedAppointment>();
   const [moving, setMoving] = useState<ManagedAppointment>();
+  const [correcting, setCorrecting] = useState<ManagedAppointment>();
   const [maxBookingMinutes, setMaxBookingMinutes] = useState<number>();
   const [success, setSuccess] = useState<{ testId: string; body: ReactNode }>();
   const [openActionsId, setOpenActionsId] = useState<string>();
@@ -116,6 +118,10 @@ export function AdminManagedAppointmentsView({ managesAppointments, createsSerie
     setSuccess(undefined);
     setCancelling(appointment);
   };
+  const startCorrecting = (appointment: ManagedAppointment) => {
+    setSuccess(undefined);
+    setCorrecting(appointment);
+  };
   const startMoving = (appointment: ManagedAppointment) => {
     setSuccess(undefined);
     setMoving(appointment);
@@ -185,12 +191,12 @@ export function AdminManagedAppointmentsView({ managesAppointments, createsSerie
             <ul className="divide-y border-t pl-4 sm:pl-8">{group.items.map((appointment) => <AppointmentRow key={appointment.id}
               appointment={appointment} courtNames={courtNames} locale={i18n.language} timeZone={timeZone}
               actionsOpen={openActionsId === appointment.id} toggleActions={setOpenActionsId} moveAvailable={courtsReady}
-              showDetail={setDetail} cancel={startCancelling} move={startMoving} t={t} />)}</ul>
+              showDetail={setDetail} cancel={startCancelling} move={startMoving} correct={startCorrecting} t={t} />)}</ul>
           </details>
           : <ul key={group.key} data-testid="managed-single-appointments" className="divide-y border-y">{group.items.map((appointment) => <AppointmentRow
             key={appointment.id} appointment={appointment} courtNames={courtNames} locale={i18n.language} timeZone={timeZone}
             actionsOpen={openActionsId === appointment.id} toggleActions={setOpenActionsId} moveAvailable={courtsReady}
-            showDetail={setDetail} cancel={startCancelling} move={startMoving} t={t} />)}</ul>)}
+            showDetail={setDetail} cancel={startCancelling} move={startMoving} correct={startCorrecting} t={t} />)}</ul>)}
       </div>)}
 
     {managesAppointments && nextCursor && <Button data-testid="managed-load-more" variant="secondary" className="mt-5" disabled={loadingMore}
@@ -201,6 +207,9 @@ export function AdminManagedAppointmentsView({ managesAppointments, createsSerie
       seriesBookings={appointments.filter((appointment) => appointment.seriesId === cancelling.seriesId && appointment.status === "CONFIRMED")}
       incompleteSeries={hasUnloadedOccurrences(cancelling, appointments, seriesFacts, nextCursor !== undefined)} timeZone={grid.timeZone} closed={() => setCancelling(undefined)}
       completed={async () => { setCancelling(undefined); await load(); setSuccess({ testId: "managed-success", body: t("booking.cancelledSuccess") }); }} />}
+    {correcting && <CorrectionDialog read={() => api.correctableBooking(correcting.id)} readCards={() => api.bookingCards()} save={(correction) => api.correctBooking(correcting.id, correction)}
+      closed={() => setCorrecting(undefined)}
+      completed={async () => { setCorrecting(undefined); await load(); setSuccess({ testId: "managed-success", body: t("booking.corrected") }); }} />}
     {grid && courtsReady && moving && <MoveDialog booking={moving} courts={courts} timeZone={grid.timeZone}
       maxBookingMinutes={maxBookingMinutes} closed={() => setMoving(undefined)}
       completed={async () => { setMoving(undefined); await load(); setSuccess({ testId: "managed-success", body: t("booking.moved") }); }} />}
@@ -209,11 +218,11 @@ export function AdminManagedAppointmentsView({ managesAppointments, createsSerie
 
 type Translate = ReturnType<typeof useTranslation>["t"];
 
-function AppointmentRow({ appointment, courtNames, locale, timeZone, actionsOpen, toggleActions, moveAvailable, showDetail, cancel, move, t }: {
+function AppointmentRow({ appointment, courtNames, locale, timeZone, actionsOpen, toggleActions, moveAvailable, showDetail, cancel, move, correct, t }: {
   appointment: ManagedAppointment; courtNames: Map<string, string>; locale: string; timeZone?: string;
   actionsOpen: boolean; toggleActions: (bookingId?: string) => void; moveAvailable: boolean;
   showDetail: (appointment: ManagedAppointment) => void; cancel: (appointment: ManagedAppointment) => void;
-  move: (appointment: ManagedAppointment) => void; t: Translate;
+  move: (appointment: ManagedAppointment) => void; correct: (appointment: ManagedAppointment) => void; t: Translate;
 }) {
   const actions = useRef<HTMLDetailsElement>(null);
 
@@ -263,6 +272,7 @@ function AppointmentRow({ appointment, courtNames, locale, timeZone, actionsOpen
         <div className="surface-raised absolute right-0 z-10 mt-1 rounded-lg border p-2 shadow-lg">
           <div className="grid gap-2">
             <Button variant="destructive" data-testid="managed-cancel" data-booking-id={appointment.id} className="whitespace-nowrap px-3 py-2" onClick={() => { toggleActions(); cancel(appointment); }}>{t("myBookings.cancel")}</Button>
+            <Button variant="secondary" data-testid="correct-booking" data-booking-id={appointment.id} className="whitespace-nowrap px-3 py-2" onClick={() => { toggleActions(); correct(appointment); }}>{t("myBookings.correct")}</Button>
             {appointment.seriesId && moveAvailable && <Button variant="secondary" data-testid="move-booking" data-booking-id={appointment.id} className="whitespace-nowrap px-3 py-2" onClick={() => { toggleActions(); move(appointment); }}>{t("myBookings.move")}</Button>}
           </div>
         </div>

@@ -1,5 +1,6 @@
 package org.courtside.booking;
 
+import org.courtside.booking.correction.BookingCorrectionService;
 import org.courtside.booking.internal.BookingNotFoundException;
 import org.courtside.booking.internal.DependantBookingNotHeldException;
 import org.courtside.identity.UserAccount;
@@ -37,7 +38,7 @@ class DependantBookingsTest {
                 .thenReturn(new GuardianDelegation.Delegation(guardian, dependant));
         when(booking.getBookedBy()).thenReturn(UUID.randomUUID());
         when(repository.findById(bookingId)).thenReturn(Optional.of(booking));
-        DependantBookings dependantBookings = new DependantBookings(delegation, bookings, repository, mock(CardService.class));
+        DependantBookings dependantBookings = new DependantBookings(delegation, bookings, repository, mock(CardService.class), mock(BookingCorrectionService.class));
 
         // when / then
         assertThatThrownBy(() -> dependantBookings.cancelFor(dependantPersonId, bookingId))

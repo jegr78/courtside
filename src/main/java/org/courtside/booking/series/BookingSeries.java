@@ -20,6 +20,7 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -87,6 +88,22 @@ public class BookingSeries {
         this.note = note;
         this.createdBy = createdBy;
         this.createdAt = createdAt;
+    }
+
+    public boolean changeCard(UUID cardId) {
+        if (cardId.equals(this.cardId)) {
+            return false;
+        }
+        this.cardId = cardId;
+        return true;
+    }
+
+    public boolean reword(String note) {
+        if (Objects.equals(this.note, note)) {
+            return false;
+        }
+        this.note = note;
+        return true;
     }
 
     public SeriesRule getRule() {

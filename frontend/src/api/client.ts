@@ -189,6 +189,8 @@ export type ManagedAppointmentView = components["schemas"]["ManagedAppointmentVi
 export type CancelScope = components["schemas"]["CancelScope"];
 export type CancellationReason = components["schemas"]["CancellationReason"];
 export type MoveRequest = components["schemas"]["MoveRequest"];
+export type CorrectableBooking = components["schemas"]["CorrectableBooking"];
+export type BookingCorrection = components["schemas"]["BookingCorrection"];
 export type MovePreview = components["schemas"]["MovePreview"];
 export type MoveExecuted = components["schemas"]["MoveExecuted"];
 export type JoinWaitlistRequest = components["schemas"]["JoinWaitlistRequest"];
@@ -921,6 +923,10 @@ export const api = {
     body: JSON.stringify(booking)
   }),
   bookingEligibility: () => request<BookingEligibility>("/api/booking-eligibility"),
+  correctableBooking: (bookingId: string) => request<CorrectableBooking>(`/api/bookings/${bookingId}`),
+  correctBooking: (bookingId: string, correction: BookingCorrection) => request<void>(`/api/bookings/${bookingId}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(correction)
+  }),
   cancelBooking: (bookingId: string, reason?: CancellationReason) => request<void>(
     `/api/bookings/${bookingId}?${new URLSearchParams(reason ? { reason } : {})}`, { method: "DELETE" }
   ),
@@ -954,6 +960,14 @@ export const api = {
       method: "POST",
       headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
       body: JSON.stringify(booking)
+    }
+  ),
+  correctableDependantBooking: (personId: string, bookingId: string) => request<CorrectableBooking>(
+    `/api/my/dependants/${personId}/bookings/${bookingId}`
+  ),
+  correctDependantBooking: (personId: string, bookingId: string, correction: BookingCorrection) => request<void>(
+    `/api/my/dependants/${personId}/bookings/${bookingId}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(correction)
     }
   ),
   cancelDependantBooking: (personId: string, bookingId: string) => request<void>(

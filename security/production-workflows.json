@@ -248,7 +248,11 @@
         "listDependantBookings",
         "listDependantBookingCards",
         "createDependantBooking",
-        "cancelDependantBooking"
+        "cancelDependantBooking",
+        "getCorrectableBooking",
+        "correctBooking",
+        "getCorrectableDependantBooking",
+        "correctDependantBooking"
       ],
       "backgroundEntryPoints": [
         "AccessCodeMailer#on(AccessGrantEvent.Installed)",
@@ -265,6 +269,8 @@
         "ParticipationMailer#on(PartnerJoined)",
         "PartnerSearchSweep#removeWhatNobodyCanTake",
         "ReminderMailer#on(BookingReminderDue)",
+        "CardChangeMailer#on(BookingCorrected)",
+        "CardChangeMailer#on(SeriesCorrected)",
         "SeriesMailer#on(SeriesCancelled)",
         "SeriesMailer#on(SeriesCreated)",
         "SeriesMailer#on(SeriesMoved)",
@@ -413,6 +419,7 @@
       "backgroundEntryPoints": [
         "DoorHoldService#on(AccountClosed)",
         "DoorHoldService#on(BookingCancelled)",
+        "DoorHoldService#on(BookingCorrected)",
         "DoorHoldService#on(BookingDisplaced)",
         "DoorHoldService#on(BookingReleased)",
         "DoorHoldService#on(CardEvent.BookingCardAvailabilityChanged)",
@@ -420,6 +427,7 @@
         "DoorHoldService#on(ParticipantWithdrew)",
         "DoorHoldService#on(RosterEvent.AccountAvailabilityChanged)",
         "DoorHoldService#on(SeriesCancelled)",
+        "DoorHoldService#on(SeriesCorrected)",
         "DoorHoldService#on(SeriesMoved)"
       ],
       "stateTransitions": [
@@ -562,6 +570,7 @@
         "AccessSignals#on(AccessGrantEvent.RetryRequested)",
         "AccessSignals#on(BookingCancelled)",
         "AccessSignals#on(BookingConfirmed)",
+        "AccessSignals#on(BookingCorrected)",
         "AccessSignals#on(BookingDisplaced)",
         "AccessSignals#on(BookingExtended)",
         "AccessSignals#on(BookingReleased)",
@@ -570,6 +579,7 @@
         "AccessSignals#on(FacilityEvent.AccessPointAvailabilityChanged)",
         "AccessSignals#on(FacilityEvent.AccessPointChanged)",
         "AccessSignals#on(SeriesCancelled)",
+        "AccessSignals#on(SeriesCorrected)",
         "AccessSignals#on(SeriesCreated)",
         "AccessSignals#on(SeriesMoved)",
         "AccessWorker#start"

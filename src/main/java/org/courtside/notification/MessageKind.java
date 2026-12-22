@@ -31,7 +31,8 @@ public enum MessageKind {
     MEMBERS_DOOR_CODE_CHANGED("members.doorCodeChanged", false, false),
     REGISTRATION_VERIFICATION("account.registrationVerification", false, true),
     REGISTRATION_NAME_TAKEN("account.registrationNameTaken", false, true),
-    PAYPAL_REFUNDED("payment.paypalRefunded", false, false);
+    PAYPAL_REFUNDED("payment.paypalRefunded", false, false),
+    BOOKING_CARD_CHANGED_BY_CLUB("booking.cardChangedByClub", false, false);
 
     private final String templateKey;
     private final boolean declinable;

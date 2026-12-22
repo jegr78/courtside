@@ -807,4 +807,22 @@ describe("AdminManagedAppointmentsView", () => {
     // then
     expect(await screen.findByTestId("managed-series-series-1")).toBeInTheDocument();
   });
+
+  it("given an appointment in the history, when the club corrects its note, then the change is sent and confirmed", async () => {
+    // given
+    vi.spyOn(api, "correctableBooking").mockResolvedValue({ bookingId: first.id, seriesId: null, note: "Old", guests: [], guestNamesOpen: true, cardId: "c1", cardLabel: "Member booking", cardOpen: true });
+    const correct = vi.spyOn(api, "correctBooking").mockResolvedValue(undefined);
+    show();
+    await userEvent.click(await screen.findByTestId("managed-view-HISTORY"));
+    await userEvent.click(within(await screen.findByTestId("managed-series-series-1")).getByTestId("managed-series-summary"));
+
+    // when
+    await userEvent.click(within(await screen.findByTestId(`booking-${first.id}`)).getByTestId("correct-booking"));
+    await userEvent.type(await screen.findByTestId("correct-note"), " and new");
+    await userEvent.click(screen.getByTestId("save-correction"));
+
+    // then
+    await waitFor(() => expect(correct).toHaveBeenCalledWith(first.id, { scope: "THIS", note: "Old and new" }));
+    expect(await screen.findByTestId("managed-success")).toBeVisible();
+  });
 });

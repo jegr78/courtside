@@ -14,17 +14,10 @@ import { Modal } from "../components/Modal";
 import { useReportedFailure } from "../failures/useReportedFailure";
 import { formatBookingPeriod, formatClockTime, formatTime } from "../time/clubZone";
 import { CancellationReasonField } from "./CancellationReasonField";
+import { ScopeFields } from "./ScopeFields";
 
 export type Appointment = PersonalBooking | ManagedAppointment;
 type Translate = ReturnType<typeof useTranslation>["t"];
-
-function ScopeFields({ scope, changed, t }: { scope: CancelScope; changed: (scope: CancelScope) => void; t: Translate }) {
-  return <fieldset className="grid gap-2"><legend className="font-semibold">{t("myBookings.scope")}</legend>
-    {(["THIS", "THIS_AND_FOLLOWING", "WHOLE_SERIES"] as CancelScope[]).map((value) => <label key={value} className="flex gap-2">
-      <input data-testid={`scope-${value}`} type="radio" name="scope" checked={scope === value} onChange={() => changed(value)} />{t(`myBookings.scope.${value}`)}
-    </label>)}
-  </fieldset>;
-}
 
 export function CancelDialog({ booking, seriesBookings, incompleteSeries, timeZone, now = new Date(), closed, completed, cancelOne }: { booking: Appointment; seriesBookings: Appointment[]; incompleteSeries: boolean; timeZone: string; now?: Date; closed: () => void; completed: () => Promise<void>; cancelOne?: () => Promise<void> }) {
   const { t, i18n } = useTranslation();

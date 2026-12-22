@@ -55,6 +55,12 @@ public class RulesTestFixture {
         return ruleSetId;
     }
 
+    public UUID ruleSetLimitingOpenBookings(String name, int limit) {
+        UUID ruleSetId = activeRuleSet(name);
+        rules.setRule(ruleSetId, RuleType.MAX_OPEN_BOOKINGS, Map.of("limit", limit));
+        return ruleSetId;
+    }
+
     public UUID ruleSetRequiringMinimumDuration(String name, int minDurationMinutes) {
         UUID ruleSetId = activeRuleSet(name);
         rules.setRule(ruleSetId, RuleType.MIN_BOOKING_DURATION, Map.of("minDurationMinutes", minDurationMinutes));

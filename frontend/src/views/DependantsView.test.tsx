@@ -74,6 +74,29 @@ describe("DependantsView", () => {
     expect(api.dependantNotifications, "an ungranted action is not even asked for").not.toHaveBeenCalled();
   });
 
+  it("given booking is granted, when a guardian corrects a booking, then it goes through the dependant and without the grant is not offered", async () => {
+    // given
+    vi.spyOn(api, "dependants").mockResolvedValue([john(["VIEW_BOOKINGS", "BOOK"]), mary]);
+    vi.spyOn(api, "dependantBookingCards").mockResolvedValue([]);
+    vi.spyOn(api, "correctableDependantBooking").mockResolvedValue({ bookingId: lesson.id, seriesId: null, note: null, guests: [], guestNamesOpen: true, cardId: "c1", cardLabel: "Member booking", cardOpen: true });
+    const correct = vi.spyOn(api, "correctDependantBooking").mockResolvedValue(undefined);
+    show();
+
+    // when
+    await userEvent.click(within(await screen.findByTestId(`booking-${lesson.id}`)).getByTestId("correct-booking"));
+    await userEvent.type(await screen.findByTestId("correct-note"), "Pick up at 7");
+    await userEvent.click(screen.getByTestId("save-correction"));
+
+    // then
+    await waitFor(() => expect(correct).toHaveBeenCalledWith("person-2", lesson.id, { scope: "THIS", note: "Pick up at 7" }));
+
+    // when
+    await userEvent.selectOptions(screen.getByTestId("dependant-choice"), mary.personId);
+
+    // then
+    expect(within(await screen.findByTestId(`booking-${lesson.id}`)).queryByTestId("correct-booking")).toBeNull();
+  });
+
   it("given cancelling is granted, when a booking of a series is cancelled, then only that booking goes without a reason and the list is read again", async () => {
     // given
     vi.spyOn(api, "dependants").mockResolvedValue([john(["VIEW_BOOKINGS", "CANCEL_BOOKINGS"])]);

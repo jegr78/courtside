@@ -304,6 +304,16 @@ Die konkrete Zahl steht in der Meldung. Ändere die markierten Angaben und sende
 
 ![Ein abgelehnter Buchungsdialog mit Meldungen an den betroffenen Feldern.](screenshots/de/refused-booking.png)
 
+## Notiz, Buchungsart oder Gastnamen ändern
+
+Unter *Meine Buchungen* öffnet *Ändern* die Notiz, die Art der Buchung und die Namen deiner Gäste. Bei einer Serie wählst du,
+ob Notiz und Buchungsart nur für diesen Termin, auch für die folgenden oder für die ganze Serie gelten. Die Zahl der Gäste bleibt
+gleich. Für eine neue Buchungsart gelten dieselben Regeln wie beim Buchen, und deine Gäste zahlen deren
+Gastgebühr. Hat die Buchung begonnen, ändert nur noch der Verein Buchungsart und Namen, die Notiz
+bleibt offen. Darfst du die Buchungen einer angehörigen Person ansehen und für sie buchen, änderst du dort auch ihre Buchungen.
+
+![Der Dialog zum Ändern eines Serientermins mit Geltungsbereich, Buchungsart und Notiz.](screenshots/de/correct-booking.png)
+
 ## Stornieren
 
 1. Öffne *Meine Buchungen*.

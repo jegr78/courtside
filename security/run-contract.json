@@ -13,7 +13,7 @@
     },
     "active": {
       "durationSeconds": 3600,
-      "requests": 10000,
+      "requests": 11000,
       "concurrency": 10,
       "generatedDataMegabytes": 100,
       "cpu": 4,

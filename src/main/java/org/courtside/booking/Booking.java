@@ -24,6 +24,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Currency;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -175,6 +176,20 @@ public class Booking implements Persistable<UUID> {
         this.movedBy = movedBy;
         this.movedAt = at;
         this.remindedAt = null;
+    }
+
+    /** Puts the booking on another card, whose fee its guests then owe. */
+    public void changeCard(UUID cardId, GuestFee guestFee) {
+        this.cardId = cardId;
+        participants.forEach(participant -> participant.owe(guestFee));
+    }
+
+    public boolean reword(String note) {
+        if (Objects.equals(this.note, note)) {
+            return false;
+        }
+        this.note = note;
+        return true;
     }
 
     public boolean cancel(UUID cancelledBy, Instant at, CancellationReason reason) {

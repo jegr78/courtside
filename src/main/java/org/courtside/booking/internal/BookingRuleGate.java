@@ -85,7 +85,12 @@ public class BookingRuleGate {
     }
 
     public void requireExtensionAllowed(BookingRuleCheck check) {
-        requireEmpty(ruleEngine.evaluateForAnExtension(contextOf(check), restrictionsApplyTo(check)));
+        requireEmpty(startedViolationsFor(check));
+    }
+
+    /** What the rules say about a booking whose start has passed already. */
+    public List<RuleViolation> startedViolationsFor(BookingRuleCheck check) {
+        return ruleEngine.evaluateForAnExtension(contextOf(check), restrictionsApplyTo(check));
     }
 
     public UUID personBehind(UUID accountId) {

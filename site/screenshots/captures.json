@@ -110,6 +110,14 @@
       }
     },
     {
+      "name": "correct-booking",
+      "surface": "correction-dialog",
+      "pages": {
+        "de": "site/member-guide.md",
+        "en": "site/en/member-guide.md"
+      }
+    },
+    {
       "name": "access-codes",
       "surface": "access-codes",
       "pages": {

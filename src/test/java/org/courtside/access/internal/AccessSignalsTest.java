@@ -60,6 +60,20 @@ class AccessSignalsTest extends AccessPassTestSupport {
     }
 
     @Test
+    void givenAnIdleWorker_whenABookingOrSeriesChangesToACardWithAccess_thenEachStartsAPass() {
+        // given
+        UUID series = createSeries();
+        UUID withAccess = cards.createBookingCard("Holiday camp", Set.of(Role.ADMIN), Set.of());
+        cards.letBookingsReceiveAccessCodes(withAccess, true);
+
+        // when / then
+        assertThat(passStartsAfter(() -> bookings.changeCard(bookings.firstOccurrenceOf(series), withAccess, account(),
+                Set.of(Role.ADMIN)))).as("one booking").isTrue();
+        assertThat(passStartsAfter(() -> bookings.changeCardAndNoteOfWholeSeries(series, withAccess, null, account(),
+                Set.of(Role.ADMIN)))).as("a series").isTrue();
+    }
+
+    @Test
     void givenAnIdleWorker_whenASeriesIsCreatedMovedAndCancelled_thenEachStartsAPass() {
         // given
         cards.letBookingsReceiveAccessCodes(TRAINING_CARD, true);

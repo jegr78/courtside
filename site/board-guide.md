@@ -35,7 +35,11 @@ Unter *Vereinstermine* stehen zunächst höchstens 20 anstehende Termine, der n�
 Buchungsart und lade weitere Treffer seitenweise nach. Geladene Termine derselben Serie sind
 eingeklappt zusammengefasst. Der Kopf einer Serie nennt ihren ersten und letzten Termin und zählt
 alle ihre Termine, auch die vergangenen und abgesagten, unabhängig davon, wie viele geladen sind.
-*Details* bleibt direkt erreichbar; *Stornieren* liegt unter *Aktionen*. Eine Buchung, die noch auf
+*Details* bleibt direkt erreichbar; *Stornieren* und *Ändern* liegen unter *Aktionen*. *Ändern* korrigiert
+die Notiz, die Art der Buchung und die Namen der Gäste, auch nach dem Termin. Änderst du die Buchungsart
+einer anderen Person, erhalten sie und ihre Mitspieler eine Nachricht. Gäste zahlen dann die Gastgebühr
+der neuen Buchungsart. Solange ein Termin läuft, wechselt er nicht auf eine Buchungsart, die gegen
+Buchungslimits zählt. Eine Buchung, die noch auf
 ihre PayPal-Zahlung wartet, ist als solche markiert und hat keine Aktionen, ihre Reservierung endet
 von selbst. Neue Serien legst du am Anfang der Seite an.
 
@@ -489,11 +493,11 @@ Punktspiel oder Sperrung. Lege für jede benötigte Art eine Karte an.
 |---|---|
 | **Bezeichnung und Farbe** | Darstellung im Platzplan. Courtside zeigt den Kontrast der Beschriftung zur Farbe und warnt unter 4,5 zu 1 |
 | **Berechtigte Rollen** | Rollen, die mit der Karte buchen dürfen. Ohne Auswahl dürfen alle buchen, deren Mitgliedschaft heute läuft. Wer keine Mitgliedschaft hat, bucht nur Karten, die eine seiner Rollen nennen. **Extern** öffnet die Karte für Personen außerhalb des Vereins, aber nur, solange im Vereinsprofil *Externe Buchungen zulassen* gesetzt ist. Als verwaltende Rolle gibt es Extern nicht |
-| **Verantwortliche Rollen** | Rollen, die jede Buchung dieser Karte öffnen, einsehen und stornieren dürfen |
+| **Verantwortliche Rollen** | Rollen, die jede Buchung dieser Karte öffnen, einsehen, ändern und stornieren dürfen |
 | **Erlaubte Spielerzahlen** | Zulässige Zahl von Teilnehmenden. Ohne Wert erfasst die Karte keine Teilnehmenden |
 | **Zählt gegen Buchungslimits** | Rechnet die Buchung auf die Obergrenze offener Buchungen an |
 | **Gäste erlaubt** | Erlaubt namentlich erfasste Gäste |
-| **Gastgebühr pro Gast** | Betrag in der Vereinswährung, den ein Gastplatz kostet. 0 erhebt nichts. Jeder Gast behält die Gebühr, die beim Buchen galt |
+| **Gastgebühr pro Gast** | Betrag in der Vereinswährung, den ein Gastplatz kostet. 0 erhebt nichts. Jeder Gast behält die Gebühr, die beim Buchen galt, außer die Buchung wechselt die Buchungsart |
 | **Preis pro Platz und Stunde für Externe** | Erscheint, sobald *Extern* zu den berechtigten Rollen gehört. Betrag in der Vereinswährung, den eine externe Person für einen Platz und eine Stunde zahlt. Andere Dauern kosten anteilig, auf den Cent gerundet. 0 erhebt nichts. Jede Buchung behält den Betrag, der beim Buchen galt |
 | **Neutral anzeigen** | Zeigt im öffentlichen Platzplan *Belegt* statt der Kartenbezeichnung |
 | **Buchungen erhalten den Zugangscode** | Buchungen mit dieser Karte gehören zu den Buchungen, für die der Code der Zugänge ihrer Plätze gilt. Die Karte *Platz gesperrt* bietet das nicht an |

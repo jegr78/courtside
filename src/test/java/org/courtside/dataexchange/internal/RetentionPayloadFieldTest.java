@@ -16,11 +16,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class RetentionPayloadFieldTest {
 
-    private static final Set<String> BOOKING_REFERENCES = Set.of("bookingId", "bookingIds", "seriesId");
+    private static final Set<String> BOOKING_REFERENCES = Set.of("bookingId", "bookingIds", "cardChangedBookingIds", "seriesId");
     private static final Set<String> NAMES_NOBODY = Set.of("reason", "closure", "outcome", "grantId",
             "previousStartsAt", "previousEndsAt", "previousCourtIds", "accessPointIds", "entryId", "kind",
             "amountMinor", "currency", "orderId", "captureId", "environment", "credited", "refundId", "anonymised", "cancelled",
-            "holdId", "endsAt");
+            "holdId", "endsAt", "changedFields");
 
     @Test
     void givenEveryEventThatNamesABookingOrSeries_whenItsFieldsAreRead_thenEachFieldNamingSomebodyIsOneTheRunStrips()

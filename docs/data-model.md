@@ -183,7 +183,7 @@ except that `EXTERNAL` never manages a card.
 `booking_participant_kind_matches_filler` enforces that exactly the matching column is set: a
 `person_id`, a `guest_name` or a `card_id`. `position` is unique per booking, and a person may fill
 at most one slot in a booking. A `GUEST` row carries `guest_fee_minor` and `guest_fee_currency`,
-the card's fee and the club currency when the booking was made; any other kind carries neither, and
+the card's fee and the club currency when the booking was made or its card was last changed; any other kind carries neither, and
 `booking_participant_guest_fee_matches_kind` enforces both. Guests booked before the fee existed
 carry 0.
 
@@ -260,7 +260,8 @@ the booking's current window from `access_lead_minutes` before the start to the 
 not passed, the booking's card is active and still offers holds, none of its courts is closed that day
 or out of service and the account in `held_by` is enabled. The partial index `door_hold_unended` keeps the
 occupancy poll to unended rows of the last two days. Cancelling, moving or displacing a booking, a named player's withdrawal, closing or disabling the
-holder's account and switching its card or the card's holds off end its unended rows, and a booking that is over holds
+holder's account and switching its card or the card's holds off and
+changing the booking to a card without holds end its unended rows, and a booking that is over holds
 nothing open without any row being changed. `door_hold.booking_id` carries no foreign key either, and pseudonymisation clears
 `held_by` and `ended_by` with the booking's other actors.
 `attendance_policy_release_needs_attendance` refuses a release time while attendance is off.

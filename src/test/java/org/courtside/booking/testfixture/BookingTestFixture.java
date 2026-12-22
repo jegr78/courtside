@@ -1,6 +1,8 @@
 package org.courtside.booking.testfixture;
 
 import lombok.RequiredArgsConstructor;
+import org.courtside.booking.correction.BookingCorrection;
+import org.courtside.booking.correction.BookingCorrectionService;
 import org.courtside.booking.internal.BookingExtension;
 import org.courtside.booking.Booking;
 import org.courtside.booking.BookingRepository;
@@ -34,6 +36,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -45,6 +48,7 @@ public class BookingTestFixture {
     private final BookingReminders reminders;
     private final BookingSeriesRepository seriesRows;
     private final SeriesService seriesService;
+    private final BookingCorrectionService corrections;
     private final WaitlistService waitlist;
     private final PartnerSearchService partnerSearch;
     private final AttendanceService attendance;
@@ -153,6 +157,19 @@ public class BookingTestFixture {
     public void moveWholeSeriesToCourt(UUID seriesId, UUID courtId, UUID movedBy, Set<Role> roles) {
         seriesService.move(new MoveRequest(seriesId, firstOccurrenceOf(seriesId), CancelScope.WHOLE_SERIES,
                 null, null, List.of(courtId)), movedBy, roles);
+    }
+
+    public void changeCard(UUID bookingId, UUID cardId, UUID changedBy, Set<Role> roles) {
+        corrections.correct(bookingId, new BookingCorrection(CancelScope.THIS, null, Map.of(), cardId), changedBy, roles);
+    }
+
+    public void changeCardAndNoteOfWholeSeries(UUID seriesId, UUID cardId, String note, UUID changedBy, Set<Role> roles) {
+        corrections.correct(firstOccurrenceOf(seriesId),
+                new BookingCorrection(CancelScope.WHOLE_SERIES, note, Map.of(), cardId), changedBy, roles);
+    }
+
+    public void correctNote(UUID bookingId, String note, UUID changedBy, Set<Role> roles) {
+        corrections.correct(bookingId, new BookingCorrection(CancelScope.THIS, note, Map.of(), null), changedBy, roles);
     }
 
     public UUID firstOccurrenceOf(UUID seriesId) {

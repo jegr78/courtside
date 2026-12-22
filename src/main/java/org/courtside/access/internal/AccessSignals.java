@@ -6,10 +6,12 @@ import org.courtside.card.CardEvent;
 import org.courtside.facility.FacilityEvent;
 import org.courtside.shared.BookingCancelled;
 import org.courtside.shared.BookingConfirmed;
+import org.courtside.shared.BookingCorrected;
 import org.courtside.shared.BookingDisplaced;
 import org.courtside.shared.BookingExtended;
 import org.courtside.shared.BookingReleased;
 import org.courtside.shared.SeriesCancelled;
+import org.courtside.shared.SeriesCorrected;
 import org.courtside.shared.SeriesCreated;
 import org.courtside.shared.SeriesMoved;
 import org.springframework.stereotype.Component;
@@ -45,6 +47,16 @@ class AccessSignals {
 
     @TransactionalEventListener
     void on(BookingExtended extended) {
+        worker.signal();
+    }
+
+    @TransactionalEventListener
+    void on(BookingCorrected corrected) {
+        worker.signal();
+    }
+
+    @TransactionalEventListener
+    void on(SeriesCorrected corrected) {
         worker.signal();
     }
 

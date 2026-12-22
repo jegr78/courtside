@@ -1,6 +1,8 @@
 package org.courtside.booking;
 
 import lombok.RequiredArgsConstructor;
+import org.courtside.booking.correction.BookingCorrection;
+import org.courtside.booking.correction.BookingCorrectionService;
 import org.courtside.booking.internal.DependantBookingNotHeldException;
 import org.courtside.card.BookingCard;
 import org.courtside.card.CardService;
@@ -21,6 +23,7 @@ public class DependantBookings {
     private final BookingService bookings;
     private final BookingRepository repository;
     private final CardService cards;
+    private final BookingCorrectionService corrections;
 
     public PersonalBookingPage bookingsOf(UUID dependantPersonId, PersonalBookingView view, UUID cursor, int limit) {
         GuardianDelegation.Delegation granted = delegation.require(dependantPersonId, GuardianGrant.VIEW_BOOKINGS);
@@ -43,15 +46,31 @@ public class DependantBookings {
     // Cancelled in the holder's name, so the holder's deadline applies; the change log records the guardian.
     public void cancelFor(UUID dependantPersonId, UUID bookingId) {
         GuardianDelegation.Delegation granted = delegation.require(dependantPersonId, GuardianGrant.CANCEL_BOOKINGS);
-        UUID holder = granted.dependant().getId();
+        requireHeld(granted, dependantPersonId, bookingId);
+        bookings.cancel(bookingId, granted.dependant().getId(), granted.dependantRoles(), null);
+    }
+
+    public BookingCorrectionService.CorrectableBooking correctableFor(UUID dependantPersonId, UUID bookingId) {
+        delegation.require(dependantPersonId, GuardianGrant.VIEW_BOOKINGS);
+        GuardianDelegation.Delegation granted = delegation.requireBookable(dependantPersonId, GuardianGrant.BOOK);
+        requireHeld(granted, dependantPersonId, bookingId);
+        return corrections.correctableAsBooker(bookingId, granted.dependant().getId(), granted.dependantRoles());
+    }
+
+    public void correctFor(UUID dependantPersonId, UUID bookingId, BookingCorrection correction) {
+        delegation.require(dependantPersonId, GuardianGrant.VIEW_BOOKINGS);
+        GuardianDelegation.Delegation granted = delegation.requireBookable(dependantPersonId, GuardianGrant.BOOK);
+        requireHeld(granted, dependantPersonId, bookingId);
+        corrections.correctAsBooker(bookingId, correction, granted.dependant().getId(), granted.dependantRoles());
+    }
+
+    private void requireHeld(GuardianDelegation.Delegation granted, UUID dependantPersonId, UUID bookingId) {
         boolean held = bookingId != null && repository.findById(bookingId)
-                .map(booking -> holder.equals(booking.getBookedBy()))
+                .map(booking -> granted.dependant().getId().equals(booking.getBookedBy()))
                 .orElse(false);
-        if (held) {
-            bookings.cancel(bookingId, holder, granted.dependantRoles(), null);
-            return;
+        if (!held) {
+            throw new DependantBookingNotHeldException(
+                    "Person %s holds no booking %s".formatted(dependantPersonId, bookingId));
         }
-        throw new DependantBookingNotHeldException(
-                "Person %s holds no booking %s".formatted(dependantPersonId, bookingId));
     }
 }

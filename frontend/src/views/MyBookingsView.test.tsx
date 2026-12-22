@@ -1705,3 +1705,25 @@ it.each([
   // then
   await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId(`booking-${upcomingId}`)));
 });
+
+it("given a past booking, when its note is corrected, then its button keeps the focus while the page reloads", async () => {
+  // given
+  const pastId = "44444444-4444-4444-4444-444444444444";
+  vi.spyOn(api, "bookingCards").mockResolvedValue([]);
+  const read = vi.spyOn(api, "correctableBooking").mockResolvedValue({ bookingId: pastId, seriesId: null, note: null, guests: [], guestNamesOpen: false, cardId: "c1", cardLabel: "Member booking", cardOpen: true });
+  const correct = vi.spyOn(api, "correctBooking").mockResolvedValue(undefined);
+  render(<MyBookingsView now={new Date("2026-08-11T12:00:00Z")} />);
+  await userEvent.click(await screen.findByTestId("past-bookings-summary"));
+
+  // when
+  await userEvent.click(within(screen.getByTestId(`booking-${pastId}`)).getByTestId("correct-booking"));
+  await userEvent.type(await screen.findByTestId("correct-note"), "Played");
+  vi.mocked(api.personalBookings).mockReturnValue(new Promise(() => undefined));
+  await userEvent.click(screen.getByTestId("save-correction"));
+
+  // then
+  await waitFor(() => expect(screen.queryByTestId("correction-dialog")).not.toBeInTheDocument());
+  expect(within(screen.getByTestId(`booking-${pastId}`)).getByTestId("correct-booking")).toHaveFocus();
+  expect(read).toHaveBeenCalledWith(pastId);
+  expect(correct).toHaveBeenCalledWith(pastId, { scope: "THIS", note: "Played" });
+});
