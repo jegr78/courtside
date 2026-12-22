@@ -48,7 +48,7 @@ export function RegisterView() {
         <TextField id="registration-first-name" name="first-name" label={t("registration.firstName")} data-testid="registration-first-name" autoComplete="given-name" maxLength={60} required />
         <TextField id="registration-last-name" name="last-name" label={t("registration.lastName")} data-testid="registration-last-name" autoComplete="family-name" maxLength={60} required />
         <TextField id="registration-email" name="email" type="email" label={t("registration.email")} data-testid="registration-email" autoComplete="email" maxLength={120} required />
-        <TextField id="registration-username" name="username" label={t("auth.username")} data-testid="registration-username" autoComplete="username" minLength={3} maxLength={60} pattern="[a-z0-9._-]+" required />
+        <TextField id="registration-username" name="username" label={t("auth.username")} data-testid="registration-username" autoComplete="username" minLength={3} maxLength={60} pattern="[a-z0-9._\-]+" required />
         <TextField id="registration-password" name="password" type="password" label={t("auth.password")} data-testid="registration-password" autoComplete="new-password" minLength={12} maxLength={256} required />
         {error && <Alert>{error}</Alert>}
         <Button variant="primary" type="submit" data-testid="registration-submit" disabled={pending}>{t("registration.submit")}</Button>

@@ -139,7 +139,8 @@ export function WeekView({ today, clock = systemClock, canBook = true,
     if (offline) return () => { active = false; };
     const browserWeek = addDays(startOfWeek(new Date(referenceInstant.getFullYear(), referenceInstant.getMonth(),
       referenceInstant.getDate())), weekOffset * 7);
-    const range = { from: formatDate(addDays(browserWeek, -1)), to: formatDate(addDays(browserWeek, 7)) };
+    // The club can already be in the week before or after the browser's.
+    const range = { from: formatDate(addDays(browserWeek, -7)), to: formatDate(addDays(browserWeek, 13)) };
     void Promise.all([api.bookingGrid(range), api.courts(), api.bookingCardLegend()])
       .then(async ([grid, courts, currentBookingCards]) => {
         const clubToday = dateInTimeZone(referenceInstant, grid.timeZone);

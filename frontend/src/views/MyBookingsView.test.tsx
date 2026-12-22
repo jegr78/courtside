@@ -1120,6 +1120,7 @@ it("given a booking looking for a partner, when its holder offers the place, the
     .toHaveAccessibleName("Stop looking for a partner for Member booking on Aug 12, 2026, 6:00 PM – 7:00 PM at Centre Court");
   expect(within(screen.getByTestId(`booking-${single}`)).getByTestId("partner-search-published"))
     .toHaveTextContent("Other members can take the open place.");
+  expect(screen.getByTestId(`booking-${single}`), "a keyboard user stays at the booking").toContainElement(document.activeElement as HTMLElement);
 });
 
 it("given a cancellation, when the list reloads, then the other bookings stay shown until it answers", async () => {

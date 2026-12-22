@@ -1155,6 +1155,25 @@ it("given the browser and club have different dates, when loading, then the club
   expect(await screen.findByTestId("day-selector-2026-08-11")).toHaveAttribute("aria-pressed", "true");
 });
 
+it("given a club that is a week ahead of the browser, when loading, then the grid is asked for every day the plan shows", async () => {
+  // given
+  vi.mocked(api.bookingGrid).mockResolvedValue({
+    timeZone: "Pacific/Kiritimati",
+    slotMinutes: 30,
+    openingWeeks: [], openingPeriods: [], courtClosures: [],
+    openingHours: [{ dayOfWeek: "MONDAY", opensAt: "08:00:00", closesAt: "22:00:00" }]
+  });
+
+  // when
+  render(<WeekView today={new Date("2026-08-16T10:30:00Z")} />);
+
+  // then
+  expect(await screen.findByTestId("day-selector-2026-08-17")).toHaveAttribute("aria-pressed", "true");
+  const asked = vi.mocked(api.bookingGrid).mock.calls[0][0]!;
+  expect(asked.from <= "2026-08-17", `from ${asked.from}`).toBe(true);
+  expect(asked.to >= "2026-08-23", `to ${asked.to}`).toBe(true);
+});
+
 it("given a red booking card, when it is shown, then its label uses the higher-contrast text color", async () => {
   // given
   vi.mocked(api.allocations).mockImplementation((date) => Promise.resolve(date === "2026-08-10" ? [{
@@ -2531,7 +2550,7 @@ it("given an unchanged week, when opening a booking dialog, then other days keep
   render(<WeekView today={clubInstant("12:00")} />);
   const slot = await findFreeSlot(1, "13:00");
   const count = screen.getByTestId("day-free-count-2026-08-11").dataset.freeCount;
-  const pastSlots = vi.spyOn(clubZone, "isPastSlot");
+  const slotInstants = vi.spyOn(clubZone, "zonedDateTime");
 
   // when
   await userEvent.click(slot);
@@ -2539,7 +2558,7 @@ it("given an unchanged week, when opening a booking dialog, then other days keep
 
   // then
   expect(screen.getByTestId("day-free-count-2026-08-11")).toHaveAttribute("data-free-count", count);
-  expect(pastSlots.mock.calls.filter(([date]) => date !== "2026-08-10")).toHaveLength(0);
+  expect(slotInstants.mock.calls.filter(([date]) => date !== "2026-08-10")).toHaveLength(0);
 });
 
 
@@ -2751,13 +2770,13 @@ it("given a resolved free slot, when starting a mouse selection, then its past c
   // given
   render(<WeekView today={clubInstant("12:00")} />);
   const slot = await findFreeSlot(1, "13:00");
-  const past = vi.spyOn(clubZone, "isPastSlot");
+  const slotInstants = vi.spyOn(clubZone, "zonedDateTime");
 
   // when
   fireEvent.pointerDown(slot, { pointerType: "mouse" });
 
   // then
-  expect(past).not.toHaveBeenCalled();
+  expect(slotInstants).not.toHaveBeenCalled();
   expect(slot).toHaveAttribute("data-state", "selected");
 });
 

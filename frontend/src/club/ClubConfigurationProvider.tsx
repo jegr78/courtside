@@ -4,7 +4,13 @@ import { api, type ClubConfig } from "../api/client";
 import { problemMessage } from "../api/problem-message";
 import { retryTransient } from "../api/transientRetry";
 import { rememberFractionDigits } from "../money";
+import { rememberClubTimeZone } from "../time/clubZone";
 import { ClubConfigurationContext } from "./registry";
+
+function rememberFormats(club: ClubConfig): void {
+  rememberFractionDigits(club.currency, club.currencyFractionDigits);
+  rememberClubTimeZone(club.timeZone);
+}
 
 export function ClubConfigurationProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
@@ -30,7 +36,7 @@ export function ClubConfigurationProvider({ children }: { children: ReactNode })
     void retryTransient(() => api.config(), { signal })
       .then((value) => {
         held.current = true;
-        rememberFractionDigits(value.currency, value.currencyFractionDigits);
+        rememberFormats(value);
         setClub(value);
       })
       .catch((thrown: unknown) => {
@@ -47,7 +53,7 @@ export function ClubConfigurationProvider({ children }: { children: ReactNode })
   const refresh = useCallback(() => {
     void api.config()
       .then((value) => {
-        rememberFractionDigits(value.currency, value.currencyFractionDigits);
+        rememberFormats(value);
         setClub((current) => current ? { ...current, logoUrl: value.logoUrl } : value);
       })
       .catch(() => undefined);
@@ -55,7 +61,7 @@ export function ClubConfigurationProvider({ children }: { children: ReactNode })
 
   const changed = useCallback((value: ClubConfig) => {
     held.current = true;
-    rememberFractionDigits(value.currency, value.currencyFractionDigits);
+    rememberFormats(value);
     setClub(value);
     setFailure(undefined);
   }, []);

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
-  clearPersonalBookingsOfflineData, offlineMemberSession, offlineMemberState, PERSONAL_BOOKINGS_CACHE, PERSONAL_BOOKINGS_CONTROL_CACHE,
+  clearPersonalBookingsOfflineData, offlineMemberState, PERSONAL_BOOKINGS_CACHE, PERSONAL_BOOKINGS_CONTROL_CACHE,
   withoutEndedAccess
 } from "./offlineBookings";
 
@@ -25,7 +25,7 @@ it("restores only member authority while a recent personal-booking response exis
     delete: vi.fn().mockResolvedValue(true)
   });
 
-  await expect(offlineMemberSession()).resolves.toEqual({
+  await expect(offlineMemberState().then((state) => state?.session)).resolves.toEqual({
     authenticated: true, roles: ["MEMBER"], passwordChangeRequired: false
   });
   expect(match).toHaveBeenCalledWith(request);
@@ -52,7 +52,7 @@ it("refuses an expired personal-booking response and removes its cache", async (
     delete: remove
   });
 
-  await expect(offlineMemberSession()).resolves.toBeUndefined();
+  await expect(offlineMemberState()).resolves.toBeUndefined();
   expect(remove).toHaveBeenCalledWith(PERSONAL_BOOKINGS_CACHE);
 });
 
@@ -76,7 +76,7 @@ it("refuses a personal-booking response whose refresh time lies in the future", 
     delete: remove
   });
 
-  await expect(offlineMemberSession()).resolves.toBeUndefined();
+  await expect(offlineMemberState()).resolves.toBeUndefined();
   expect(remove).toHaveBeenCalledWith(PERSONAL_BOOKINGS_CACHE);
 });
 
@@ -88,7 +88,7 @@ it("does not invent an offline session without a cached response", async () => {
     delete: vi.fn()
   });
 
-  await expect(offlineMemberSession()).resolves.toBeUndefined();
+  await expect(offlineMemberState()).resolves.toBeUndefined();
 });
 
 it("refuses a cached response from an invalidated account generation", async () => {
@@ -103,7 +103,7 @@ it("refuses a cached response from an invalidated account generation", async () 
     delete: vi.fn().mockResolvedValue(true)
   });
 
-  await expect(offlineMemberSession()).resolves.toBeUndefined();
+  await expect(offlineMemberState()).resolves.toBeUndefined();
 });
 
 it("reopens the control cache before granting offline authority", async () => {
@@ -127,7 +127,7 @@ it("reopens the control cache before granting offline authority", async () => {
     delete: vi.fn().mockResolvedValue(true)
   });
 
-  await expect(offlineMemberSession()).resolves.toBeUndefined();
+  await expect(offlineMemberState()).resolves.toBeUndefined();
   expect(controlOpens).toBe(2);
 });
 

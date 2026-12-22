@@ -106,6 +106,15 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
 
   useEffect(() => { void load(); }, [load]);
 
+  // A reload replaces the button that was pressed, so the booking it belongs to takes the focus.
+  const actedOn = useRef<string>(undefined);
+  useEffect(() => {
+    if (loading || !actedOn.current) return;
+    const booking = document.getElementById(`booking-${actedOn.current}`);
+    actedOn.current = undefined;
+    if (document.activeElement === document.body) booking?.focus({ preventScroll: true });
+  }, [loading]);
+
   // A link is followed once, so a reload after an action leaves the member where they are.
   const followedFragment = useRef<string>(undefined);
   useEffect(() => {
@@ -196,6 +205,7 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
     setSuccess(undefined);
     try {
       await (publish ? api.publishOpenPlace(booking.id) : api.withdrawOpenPlace(booking.id));
+      actedOn.current = booking.id;
       clear();
       await load();
       setSuccess(t(publish ? "myBookings.partnerSearchStarted" : "myBookings.partnerSearchStopped"));
@@ -207,6 +217,7 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
     setSuccess(undefined);
     try {
       await api.checkIn(booking.id);
+      actedOn.current = booking.id;
       clear();
       await load();
       setSuccess(t("myBookings.checkedInSuccess"));
@@ -218,6 +229,7 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
     setSuccess(undefined);
     try {
       await (hold ? api.holdDoorsOpen(booking.id) : api.endDoorHold(booking.id));
+      actedOn.current = booking.id;
       clear();
       await load();
       setSuccess(t(hold ? "myBookings.doorsHeldOpenSuccess" : "myBookings.doorHoldEndedSuccess"));
@@ -231,6 +243,7 @@ export function MyBookingsView({ now, offline = false, memberFeatures = true }: 
     setSuccess(undefined);
     try {
       await api.extendHeldBooking(booking.id, endsAt);
+      actedOn.current = booking.id;
       clear();
       await load();
       setSuccess(t("myBookings.bookingExtendedSuccess"));

@@ -125,14 +125,21 @@ export function formatBookingTimeRange(startsAt: string, endsAt: string, locale:
   return `${time.format(new Date(startsAt))} – ${time.format(new Date(endsAt))}`;
 }
 
+let clubTimeZone: string | undefined;
+
+/** Records the club's zone for texts that are worded outside a component; before that the browser's applies. */
+export function rememberClubTimeZone(timeZone: string): void {
+  clubTimeZone = timeZone;
+}
+
+export function knownClubTimeZone(): string {
+  return clubTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
 function localDateKey(instant: Date, timeZone: string): string {
   return dateTimeFormatter("en-CA", {
     timeZone, year: "numeric", month: "2-digit", day: "2-digit"
   }).format(instant);
-}
-
-export function isPastSlot(date: string, time: string, timeZone: string, now: Date): boolean {
-  return Date.parse(zonedDateTime(date, time, timeZone)) < now.getTime();
 }
 
 export function formatDate(date: Date): string {
