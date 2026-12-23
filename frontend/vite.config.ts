@@ -47,13 +47,14 @@ const personalBookingsPlugins: PersonalBookingsPlugins = [{
   handlerWillStart: async ({ state }) => {
     const control = await caches.open("courtside-personal-bookings-control");
     const markerUrl = new URL("/.courtside/personal-bookings-generation", self.location.origin).href;
-    const marker = await control.match(markerUrl);
-    if (marker) {
-      state.generation = await marker.text();
-      return;
-    }
-    state.generation = crypto.randomUUID();
-    await control.put(markerUrl, new Response(state.generation as string));
+    // The page reads its three views at once, and each would otherwise write a generation of its own.
+    state.generation = await navigator.locks.request("courtside-personal-bookings-generation", async () => {
+      const marker = await control.match(markerUrl);
+      if (marker) return marker.text();
+      const generation = crypto.randomUUID();
+      await control.put(markerUrl, new Response(generation));
+      return generation;
+    });
   },
   cacheKeyWillBeUsed: ({ request }) => {
     const key = new URL(`${new URL(request.url).pathname}?limit=50`, request.url);
