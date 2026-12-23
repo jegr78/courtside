@@ -19,8 +19,10 @@ test("when the admin visits every administration page, then each renders", async
   const page = await openAs(browser, "admin");
   try {
     await page.getByTestId("administration-link").click();
-    let previousHeading = "";
     await expect(page.getByTestId("admin-navigation")).toBeVisible();
+    const landing = page.locator("main h1, main h2").first();
+    await expect(landing, "product: the landing page shows its heading").not.toBeEmpty();
+    let previousHeading = await landing.textContent() ?? "";
     const links = adminLinks(await page.getByTestId("admin-navigation").locator("a[data-testid]")
       .evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("data-testid"))));
     expect(links, "product: the navigation offers the usage report").toContain("admin-usage-link");
