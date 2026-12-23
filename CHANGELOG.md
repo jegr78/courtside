@@ -1,12 +1,5 @@
 # Changelog
 
-## [0.6.0-rc.6](https://github.com/jegr78/courtside/compare/v0.6.0-rc.5...v0.6.0-rc.6) (2026-12-23)
-
-
-### Bug fixes
-
-* keep every personal view offline from the first visit after storage was dropped ([#2188](https://github.com/jegr78/courtside/issues/2188)) ([d5695e6](https://github.com/jegr78/courtside/commit/d5695e6501298a22f804c25802e0f7f9f121873e))
-
 ## 0.6.0 (2026-11-30)
 
 ### Features
@@ -18,6 +11,7 @@
 
 ### Bug fixes
 
+* keep every personal view offline from the first visit after storage was dropped ([#2188](https://github.com/jegr78/courtside/issues/2188)) ([d5695e6](https://github.com/jegr78/courtside/commit/d5695e6501298a22f804c25802e0f7f9f121873e))
 * agree on lengths, name every refusal and keep members with unreadable import rows ([#2182](https://github.com/jegr78/courtside/issues/2182)) ([9958518](https://github.com/jegr78/courtside/commit/9958518d01edfa9789c90044854dabf9f6ae184e))
 * bound anonymous attempts per network and username reminders per account ([#2179](https://github.com/jegr78/courtside/issues/2179)) ([1e4c163](https://github.com/jegr78/courtside/commit/1e4c1631c9e1a8a92766d7aae4d26950cfc715e4))
 * Bump the "dependencies" group with 3 updates across multiple ecosystems ([#2140](https://github.com/jegr78/courtside/issues/2140)) ([f5baad4](https://github.com/jegr78/courtside/commit/f5baad4e8fd47c0631e8cdf6d0ad34ceb7f87d47))
