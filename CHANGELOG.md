@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0-rc.6](https://github.com/jegr78/courtside/compare/v0.6.0-rc.5...v0.6.0-rc.6) (2026-12-23)
+
+
+### Bug fixes
+
+* keep every personal view offline from the first visit after storage was dropped ([#2188](https://github.com/jegr78/courtside/issues/2188)) ([d5695e6](https://github.com/jegr78/courtside/commit/d5695e6501298a22f804c25802e0f7f9f121873e))
+
 ## 0.6.0 (2026-11-30)
 
 ### Features
