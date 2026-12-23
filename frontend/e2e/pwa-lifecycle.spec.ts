@@ -117,6 +117,40 @@ for (const locale of ["de", "en"] as const) {
   });
 }
 
+test("a signed-in member whose browser dropped its storage keeps every personal view offline from the first visit", async ({ context, page }) => {
+  // given
+  await install(page);
+  await page.goto("/login");
+  await page.getByTestId("username").fill("doe.jane");
+  await page.getByTestId("password").fill("temporary-password");
+  await page.getByTestId("login-submit").click();
+  await expect(page.getByTestId("court-plan-view")).toBeVisible();
+
+  for (let visit = 1; visit <= 8; visit++) {
+    // given
+    await page.goto("/");
+    await expect(page.getByTestId("my-bookings-link")).toBeVisible();
+    await page.evaluate(() => Promise.all(["courtside-personal-bookings", "courtside-personal-bookings-control"]
+      .map((name) => caches.delete(name))));
+
+    // when
+    await page.getByTestId("my-bookings-link").click();
+    await expect(page.locator('[data-testid^="booking-"]').first()).toBeVisible();
+
+    // then
+    await expect.poll(() => cachedApiPaths(page), `visit ${visit} keeps all three answers`)
+      .toEqual(["/api/my/bookings", "/api/my/door-codes", "/api/my/participations"]);
+  }
+
+  // when
+  await context.setOffline(true);
+  await page.reload({ waitUntil: "domcontentloaded" });
+
+  // then
+  await expect(page.getByTestId("offline-status")).toBeVisible();
+  await expect(page.locator('[data-testid^="booking-"]').first(), "the bookings are readable offline").toBeVisible();
+});
+
 test("a second visit online reads the current bookings with their actions", async ({ page, journeyService }) => {
   // given
   await install(page);

@@ -61,18 +61,36 @@ test("given a member, when a doubles court is booked with three others, then the
   } finally { await cancelQuietly(page, ids); await page.context().close(); }
 });
 
-test("given a member, when a court is booked with a guest, then the booking is made", async ({ browser, lanes }) => {
+test("given a member, when a court is booked with a mistyped guest and edited, then the corrected name and note are kept", async ({ browser, lanes }) => {
   // given
   const slot = await lanes.take("guest");
   const page = await openAs(browser, "memberC");
   const ids: string[] = [];
   try {
-    // when / then
     ids.push(await step("memberC", "book with guest", () => bookAt(page, "memberC", slot, async (p) => {
       await p.getByTestId("booking-more-summary").click();
       await capture(p, "booking-more", { subject: p.getByTestId("guest-name") });
-      await p.getByTestId("guest-name").fill("Richard Roe");
+      await p.getByTestId("guest-name").fill("Richrad Mles");
     }, { filledSubject: (p) => p.getByTestId("guest-name") })));
+    // when
+    await step("memberC", "edit the booking", async () => {
+      await page.getByTestId("my-bookings-link").click();
+      const edit = page.locator(`[data-testid="correct-booking"][data-booking-id="${ids[0]}"]`);
+      await showInMyBookings(page, edit);
+      await edit.click();
+      await expect(page.getByTestId("correct-guest"), "product: the dialog shows the stored name").toHaveValue("Richrad Mles");
+      await page.getByTestId("correct-guest").fill("Richard Miles");
+      await page.getByTestId("correct-note").fill("Bring balls");
+      await capture(page, "correction-dialog", { subject: page.getByTestId("correct-note") });
+      const saved = page.waitForResponse(answers("PATCH", `/api/bookings/${ids[0]}`));
+      await page.getByTestId("save-correction").click();
+      expect((await saved).status(), "product: the correction is accepted").toBe(204);
+      await expect(page.getByTestId("correction-dialog"), "product: the dialog closes after an accepted correction").not.toBeVisible();
+    });
+    // then
+    const corrected = await (await page.request.get(`/api/bookings/${ids[0]}`)).json() as { note: string | null; guests: { guestName: string }[] };
+    expect(corrected.note, "product: the note is kept").toBe("Bring balls");
+    expect(corrected.guests.map((guest) => guest.guestName), "product: the guest's name is kept").toEqual(["Richard Miles"]);
   } finally { await cancelQuietly(page, ids); await page.context().close(); }
 });
 
