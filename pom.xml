@@ -39,12 +39,12 @@
         <frontend.skip>false</frontend.skip>
         <frontend.test.skip>${skipTests}</frontend.test.skip>
         <frontend.e2e.skip>${frontend.skip}</frontend.e2e.skip>
-        <openapi-generator.version>7.28.0</openapi-generator.version>
+        <openapi-generator.version>7.29.0</openapi-generator.version>
         <versions-maven-plugin.version>2.26.0</versions-maven-plugin.version>
         <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
         <commons-csv.version>1.14.1</commons-csv.version>
         <jacoco.version>0.8.16</jacoco.version>
-        <pitest.version>1.31.0</pitest.version>
+        <pitest.version>1.31.1</pitest.version>
         <pitest-junit5.version>1.2.3</pitest-junit5.version>
         <quicktheories.version>0.26</quicktheories.version>
         <jgit.version>7.8.1.202611041320-r</jgit.version>
