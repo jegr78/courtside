@@ -11,6 +11,12 @@
 
 ### Bug fixes
 
+* Bump @grpc/grpc-js from 1.14.5 to 1.14.7 in /frontend ([#2191](https://github.com/jegr78/courtside/issues/2191)) ([8eaf678](https://github.com/jegr78/courtside/commit/8eaf67806fb9edc17b52f2d90f3629dde7b632b8))
+* Bump glob from 14.0.7 to 15.0.14 in /frontend ([#2193](https://github.com/jegr78/courtside/issues/2193)) ([9dcbc5d](https://github.com/jegr78/courtside/commit/9dcbc5d174fb8e910773fc5b6b80e0d6a841c1dc))
+* Bump minimatch from 11.0.23 to 11.0.25 in /frontend ([#2192](https://github.com/jegr78/courtside/issues/2192)) ([2c1913e](https://github.com/jegr78/courtside/commit/2c1913ebc952e2cc015b12d95fe980758620fddd))
+* Bump the "dependencies" group with 6 updates across multiple ecosystems ([#2190](https://github.com/jegr78/courtside/issues/2190)) ([1b40b88](https://github.com/jegr78/courtside/commit/1b40b88a7a042ff7b12c26263608a4a33f6b6085))
+* Bump ws from 8.23.3 to 8.23.4 in /lighthouse ([#2194](https://github.com/jegr78/courtside/issues/2194)) ([24bc52c](https://github.com/jegr78/courtside/commit/24bc52c3091bf2a7961684715d74bf1afa0c6f8f))
+* keep every personal view offline from the first visit after storage was dropped ([#2188](https://github.com/jegr78/courtside/issues/2188)) ([d5695e6](https://github.com/jegr78/courtside/commit/d5695e6501298a22f804c25802e0f7f9f121873e))
 * agree on lengths, name every refusal and keep members with unreadable import rows ([#2182](https://github.com/jegr78/courtside/issues/2182)) ([9958518](https://github.com/jegr78/courtside/commit/9958518d01edfa9789c90044854dabf9f6ae184e))
 * bound anonymous attempts per network and username reminders per account ([#2179](https://github.com/jegr78/courtside/issues/2179)) ([1e4c163](https://github.com/jegr78/courtside/commit/1e4c1631c9e1a8a92766d7aae4d26950cfc715e4))
 * Bump the "dependencies" group with 3 updates across multiple ecosystems ([#2140](https://github.com/jegr78/courtside/issues/2140)) ([f5baad4](https://github.com/jegr78/courtside/commit/f5baad4e8fd47c0631e8cdf6d0ad34ceb7f87d47))
